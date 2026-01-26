@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# RQ1 generated artifacts (reproducible)
+RQ1/cache/
+RQ1/output/
+
+# Market data cache (reproducible, large)
+data/
+RQ/
