@@ -9,6 +9,8 @@ from typing import Iterable, Literal
 
 import pandas as pd
 
+pd.options.mode.chained_assignment = None  # suppress SettingWithCopyWarning from akshare
+
 from mytrading.io_utils import ensure_dir
 from mytrading.market_data.paths import MarketDataPaths, normalize_adjust, normalize_cn_equity_code
 from mytrading.market_data.provenance import ProvenanceStore, utc_now_iso
