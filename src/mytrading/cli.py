@@ -8,6 +8,23 @@ from mytrading.market_data.paths import DATA_ROOT_ENV, MarketDataPaths, default_
 from mytrading.market_data.provenance import ProvenanceStore
 from mytrading.market_data.kline_fetch import fetch_kline_batch, load_failed_codes
 from mytrading.market_data.mktcap import build_universe_from_mktcap, fetch_mktcap_snapshot
+from mytrading.market_data.financial import fetch_financial_report, get_latest_report_date
+from mytrading.market_data.index_fetch import fetch_index_daily, COMMON_INDICES
+from mytrading.market_data.weekly import fetch_weekly_kline, fetch_weekly_batch
+from mytrading.market_data.sector import (
+    fetch_industry_list,
+    fetch_concept_list,
+    fetch_industry_constituents,
+    fetch_concept_constituents,
+)
+from mytrading.market_data.scheduler import (
+    SyncConfig,
+    run_sync,
+    DAILY_TASKS,
+    WEEKLY_TASKS,
+    QUARTERLY_TASKS,
+    ALL_TASKS,
+)
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -61,6 +78,73 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     fk.add_argument("--mktcap-max-age-days", type=int, default=30)
 
     fk.add_argument(
+        "--data-root",
+        default="",
+        help=f"Market data root directory (default: env {DATA_ROOT_ENV} or ./data).",
+    )
+
+    # -------------------- fetch-financial -------------------- #
+    ff = data_sub.add_parser("fetch-financial", help="Fetch quarterly financial report data.")
+    ff.add_argument("--report-date", default="", help="Report date (YYYYMMDD, e.g., 20240930). If empty, fetches latest.")
+    ff.add_argument("--latest", action="store_true", help="Fetch the latest available report.")
+    ff.add_argument("--force-refresh", action="store_true", help="Force refresh even if cache exists.")
+    ff.add_argument(
+        "--data-root",
+        default="",
+        help=f"Market data root directory (default: env {DATA_ROOT_ENV} or ./data).",
+    )
+
+    # -------------------- fetch-index -------------------- #
+    fi = data_sub.add_parser("fetch-index", help="Fetch index daily OHLCV data.")
+    fi.add_argument("--code", default="", help="Index code (e.g., sh000001, sz399001). If empty, fetches common indices.")
+    fi.add_argument("--start", default="2019-01-01", help="Start date (YYYY-MM-DD, YYYYMMDD, or 'today').")
+    fi.add_argument("--end", default="today", help="End date (YYYY-MM-DD, YYYYMMDD, or 'today').")
+    fi.add_argument("--force-refresh", action="store_true", help="Force refresh even if cache exists.")
+    fi.add_argument(
+        "--data-root",
+        default="",
+        help=f"Market data root directory (default: env {DATA_ROOT_ENV} or ./data).",
+    )
+
+    # -------------------- fetch-weekly -------------------- #
+    fw = data_sub.add_parser("fetch-weekly", help="Fetch weekly kline data.")
+    fw.add_argument("--codes", default="", help="Comma-separated stock codes.")
+    fw.add_argument("--start", default="2019-01-01", help="Start date (YYYY-MM-DD, YYYYMMDD, or 'today').")
+    fw.add_argument("--end", default="today", help="End date (YYYY-MM-DD, YYYYMMDD, or 'today').")
+    fw.add_argument("--adjust", default="qfq", choices=["qfq", "hfq", "none"])
+    fw.add_argument("--force-refresh", action="store_true", help="Force refresh even if cache exists.")
+    fw.add_argument("--no-daily-fallback", action="store_true", help="Disable fallback to daily aggregation.")
+    fw.add_argument(
+        "--data-root",
+        default="",
+        help=f"Market data root directory (default: env {DATA_ROOT_ENV} or ./data).",
+    )
+
+    # -------------------- fetch-sector -------------------- #
+    fs = data_sub.add_parser("fetch-sector", help="Fetch sector/board data (industry and concept).")
+    fs.add_argument("--type", default="all", choices=["industry", "concept", "all"], help="Sector type to fetch.")
+    fs.add_argument("--name", default="", help="Specific sector name to fetch constituents for.")
+    fs.add_argument("--force-refresh", action="store_true", help="Force refresh even if cache exists.")
+    fs.add_argument(
+        "--data-root",
+        default="",
+        help=f"Market data root directory (default: env {DATA_ROOT_ENV} or ./data).",
+    )
+
+    # -------------------- sync -------------------- #
+    sy = data_sub.add_parser("sync", help="Sync data with recommended update frequencies.")
+    sy.add_argument("--daily", action="store_true", help="Run daily tasks (mktcap, kline, index).")
+    sy.add_argument("--weekly", action="store_true", help="Run weekly tasks (weekly kline, sector lists).")
+    sy.add_argument("--quarterly", action="store_true", help="Run quarterly tasks (financial reports).")
+    sy.add_argument("--all", action="store_true", help="Run all tasks.")
+    sy.add_argument("--start", default="2019-01-01", help="Start date for kline/index data.")
+    sy.add_argument("--end", default="today", help="End date for kline/index data.")
+    sy.add_argument("--adjust", default="qfq", choices=["qfq", "hfq", "none"])
+    sy.add_argument("--workers", type=int, default=3, help="Concurrency for kline fetch.")
+    sy.add_argument("--min-mktcap", type=float, default=5e9, help="Min market cap for stock filtering.")
+    sy.add_argument("--force-refresh", action="store_true", help="Force refresh all data.")
+    sy.add_argument("--dry-run", action="store_true", help="Show what would be done without executing.")
+    sy.add_argument(
         "--data-root",
         default="",
         help=f"Market data root directory (default: env {DATA_ROOT_ENV} or ./data).",
@@ -165,5 +249,193 @@ def main(argv: list[str] | None = None) -> int:
                 f"fetch-kline done: total={len(results)} ok={ok} updated={updated} failed={len(failed)} data_root={data_root}"
             )
             return 0
+
+        if args.data_cmd == "fetch-financial":
+            data_root = Path(args.data_root) if args.data_root else default_data_root()
+            paths = MarketDataPaths(data_root)
+            prov = ProvenanceStore(paths.provenance_path)
+
+            report_date = args.report_date.strip()
+            if not report_date or args.latest:
+                report_date = get_latest_report_date()
+                if not report_date:
+                    print("Error: Could not determine latest report date.")
+                    return 1
+                print(f"Using latest report date: {report_date}")
+
+            df, src = fetch_financial_report(
+                paths=paths,
+                prov=prov,
+                report_date=report_date,
+                force_refresh=bool(args.force_refresh),
+            )
+            print(f"fetch-financial done: report_date={report_date} rows={len(df)} source={src} data_root={data_root}")
+            return 0
+
+        if args.data_cmd == "fetch-index":
+            data_root = Path(args.data_root) if args.data_root else default_data_root()
+            paths = MarketDataPaths(data_root)
+            prov = ProvenanceStore(paths.provenance_path)
+
+            code = args.code.strip()
+            if code:
+                # Fetch single index
+                df, src = fetch_index_daily(
+                    code=code,
+                    start=args.start,
+                    end=args.end,
+                    paths=paths,
+                    prov=prov,
+                    force_refresh=bool(args.force_refresh),
+                )
+                print(f"fetch-index done: code={code} rows={len(df)} source={src} data_root={data_root}")
+            else:
+                # Fetch all common indices
+                ok_count = 0
+                for idx_code, idx_name in COMMON_INDICES.items():
+                    try:
+                        df, src = fetch_index_daily(
+                            code=idx_code,
+                            start=args.start,
+                            end=args.end,
+                            paths=paths,
+                            prov=prov,
+                            force_refresh=bool(args.force_refresh),
+                        )
+                        print(f"  {idx_code} ({idx_name}): rows={len(df)} source={src}")
+                        ok_count += 1
+                    except Exception as e:
+                        print(f"  {idx_code} ({idx_name}): FAILED - {e}")
+                print(f"fetch-index done: {ok_count}/{len(COMMON_INDICES)} indices fetched. data_root={data_root}")
+            return 0
+
+        if args.data_cmd == "fetch-weekly":
+            data_root = Path(args.data_root) if args.data_root else default_data_root()
+            paths = MarketDataPaths(data_root)
+            prov = ProvenanceStore(paths.provenance_path)
+
+            codes_str = args.codes.strip()
+            if not codes_str:
+                print("Error: --codes is required for fetch-weekly.")
+                return 1
+
+            codes = [c.strip() for c in codes_str.split(",") if c.strip()]
+            if not codes:
+                print("Error: No valid codes provided.")
+                return 1
+
+            results, failed = fetch_weekly_batch(
+                codes=codes,
+                start=args.start,
+                end=args.end,
+                adjust=args.adjust,
+                paths=paths,
+                prov=prov,
+                force_refresh=bool(args.force_refresh),
+                use_daily_fallback=not bool(args.no_daily_fallback),
+            )
+            ok = sum(1 for r in results if r.ok)
+            print(f"fetch-weekly done: total={len(results)} ok={ok} failed={len(failed)} data_root={data_root}")
+            return 0
+
+        if args.data_cmd == "fetch-sector":
+            data_root = Path(args.data_root) if args.data_root else default_data_root()
+            paths = MarketDataPaths(data_root)
+            prov = ProvenanceStore(paths.provenance_path)
+
+            sector_type = args.type
+            sector_name = args.name.strip()
+            force_refresh = bool(args.force_refresh)
+
+            if sector_name:
+                # Fetch constituents for a specific sector
+                if sector_type == "industry" or sector_type == "all":
+                    try:
+                        codes, src = fetch_industry_constituents(
+                            industry=sector_name,
+                            paths=paths,
+                            prov=prov,
+                            force_refresh=force_refresh,
+                        )
+                        print(f"Industry '{sector_name}': {len(codes)} stocks, source={src}")
+                    except Exception as e:
+                        print(f"Industry '{sector_name}': FAILED - {e}")
+
+                if sector_type == "concept" or sector_type == "all":
+                    try:
+                        codes, src = fetch_concept_constituents(
+                            concept=sector_name,
+                            paths=paths,
+                            prov=prov,
+                            force_refresh=force_refresh,
+                        )
+                        print(f"Concept '{sector_name}': {len(codes)} stocks, source={src}")
+                    except Exception as e:
+                        print(f"Concept '{sector_name}': FAILED - {e}")
+            else:
+                # Fetch sector lists
+                if sector_type == "industry" or sector_type == "all":
+                    industries, src = fetch_industry_list(paths=paths, prov=prov, force_refresh=force_refresh)
+                    print(f"Industry boards: {len(industries)} items, source={src}")
+
+                if sector_type == "concept" or sector_type == "all":
+                    concepts, src = fetch_concept_list(paths=paths, prov=prov, force_refresh=force_refresh)
+                    print(f"Concept boards: {len(concepts)} items, source={src}")
+
+            print(f"fetch-sector done. data_root={data_root}")
+            return 0
+
+        if args.data_cmd == "sync":
+            data_root = Path(args.data_root) if args.data_root else default_data_root()
+            paths = MarketDataPaths(data_root)
+            prov = ProvenanceStore(paths.provenance_path)
+
+            # Determine which tasks to run
+            tasks = []
+            if args.all:
+                tasks = list(ALL_TASKS)
+            else:
+                if args.daily:
+                    tasks.extend(DAILY_TASKS)
+                if args.weekly:
+                    tasks.extend(WEEKLY_TASKS)
+                if args.quarterly:
+                    tasks.extend(QUARTERLY_TASKS)
+
+            # Default to daily if nothing specified
+            if not tasks:
+                tasks = list(DAILY_TASKS)
+
+            # Remove duplicates while preserving order
+            seen = set()
+            unique_tasks = []
+            for t in tasks:
+                if t not in seen:
+                    seen.add(t)
+                    unique_tasks.append(t)
+            tasks = unique_tasks
+
+            config = SyncConfig(
+                start_date=args.start,
+                end_date=args.end,
+                adjust=args.adjust,
+                workers=int(args.workers),
+                min_mktcap=float(args.min_mktcap),
+                force_refresh=bool(args.force_refresh),
+                dry_run=bool(args.dry_run),
+            )
+
+            print(f"Running sync tasks: {tasks}")
+            if args.dry_run:
+                print("[DRY RUN MODE]")
+
+            report = run_sync(paths, prov, config, tasks)
+            print(report.summary())
+            print(f"data_root={data_root}")
+
+            # Return non-zero if any task failed
+            failed_count = sum(1 for r in report.results if not r.success)
+            return 1 if failed_count > 0 else 0
+
         raise SystemExit(f"Unknown data subcommand: {args.data_cmd}")
     raise ValueError(f"Unknown command: {args.cmd}")
