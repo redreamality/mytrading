@@ -131,6 +131,223 @@ def check_kline_quality(df: pd.DataFrame, *, max_null_ratio: float) -> tuple[boo
     return True, "ok"
 
 
+def verify_cache_consistency(
+    *,
+    code: str,
+    cached_df: pd.DataFrame,
+    adjust: str,
+    sample_days: int = 3,
+    tolerance: float = 0.01,
+) -> tuple[bool, str, pd.DataFrame | None]:
+    """
+    校验缓存数据与数据源的一致性。
+
+    抓取最近 sample_days 天的数据，与缓存比对 close 价格。
+    如果差异超过 tolerance（相对误差），则认为不一致。
+
+    Args:
+        code: 股票代码
+        cached_df: 缓存的 DataFrame
+        adjust: 复权类型
+        sample_days: 采样天数（默认 3 天）
+        tolerance: 容差比例（默认 1%）
+
+    Returns:
+        (is_consistent, reason, sample_df)
+        - is_consistent: 是否一致
+        - reason: 原因说明
+        - sample_df: 采样数据（如果不一致可用于后续处理）
+    """
+    if cached_df.empty or "date" not in cached_df.columns:
+        return True, "cache empty, skip verify", None
+
+    # 获取缓存中最近的日期范围
+    cached_df = cached_df.sort_values("date")
+    last_date = cached_df["date"].max()
+    if not isinstance(last_date, dt.date):
+        try:
+            last_date = pd.to_datetime(last_date).date()
+        except Exception:
+            return True, "cannot parse last date", None
+
+    # 计算采样范围：从 last_date 往前 sample_days 天
+    sample_start = last_date - dt.timedelta(days=sample_days + 5)  # 多取几天以防非交易日
+    sample_start_ymd = to_yyyymmdd(sample_start)
+    sample_end_ymd = to_yyyymmdd(last_date)
+
+    # 抓取样本数据
+    sample_df: pd.DataFrame | None = None
+    try:
+        sample_df = fetch_kline_mootdx(code=code, start=sample_start_ymd, end=sample_end_ymd, adjust=adjust)
+    except Exception:
+        pass
+
+    if sample_df is None or sample_df.empty:
+        try:
+            sample_df = fetch_kline_akshare(code=code, start=sample_start_ymd, end=sample_end_ymd, adjust=adjust)
+        except Exception:
+            pass
+
+    if sample_df is None or sample_df.empty:
+        return True, "cannot fetch sample, skip verify", None
+
+    # 比对数据
+    sample_df = sample_df.sort_values("date")
+    mismatches: list[str] = []
+
+    for _, row in sample_df.tail(sample_days).iterrows():
+        sample_date = row["date"]
+        sample_close = row["close"]
+
+        if pd.isna(sample_close) or sample_close <= 0:
+            continue
+
+        # 在缓存中查找对应日期
+        cached_row = cached_df[cached_df["date"] == sample_date]
+        if cached_row.empty:
+            continue
+
+        cached_close = cached_row["close"].iloc[0]
+        if pd.isna(cached_close) or cached_close <= 0:
+            continue
+
+        # 计算相对误差
+        rel_error = abs(sample_close - cached_close) / sample_close
+        if rel_error > tolerance:
+            mismatches.append(
+                f"{sample_date}: cache={cached_close:.2f} vs source={sample_close:.2f} (diff={rel_error:.2%})"
+            )
+
+    if mismatches:
+        return False, f"inconsistent: {'; '.join(mismatches)}", sample_df
+
+    return True, "consistent", sample_df
+
+
+def find_inconsistency_boundary(
+    *,
+    code: str,
+    cached_df: pd.DataFrame,
+    adjust: str,
+    tolerance: float = 0.01,
+    max_expand_rounds: int = 5,
+) -> tuple[dt.date | None, pd.DataFrame | None]:
+    """
+    通过指数扩大采样范围，定位数据不一致的边界。
+
+    采样天数按 1, 2, 4, 8, 16... 指数增长，直到找到一致的数据或达到最大轮数。
+    找到一致范围后，逐天比对确定不一致的最早日期。
+
+    Args:
+        code: 股票代码
+        cached_df: 缓存的 DataFrame
+        adjust: 复权类型
+        tolerance: 容差比例（默认 1%）
+        max_expand_rounds: 最大扩展轮数（默认 5，即最多检查 16 天）
+
+    Returns:
+        (inconsistent_since, sample_df)
+        - inconsistent_since: 不一致数据的最早日期，None 表示全部一致
+        - sample_df: 已抓取的样本数据，可直接用于替换
+    """
+    if cached_df.empty or "date" not in cached_df.columns:
+        return None, None
+
+    cached_df = cached_df.sort_values("date")
+    last_date = cached_df["date"].max()
+    if not isinstance(last_date, dt.date):
+        try:
+            last_date = pd.to_datetime(last_date).date()
+        except Exception:
+            return None, None
+
+    last_sample_df: pd.DataFrame | None = None
+
+    for round_num in range(max_expand_rounds):
+        sample_days = 1 << round_num  # 1, 2, 4, 8, 16...
+
+        is_consistent, reason, sample_df = verify_cache_consistency(
+            code=code,
+            cached_df=cached_df,
+            adjust=adjust,
+            sample_days=sample_days,
+            tolerance=tolerance,
+        )
+
+        if sample_df is not None and not sample_df.empty:
+            last_sample_df = sample_df
+
+        if is_consistent:
+            # 当前范围一致，用上一轮的数据逐天比对
+            if last_sample_df is None or last_sample_df.empty:
+                return None, None
+
+            # 逐天比对找出不一致的最早日期
+            inconsistent_dates: list[dt.date] = []
+            for _, row in last_sample_df.iterrows():
+                sample_date = row["date"]
+                sample_close = row["close"]
+
+                if pd.isna(sample_close) or sample_close <= 0:
+                    continue
+
+                cached_row = cached_df[cached_df["date"] == sample_date]
+                if cached_row.empty:
+                    continue
+
+                cached_close = cached_row["close"].iloc[0]
+                if pd.isna(cached_close) or cached_close <= 0:
+                    continue
+
+                rel_error = abs(sample_close - cached_close) / sample_close
+                if rel_error > tolerance:
+                    if isinstance(sample_date, dt.date):
+                        inconsistent_dates.append(sample_date)
+                    else:
+                        try:
+                            inconsistent_dates.append(pd.to_datetime(sample_date).date())
+                        except Exception:
+                            pass
+
+            if inconsistent_dates:
+                return min(inconsistent_dates), last_sample_df
+            return None, last_sample_df
+
+    # 达到最大轮数仍不一致，返回最后一次采样的数据
+    if last_sample_df is not None and not last_sample_df.empty:
+        # 逐天比对
+        inconsistent_dates = []
+        for _, row in last_sample_df.iterrows():
+            sample_date = row["date"]
+            sample_close = row["close"]
+
+            if pd.isna(sample_close) or sample_close <= 0:
+                continue
+
+            cached_row = cached_df[cached_df["date"] == sample_date]
+            if cached_row.empty:
+                continue
+
+            cached_close = cached_row["close"].iloc[0]
+            if pd.isna(cached_close) or cached_close <= 0:
+                continue
+
+            rel_error = abs(sample_close - cached_close) / sample_close
+            if rel_error > tolerance:
+                if isinstance(sample_date, dt.date):
+                    inconsistent_dates.append(sample_date)
+                else:
+                    try:
+                        inconsistent_dates.append(pd.to_datetime(sample_date).date())
+                    except Exception:
+                        pass
+
+        if inconsistent_dates:
+            return min(inconsistent_dates), last_sample_df
+
+    return None, last_sample_df
+
+
 # --------------------------- data sources --------------------------- #
 
 _mootdx_thread_local = threading.local()
@@ -351,6 +568,9 @@ def fetch_one_kline(
     incremental: bool,
     max_null_ratio: float,
     min_rows_threshold: int,
+    verify_consistency: bool = True,
+    consistency_sample_days: int = 3,
+    consistency_tolerance: float = 0.01,
 ) -> FetchOneResult:
     code = normalize_cn_equity_code(code)
     adjust = normalize_adjust(adjust)
@@ -396,6 +616,34 @@ def fetch_one_kline(
             old_df = _read_kline_csv(out_path)
         except Exception:
             old_df = None
+
+    # 一致性校验：在增量更新前验证缓存数据的正确性
+    consistency_failed = False
+    inconsistent_since: dt.date | None = None
+    verified_sample_df: pd.DataFrame | None = None
+
+    if verify_consistency and old_df is not None and not old_df.empty and incremental:
+        # 先用少量数据快速校验（1天）
+        is_consistent, verify_reason, _ = verify_cache_consistency(
+            code=code,
+            cached_df=old_df,
+            adjust=adjust,
+            sample_days=1,
+            tolerance=consistency_tolerance,
+        )
+        if not is_consistent:
+            # 数据不一致，通过指数扩大采样定位边界，同时获取已抓取的样本数据
+            inconsistent_since, verified_sample_df = find_inconsistency_boundary(
+                code=code,
+                cached_df=old_df,
+                adjust=adjust,
+                tolerance=consistency_tolerance,
+                max_expand_rounds=consistency_sample_days,  # 复用参数作为最大轮数
+            )
+            if inconsistent_since is not None:
+                consistency_failed = True
+                # 从不一致的最早日期开始抓取
+                effective_start_ymd = to_yyyymmdd(inconsistent_since)
 
     # 1) mootdx
     df = pd.DataFrame()
@@ -452,6 +700,9 @@ def fetch_one_kline(
             "max_date": str(updated_df["date"].max()) if not updated_df.empty else None,
             "incremental": bool(incremental),
             "force_update": bool(force_update),
+            "consistency_verified": bool(verify_consistency),
+            "consistency_failed": bool(consistency_failed),
+            "inconsistent_since": str(inconsistent_since) if inconsistent_since else None,
         },
     )
 
@@ -471,6 +722,9 @@ def fetch_kline_batch(
     incremental: bool,
     max_null_ratio: float,
     min_rows_threshold: int,
+    verify_consistency: bool = True,
+    consistency_sample_days: int = 3,
+    consistency_tolerance: float = 0.01,
 ) -> tuple[list[FetchOneResult], list[str]]:
     codes = [normalize_cn_equity_code(c) for c in codes]
     if not codes:
@@ -493,6 +747,9 @@ def fetch_kline_batch(
                 incremental=incremental,
                 max_null_ratio=max_null_ratio,
                 min_rows_threshold=min_rows_threshold,
+                verify_consistency=verify_consistency,
+                consistency_sample_days=consistency_sample_days,
+                consistency_tolerance=consistency_tolerance,
             )
             results.append(r)
             if not r.ok:
@@ -513,6 +770,9 @@ def fetch_kline_batch(
                 incremental=incremental,
                 max_null_ratio=max_null_ratio,
                 min_rows_threshold=min_rows_threshold,
+                verify_consistency=verify_consistency,
+                consistency_sample_days=consistency_sample_days,
+                consistency_tolerance=consistency_tolerance,
             ): code
             for code in codes
         }
