@@ -10,3 +10,4 @@ RQ1/output/
 # Market data cache (reproducible, large)
 data/
 RQ/
+output/
