@@ -1,0 +1,287 @@
+# 回测系统
+
+`mytrading.backtest` 模块提供策略回测功能，包括模拟交易、持仓管理、指标计算和报告生成。
+
+## 快速开始
+
+```python
+from mytrading.backtest import BacktestEngine, BacktestConfig
+from mytrading.strategies import get_strategy
+
+# 1. 准备策略
+strategy = get_strategy("bbi_kdj")
+
+# 2. 配置回测参数
+config = BacktestConfig(
+    initial_capital=100000,
+    max_positions=5,
+    position_size=0.2,
+)
+
+# 3. 创建回测引擎
+engine = BacktestEngine(config)
+
+# 4. 准备数据 (dict[股票代码, K线DataFrame])
+data = {
+    "000001": df_000001,
+    "000002": df_000002,
+    # ...
+}
+
+# 5. 运行回测
+result = engine.run(strategy, data, "2024-01-01", "2024-06-30")
+
+# 6. 查看结果
+print(f"总收益率: {result.metrics.total_return:.2%}")
+print(f"胜率: {result.metrics.win_rate:.2%}")
+print(f"最大回撤: {result.metrics.max_drawdown:.2%}")
+```
+
+---
+
+## 回测配置
+
+```python
+from mytrading.backtest import BacktestConfig
+
+config = BacktestConfig(
+    initial_capital=100000.0,  # 初始资金
+    max_positions=5,           # 最大持仓数
+    position_size=0.2,         # 单只股票仓位比例 (20%)
+    commission_rate=0.0003,    # 佣金费率 (万三)
+    slippage=0.001,            # 滑点 (0.1%)
+    holding_days=5,            # 默认持仓天数
+    stop_loss=0.05,            # 止损比例 (5%)，None 表示不止损
+    take_profit=0.10,          # 止盈比例 (10%)，None 表示不止盈
+)
+```
+
+### 参数说明
+
+| 参数 | 类型 | 默认值 | 说明 |
+|------|------|--------|------|
+| `initial_capital` | float | 100000 | 初始资金 |
+| `max_positions` | int | 5 | 最大同时持仓数量 |
+| `position_size` | float | 0.2 | 单只股票占总资金比例 |
+| `commission_rate` | float | 0.0003 | 佣金费率 |
+| `slippage` | float | 0.001 | 滑点比例 |
+| `holding_days` | int | 5 | 默认持仓天数 |
+| `stop_loss` | float | None | 止损比例，None 表示不止损 |
+| `take_profit` | float | None | 止盈比例，None 表示不止盈 |
+
+---
+
+## 回测结果
+
+```python
+result = engine.run(strategy, data, start, end)
+
+# 基本信息
+print(result.strategy_name)  # 策略名称
+print(result.start_date)     # 开始日期
+print(result.end_date)       # 结束日期
+
+# 交易记录
+for trade in result.trades:
+    print(f"{trade.code}: {trade.buy_date} -> {trade.sell_date}, 收益: {trade.return_pct:.2%}")
+
+# 权益曲线
+for date, value in result.equity_curve:
+    print(f"{date}: {value:.2f}")
+
+# 回测指标
+metrics = result.metrics
+```
+
+### 回测指标 (BacktestMetrics)
+
+| 指标 | 说明 |
+|------|------|
+| `total_return` | 总收益率 |
+| `annualized_return` | 年化收益率 |
+| `win_rate` | 胜率 |
+| `max_drawdown` | 最大回撤 |
+| `sharpe_ratio` | 夏普比率 |
+| `profit_factor` | 盈亏比 |
+| `total_trades` | 总交易次数 |
+| `winning_trades` | 盈利交易次数 |
+| `losing_trades` | 亏损交易次数 |
+| `avg_return_per_trade` | 平均每笔收益率 |
+| `avg_holding_days` | 平均持仓天数 |
+
+---
+
+## 指标计算函数
+
+可以单独使用指标计算函数：
+
+```python
+from mytrading.backtest import (
+    calculate_total_return,
+    calculate_annualized_return,
+    calculate_win_rate,
+    calculate_max_drawdown,
+    calculate_sharpe_ratio,
+    calculate_profit_factor,
+    compute_metrics,
+)
+
+# 计算总收益率（累乘）
+returns = [0.1, -0.05, 0.15]
+total = calculate_total_return(returns)  # (1.1 * 0.95 * 1.15) - 1
+
+# 计算年化收益率
+annual = calculate_annualized_return(total_return=0.2, days=180)
+
+# 计算胜率
+win_rate = calculate_win_rate(returns)  # 2/3 = 0.667
+
+# 计算最大回撤
+equity = [100000, 110000, 95000, 105000]
+mdd = calculate_max_drawdown(equity)  # (110000-95000)/110000
+
+# 计算夏普比率
+sharpe = calculate_sharpe_ratio(returns, risk_free_rate=0.03)
+
+# 计算盈亏比
+pf = calculate_profit_factor(returns)
+
+# 计算完整指标
+metrics = compute_metrics(
+    trade_returns=returns,
+    holding_days=[5, 3, 7],
+    equity_curve=equity,
+    total_days=60,
+)
+```
+
+---
+
+## 报告生成
+
+### JSON 报告
+
+```python
+from mytrading.backtest import generate_json_report
+
+generate_json_report(
+    metrics=result.metrics,
+    strategy_name="bbi_kdj",
+    start_date="2024-01-01",
+    end_date="2024-06-30",
+    trades=[t.to_dict() for t in result.trades],
+    output_path="output/report.json",
+)
+```
+
+输出示例：
+```json
+{
+  "strategy": "bbi_kdj",
+  "period": {
+    "start": "2024-01-01",
+    "end": "2024-06-30"
+  },
+  "metrics": {
+    "total_return": 0.15,
+    "annualized_return": 0.32,
+    "win_rate": 0.65,
+    "max_drawdown": 0.08,
+    "sharpe_ratio": 1.25,
+    "profit_factor": 2.1,
+    "total_trades": 20,
+    "winning_trades": 13,
+    "losing_trades": 7
+  },
+  "trades": [...]
+}
+```
+
+### HTML 报告
+
+```python
+from mytrading.backtest import generate_html_report
+
+generate_html_report(
+    metrics=result.metrics,
+    strategy_name="bbi_kdj",
+    start_date="2024-01-01",
+    end_date="2024-06-30",
+    trades=[t.to_dict() for t in result.trades],
+    equity_curve=result.equity_curve,
+    output_path="output/report.html",
+)
+```
+
+生成包含以下内容的 HTML 报告：
+- 策略概览
+- 关键指标表格
+- 权益曲线图表
+- 交易明细表
+
+---
+
+## CLI 命令
+
+```bash
+# 运行回测
+python -m mytrading backtest \
+    --strategy bbi_kdj \
+    --start 2024-01-01 \
+    --end 2024-06-30 \
+    --output output/backtest
+
+# 完整参数
+python -m mytrading backtest \
+    --strategy bbi_kdj \
+    --start 2024-01-01 \
+    --end 2024-06-30 \
+    --initial-capital 200000 \
+    --max-positions 10 \
+    --position-size 0.1 \
+    --holding-days 5 \
+    --stop-loss 0.05 \
+    --take-profit 0.15 \
+    --output output/backtest \
+    --data-root ./data
+```
+
+### 参数说明
+
+| 参数 | 说明 |
+|------|------|
+| `--strategy` | 策略名称（必需） |
+| `--start` | 开始日期（必需） |
+| `--end` | 结束日期（必需） |
+| `--initial-capital` | 初始资金 |
+| `--max-positions` | 最大持仓数 |
+| `--position-size` | 仓位比例 |
+| `--holding-days` | 持仓天数 |
+| `--stop-loss` | 止损比例 |
+| `--take-profit` | 止盈比例 |
+| `--output` | 输出目录 |
+| `--data-root` | 数据根目录 |
+| `--limit` | 限制股票数量（调试用） |
+
+---
+
+## 交易逻辑
+
+### 买入条件
+1. 当前持仓数 < 最大持仓数
+2. 策略选中该股票
+3. 资金足够买入至少 100 股
+
+### 卖出条件（满足其一）
+1. 持仓天数达到 `holding_days`
+2. 亏损达到 `stop_loss`（如果设置）
+3. 盈利达到 `take_profit`（如果设置）
+
+### 交易成本
+- 买入价格 = 收盘价 × (1 + 滑点)
+- 卖出价格 = 收盘价 × (1 - 滑点)
+- 佣金 = 交易金额 × 佣金费率
+
+### 仓位管理
+- 单只股票买入金额 = 当前资金 × `position_size`
+- 买入股数 = 整手（100 股的整数倍）
