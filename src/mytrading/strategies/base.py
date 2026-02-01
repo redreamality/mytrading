@@ -1,0 +1,145 @@
+"""
+选股策略基类
+"""
+from __future__ import annotations
+
+import logging
+from abc import ABC, abstractmethod
+from typing import Any
+
+import pandas as pd
+
+
+class StrategyBase(ABC):
+    """
+    选股策略抽象基类
+
+    所有选股策略必须继承此类并实现：
+    - _validate_params(): 验证参数有效性
+    - _passes_filters(): 单支股票过滤逻辑
+    """
+
+    name: str = "base"
+    description: str = "Base strategy"
+
+    def __init__(self, **params: Any) -> None:
+        """
+        初始化选股器
+
+        Parameters
+        ----------
+        **params
+            策略参数
+        """
+        self.params = params
+        self.logger = logging.getLogger(self.__class__.__name__)
+        self._validate_params()
+
+    @abstractmethod
+    def _validate_params(self) -> None:
+        """
+        验证策略参数
+
+        Raises
+        ------
+        ValueError
+            参数无效时抛出
+        """
+        pass
+
+    @abstractmethod
+    def _passes_filters(self, hist: pd.DataFrame) -> bool:
+        """
+        单支股票过滤逻辑
+
+        Parameters
+        ----------
+        hist : pd.DataFrame
+            股票历史 K 线数据
+
+        Returns
+        -------
+        bool
+            是否通过过滤条件
+        """
+        pass
+
+    def _prepare_history(self, hist: pd.DataFrame) -> pd.DataFrame:
+        """
+        准备历史数据（可被子类覆盖）
+
+        Parameters
+        ----------
+        hist : pd.DataFrame
+            原始历史数据
+
+        Returns
+        -------
+        pd.DataFrame
+            处理后的历史数据
+        """
+        return hist
+
+    def _get_required_history_length(self) -> int:
+        """
+        获取所需的历史数据长度
+
+        Returns
+        -------
+        int
+            所需的最小数据长度
+        """
+        return getattr(self, "max_window", 60) + 20
+
+    def select(self, date: pd.Timestamp, data: dict[str, pd.DataFrame]) -> list[str]:
+        """
+        批量选股
+
+        Parameters
+        ----------
+        date : pd.Timestamp
+            选股日期
+        data : dict[str, pd.DataFrame]
+            股票代码到 K 线数据的映射
+
+        Returns
+        -------
+        list[str]
+            选中的股票代码列表
+        """
+        picks: list[str] = []
+        date_cmp = date.date() if hasattr(date, "date") else date
+        for code, df in data.items():
+            hist = df[df["date"] <= date_cmp]
+            if hist.empty:
+                continue
+            hist = self._prepare_history(hist)
+            try:
+                if self._passes_filters(hist):
+                    picks.append(code)
+            except Exception as e:
+                self.logger.debug(f"Stock {code} filtered out due to: {e}")
+        return picks
+
+    def select_single(self, hist: pd.DataFrame) -> bool:
+        """
+        单支股票选股（便捷方法）
+
+        Parameters
+        ----------
+        hist : pd.DataFrame
+            股票历史 K 线数据
+
+        Returns
+        -------
+        bool
+            是否选中
+        """
+        if hist.empty:
+            return False
+        hist = self._prepare_history(hist)
+        try:
+            return self._passes_filters(hist)
+        except Exception as e:
+            self.logger.debug(f"Stock filtered out due to: {e}")
+            return False

@@ -1,0 +1,41 @@
+"""
+选股策略库
+
+提供多种股票选股策略实现。
+"""
+from __future__ import annotations
+
+from mytrading.strategies.base import StrategyBase
+from mytrading.strategies.registry import (
+    register,
+    get_strategy,
+    get_strategy_class,
+    get_all_strategies,
+    list_strategies,
+)
+
+# 导入所有策略以触发注册
+from mytrading.strategies.bbi_kdj import BBIKDJStrategy
+from mytrading.strategies.peak_kdj import PeakKDJStrategy
+from mytrading.strategies.bbi_short_long import BBIShortLongStrategy
+from mytrading.strategies.breakout_volume import BreakoutVolumeStrategy
+from mytrading.strategies.big_bullish import BigBullishStrategy
+from mytrading.strategies.super_b1 import SuperB1Strategy
+
+__all__ = [
+    # Base
+    "StrategyBase",
+    # Registry
+    "register",
+    "get_strategy",
+    "get_strategy_class",
+    "get_all_strategies",
+    "list_strategies",
+    # Strategies
+    "BBIKDJStrategy",
+    "PeakKDJStrategy",
+    "BBIShortLongStrategy",
+    "BreakoutVolumeStrategy",
+    "BigBullishStrategy",
+    "SuperB1Strategy",
+]
