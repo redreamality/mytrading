@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import logging
 from pathlib import Path
 
 from mytrading.market_data.legacy_import import import_stocktradebyz_kline
@@ -25,6 +26,9 @@ from mytrading.market_data.scheduler import (
     QUARTERLY_TASKS,
     ALL_TASKS,
 )
+from mytrading.cli.select import run_selection
+from mytrading.cli.backtest import run_backtest
+from mytrading.strategies import list_strategies
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -33,6 +37,40 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
     data = sub.add_parser("data", help="Market data utilities.")
     data_sub = data.add_subparsers(dest="data_cmd", required=True)
+
+    # -------------------- select -------------------- #
+    sel = sub.add_parser("select", help="Run stock selection strategies.")
+    sel.add_argument("--strategy", default="", help=f"Strategy name (comma-separated for multiple). Available: {list_strategies()}")
+    sel.add_argument("--date", default="today", help="Selection date (YYYY-MM-DD, YYYYMMDD, or 'today').")
+    sel.add_argument("--adjust", default="qfq", choices=["qfq", "hfq", "none"])
+    sel.add_argument("--output", default="", help="Output directory for results.")
+    sel.add_argument("--workers", type=int, default=4, help="Parallel workers for strategy execution.")
+    sel.add_argument("--limit", type=int, default=0, help="Limit number of stocks to process (0 = no limit).")
+    sel.add_argument(
+        "--data-root",
+        default="",
+        help=f"Market data root directory (default: env {DATA_ROOT_ENV} or ./data).",
+    )
+
+    # -------------------- backtest -------------------- #
+    bt = sub.add_parser("backtest", help="Run strategy backtest.")
+    bt.add_argument("--strategy", required=True, help=f"Strategy name. Available: {list_strategies()}")
+    bt.add_argument("--start", required=True, help="Backtest start date (YYYY-MM-DD or YYYYMMDD).")
+    bt.add_argument("--end", required=True, help="Backtest end date (YYYY-MM-DD or YYYYMMDD).")
+    bt.add_argument("--adjust", default="qfq", choices=["qfq", "hfq", "none"])
+    bt.add_argument("--output", default="", help="Output directory for reports.")
+    bt.add_argument("--limit", type=int, default=0, help="Limit number of stocks to process (0 = no limit).")
+    bt.add_argument("--initial-capital", type=float, default=100000.0, help="Initial capital.")
+    bt.add_argument("--max-positions", type=int, default=5, help="Maximum number of positions.")
+    bt.add_argument("--position-size", type=float, default=0.2, help="Position size as fraction of capital.")
+    bt.add_argument("--holding-days", type=int, default=5, help="Default holding period in days.")
+    bt.add_argument("--stop-loss", type=float, default=0, help="Stop loss percentage (0 = disabled).")
+    bt.add_argument("--take-profit", type=float, default=0, help="Take profit percentage (0 = disabled).")
+    bt.add_argument(
+        "--data-root",
+        default="",
+        help=f"Market data root directory (default: env {DATA_ROOT_ENV} or ./data).",
+    )
 
     imp = data_sub.add_parser("import-stocktradebyz", help="One-time import legacy kline CSV into data_root.")
     imp.add_argument("--legacy-dir", required=True, help="Path to StockTradebyZ/data.")
@@ -154,7 +192,69 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     args = _parse_args(argv)
+
+    if args.cmd == "select":
+        data_root = Path(args.data_root) if args.data_root else default_data_root()
+        paths = MarketDataPaths(data_root)
+
+        strategies = None
+        if args.strategy and args.strategy.strip():
+            strategies = [s.strip() for s in args.strategy.split(",") if s.strip()]
+
+        output_dir = Path(args.output) if args.output else (data_root.parent / "output" / "selection")
+
+        results = run_selection(
+            paths=paths,
+            strategies=strategies,
+            select_date=args.date,
+            adjust=args.adjust,
+            output_dir=output_dir,
+            workers=int(args.workers),
+            limit=(int(args.limit) if args.limit and int(args.limit) > 0 else None),
+        )
+
+        print(f"\nSelection complete: {len(results)} strategies executed")
+        for r in results:
+            print(f"  {r.strategy}: {len(r.picks)} picks")
+        print(f"data_root={data_root}")
+        return 0
+
+    if args.cmd == "backtest":
+        data_root = Path(args.data_root) if args.data_root else default_data_root()
+        paths = MarketDataPaths(data_root)
+
+        output_dir = Path(args.output) if args.output else (data_root.parent / "output" / "backtest")
+
+        result = run_backtest(
+            paths=paths,
+            strategy_name=args.strategy,
+            start_date=args.start,
+            end_date=args.end,
+            adjust=args.adjust,
+            output_dir=output_dir,
+            limit=(int(args.limit) if args.limit and int(args.limit) > 0 else None),
+            initial_capital=float(args.initial_capital),
+            max_positions=int(args.max_positions),
+            position_size=float(args.position_size),
+            holding_days=int(args.holding_days),
+            stop_loss=(float(args.stop_loss) if args.stop_loss > 0 else None),
+            take_profit=(float(args.take_profit) if args.take_profit > 0 else None),
+        )
+
+        m = result.metrics
+        print(f"\nBacktest complete: {result.strategy_name}")
+        print(f"  Period: {result.start_date} ~ {result.end_date}")
+        print(f"  Total Return: {m.total_return * 100:.2f}%")
+        print(f"  Annualized Return: {m.annualized_return * 100:.2f}%")
+        print(f"  Win Rate: {m.win_rate * 100:.2f}%")
+        print(f"  Max Drawdown: {m.max_drawdown * 100:.2f}%")
+        print(f"  Sharpe Ratio: {m.sharpe_ratio:.2f}")
+        print(f"  Total Trades: {m.total_trades}")
+        print(f"data_root={data_root}")
+        return 0
+
     if args.cmd == "data":
         if args.data_cmd == "import-stocktradebyz":
             data_root = Path(args.data_root) if args.data_root else default_data_root()
