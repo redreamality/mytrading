@@ -1,0 +1,86 @@
+{
+  "bbi_kdj": {
+    "enabled": true,
+    "description": "少妇战法：BBI导数上升 + KDJ超卖 + DIF>0",
+    "params": {
+      "j_threshold": -5,
+      "bbi_min_window": 90,
+      "max_window": 90,
+      "price_range_pct": 100.0,
+      "bbi_q_threshold": 0.05,
+      "j_q_threshold": 0.10
+    }
+  },
+  "peak_kdj": {
+    "enabled": true,
+    "description": "填坑战法：峰值检测 + 价格回归 + KDJ超卖",
+    "params": {
+      "j_threshold": -5,
+      "max_window": 90,
+      "fluc_threshold": 0.03,
+      "gap_threshold": 0.02,
+      "j_q_threshold": 0.10
+    }
+  },
+  "bbi_short_long": {
+    "enabled": true,
+    "description": "补票战法：BBI上升 + 短/长期RSV条件 + DIF>0",
+    "params": {
+      "n_short": 3,
+      "n_long": 21,
+      "m": 3,
+      "bbi_min_window": 90,
+      "max_window": 150,
+      "bbi_q_threshold": 0.05,
+      "rsv_long_start_end_threshold": 90.0,
+      "rsv_short_start_end_threshold": 90.0,
+      "rsv_short_low_threshold": 25.0,
+      "rsv_long_min_threshold": 70.0
+    }
+  },
+  "breakout_volume": {
+    "enabled": true,
+    "description": "TePu战法：放量突破 + KDJ超卖 + DIF>0",
+    "params": {
+      "j_threshold": 0.0,
+      "up_threshold": 3.0,
+      "volume_threshold": 0.667,
+      "offset": 15,
+      "max_window": 120,
+      "price_range_pct": 10.0,
+      "j_q_threshold": 0.10
+    }
+  },
+  "big_bullish": {
+    "enabled": true,
+    "description": "暴力K战法：长阳 + 放量 + 知行线",
+    "params": {
+      "up_pct_threshold": 0.04,
+      "upper_wick_pct_max": 0.5,
+      "vol_lookback_n": 20,
+      "vol_multiple": 1.5,
+      "require_bullish_close": true,
+      "ignore_zero_volume": true,
+      "close_lt_zxdq_mult": 1.0
+    }
+  },
+  "super_b1": {
+    "enabled": false,
+    "description": "SuperB1战法：盘整突破（需要配置B1_params）",
+    "params": {
+      "lookback_n": 60,
+      "close_vol_pct": 0.05,
+      "price_drop_pct": 0.03,
+      "j_threshold": -5,
+      "j_q_threshold": 0.10,
+      "B1_params": {
+        "j_threshold": -5,
+        "bbi_min_window": 90,
+        "max_window": 90,
+        "price_range_pct": 100.0,
+        "bbi_q_threshold": 0.05,
+        "j_q_threshold": 0.10
+      }
+    }
+  }
+}
