@@ -5,9 +5,12 @@ from __future__ import annotations
 
 import logging
 from abc import ABC, abstractmethod
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pandas as pd
+
+if TYPE_CHECKING:
+    from mytrading.stoploss import StopLossCondition
 
 
 class StrategyBase(ABC):
@@ -110,7 +113,11 @@ class StrategyBase(ABC):
         picks: list[str] = []
         date_cmp = date.date() if hasattr(date, "date") else date
         for code, df in data.items():
-            hist = df[df["date"] <= date_cmp]
+            # 兼容 datetime.date 和 pd.Timestamp 两种日期格式
+            if df["date"].dtype == "object":
+                hist = df[df["date"] <= date_cmp]
+            else:
+                hist = df[df["date"] <= pd.Timestamp(date)]
             if hist.empty:
                 continue
             hist = self._prepare_history(hist)
@@ -143,3 +150,35 @@ class StrategyBase(ABC):
         except Exception as e:
             self.logger.debug(f"Stock filtered out due to: {e}")
             return False
+
+    def get_stop_loss(self) -> StopLossCondition | None:
+        """
+        返回策略的止损条件（可被子类覆盖）
+
+        Returns
+        -------
+        StopLossCondition | None
+            止损条件，None 表示使用回测引擎默认配置
+        """
+        return None
+
+    def get_entry_context(self, hist: pd.DataFrame) -> dict:
+        """
+        返回买入时的上下文信息（用于止损计算）
+
+        子类可覆盖此方法提供止损所需的额外信息
+
+        Parameters
+        ----------
+        hist : pd.DataFrame
+            买入时的历史 K 线数据
+
+        Returns
+        -------
+        dict
+            上下文信息，如 B1 最低价
+        """
+        return {
+            "entry_low": float(hist["low"].iloc[-1]),
+            "entry_open": float(hist["open"].iloc[-1]),
+        }

@@ -3,7 +3,7 @@ SuperB1Strategy - SuperB1战法
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
@@ -15,6 +15,9 @@ from mytrading.indicators import (
     passes_day_constraints_today,
     zx_condition_at_positions,
 )
+
+if TYPE_CHECKING:
+    from mytrading.stoploss import StopLossCondition
 
 
 @register("super_b1")
@@ -132,6 +135,28 @@ class SuperB1Strategy(StrategyBase):
             return False
 
         return True
+
+    def get_stop_loss(self) -> StopLossCondition:
+        """
+        少妇战法止损：价格止损 + 时间止损 + S1出货信号
+
+        Returns
+        -------
+        StopLossCondition
+            组合止损条件
+        """
+        from mytrading.stoploss import (
+            CompositeStopLoss,
+            PriceStopLoss,
+            S1StopLoss,
+            TimeStopLoss,
+        )
+
+        return CompositeStopLoss([
+            PriceStopLoss(buffer_pct=0.01, use_close=True),  # B1最低价-1%
+            TimeStopLoss(max_days=3),  # 3天不涨
+            S1StopLoss(),  # S1出货信号
+        ])
 
     def select(self, date: pd.Timestamp, data: dict[str, pd.DataFrame]) -> list[str]:
         picks: list[str] = []
