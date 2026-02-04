@@ -11,3 +11,9 @@ RQ1/output/
 data/
 RQ/
 output/
+
+# Generated reports
+reports/
+
+# Windows artifacts
+nul
