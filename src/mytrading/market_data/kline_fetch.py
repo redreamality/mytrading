@@ -1,11 +1,38 @@
 from __future__ import annotations
 
 import datetime as dt
+import os
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Literal
+
+
+def _force_disable_proxies() -> None:
+    """
+    强制禁用代理（requests/httpx/urllib3 等通常会读取这些环境变量）。
+
+    说明：很多第三方库默认会信任环境变量里的 HTTP(S)_PROXY / ALL_PROXY。
+    这里在程序启动时清理这些变量，并设置 NO_PROXY='*' 以确保直连。
+    """
+    for key in (
+        "HTTP_PROXY",
+        "HTTPS_PROXY",
+        "ALL_PROXY",
+        "NO_PROXY",
+        "http_proxy",
+        "https_proxy",
+        "all_proxy",
+        "no_proxy",
+    ):
+        os.environ.pop(key, None)
+
+    os.environ["NO_PROXY"] = "*"
+    os.environ["no_proxy"] = "*"
+
+
+_force_disable_proxies()
 
 import pandas as pd
 
@@ -435,7 +462,7 @@ def _adjust_before_mootdx(bfq_data: pd.DataFrame, xdxr_data: pd.DataFrame) -> pd
 
 
 def fetch_kline_mootdx(
-    *, code: str, start: str, end: str, adjust: str
+    *, code: str, start: str, end: str, adjust: str, max_retries: int = 2
 ) -> pd.DataFrame:
     code = normalize_cn_equity_code(code)
     adjust = normalize_adjust(adjust)
@@ -443,38 +470,52 @@ def fetch_kline_mootdx(
     start_ts = pd.to_datetime(start, format="%Y%m%d")
     end_ts = pd.to_datetime(end, format="%Y%m%d")
 
-    client = _mootdx_client()
-    if adjust == "qfq":
-        bfq = client.bars(symbol=code, frequency=9)  # type: ignore[arg-type]
-        if bfq is None or len(bfq) == 0:
-            return pd.DataFrame()
+    last_error: Exception | None = None
+    for attempt in range(max_retries + 1):
         try:
-            xdxr = client.xdxr(symbol=code)  # type: ignore[arg-type]
-        except Exception:
-            xdxr = None
-        if xdxr is not None and len(xdxr) > 0:
-            df = _adjust_before_mootdx(bfq, xdxr)
-        else:
-            df = bfq
-    else:
-        mootdx_adjust = None if adjust == "none" else adjust
-        df = client.bars(symbol=code, frequency=9, adjust=mootdx_adjust)  # type: ignore[arg-type]
+            client = _mootdx_client()
+            if adjust == "qfq":
+                bfq = client.bars(symbol=code, frequency=9)  # type: ignore[arg-type]
+                if bfq is None or len(bfq) == 0:
+                    return pd.DataFrame()
+                try:
+                    xdxr = client.xdxr(symbol=code)  # type: ignore[arg-type]
+                except Exception:
+                    xdxr = None
+                if xdxr is not None and len(xdxr) > 0:
+                    df = _adjust_before_mootdx(bfq, xdxr)
+                else:
+                    df = bfq
+            else:
+                mootdx_adjust = None if adjust == "none" else adjust
+                df = client.bars(symbol=code, frequency=9, adjust=mootdx_adjust)  # type: ignore[arg-type]
 
-    if df is None or len(df) == 0:
-        return pd.DataFrame()
+            if df is None or len(df) == 0:
+                return pd.DataFrame()
 
-    df = df.rename(
-        columns={
-            "datetime": "date",
-            "vol": "volume",
-        }
-    )
-    df = df.loc[:, ~df.columns.duplicated()]
-    df["date"] = pd.to_datetime(df["date"], errors="coerce").dt.normalize()
-    df = df[(df["date"] >= start_ts) & (df["date"] <= end_ts)].copy()
-    df = df.rename(columns={"date": "datetime"})  # for standardize_kline_df date inference
-    df = standardize_kline_df(df)
-    return df
+            df = df.rename(
+                columns={
+                    "datetime": "date",
+                    "vol": "volume",
+                }
+            )
+            df = df.loc[:, ~df.columns.duplicated()]
+            df["date"] = pd.to_datetime(df["date"], errors="coerce").dt.normalize()
+            df = df[(df["date"] >= start_ts) & (df["date"] <= end_ts)].copy()
+            df = df.rename(columns={"date": "datetime"})  # for standardize_kline_df date inference
+            df = standardize_kline_df(df)
+            return df
+        except Exception as e:
+            last_error = e
+            if attempt < max_retries:
+                import time
+                time.sleep(0.1 * (attempt + 1))  # 递增等待
+                continue
+            break
+
+    if last_error is not None:
+        raise last_error
+    return pd.DataFrame()
 
 
 def fetch_kline_akshare(*, code: str, start: str, end: str, adjust: str) -> pd.DataFrame:
@@ -509,6 +550,8 @@ def fetch_kline_akshare(*, code: str, start: str, end: str, adjust: str) -> pd.D
 
 # --------------------------- single / batch fetch --------------------------- #
 
+_failed_list_lock = threading.Lock()
+
 
 def _load_failed_list(path: Path) -> list[str]:
     if not path.exists():
@@ -536,17 +579,19 @@ def _write_failed_list(path: Path, codes: Iterable[str]) -> None:
 
 
 def _add_failed(path: Path, codes: Iterable[str]) -> None:
-    existing = set(_load_failed_list(path))
-    for c in codes:
-        existing.add(normalize_cn_equity_code(c))
-    _write_failed_list(path, sorted(existing))
+    with _failed_list_lock:
+        existing = set(_load_failed_list(path))
+        for c in codes:
+            existing.add(normalize_cn_equity_code(c))
+        _write_failed_list(path, sorted(existing))
 
 
 def _remove_failed(path: Path, codes: Iterable[str]) -> None:
-    existing = set(_load_failed_list(path))
-    for c in codes:
-        existing.discard(normalize_cn_equity_code(c))
-    _write_failed_list(path, sorted(existing))
+    with _failed_list_lock:
+        existing = set(_load_failed_list(path))
+        for c in codes:
+            existing.discard(normalize_cn_equity_code(c))
+        _write_failed_list(path, sorted(existing))
 
 
 @dataclass(frozen=True)
