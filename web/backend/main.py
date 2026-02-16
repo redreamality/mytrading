@@ -96,6 +96,10 @@ def create_app() -> FastAPI:
     from web.backend.routers.dashboard import router as dashboard_router
     app.include_router(dashboard_router)
 
+    # Feature 20-27: Selection API
+    from web.backend.routers.selection import router as selection_router
+    app.include_router(selection_router)
+
     # ----------------------------------------------------------
     # Feature 7: Static file serving (production mode)
     # ----------------------------------------------------------
