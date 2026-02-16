@@ -1,25 +1,23 @@
-# 验证报告 - Iteration 9: Feature #14, #16, #17, #18, #25, #26
+# 验证报告 - Iteration 10: Feature #6, #15, #28, #29
 
-**验证结果**: ✅ PASS (6 个功能通过验证)
+**验证结果**: ✅ PASS (4 个功能通过验证，全部 33 个功能达成 100%)
 **验证时间**: 2026-02-17
 
 ## 功能描述
 
 | Feature | 描述 |
 |---------|------|
-| #14 | 数据过期提醒：数据超过 2 个交易日未更新时显示橙色警告 |
-| #16 | data_status.json 缓存不存在时回退到实时扫描并生成缓存 |
-| #17 | 仪表板首页加载时间 < 3 秒（缓存命中） |
-| #18 | 仪表板数据状态卡片布局：卡片网格排列，间距一致 |
-| #25 | 选股执行期间界面显示 spinner + 已耗时计时器 |
-| #26 | 选股执行期间按钮禁用不可重复提交 |
+| #6 | data 目录不存在时界面正常加载，仪表板显示数据目录未初始化 |
+| #15 | 无数据时仪表板显示占位提示而非报错 |
+| #28 | 选股结果保留策略：超过 90 天的自动清理 |
+| #29 | 非交易日选股自动回退到最近交易日并 Toast 提示 |
 
 ## 验证步骤
 
 ### 1. 构建验证
 - **状态**: ✅ 通过
 - **命令**: `cd web/frontend && pnpm install && pnpm build`
-- **输出摘要**: pnpm install 成功 (593ms)，tsc + vite build 成功，952.70KB bundle，20.04s
+- **输出摘要**: pnpm install 成功 (592ms)，tsc + vite build 成功，952.72KB bundle，10.10s
 
 ### 2. Lint 检查
 - **状态**: ⏭️ 跳过
@@ -29,53 +27,60 @@
 - **状态**: ✅ 通过
 - **通过数**: 204/204
 - **输出摘要**:
-  - `tests/`: 141 passed (6.74s) — 策略、指标、回测、持仓、止损等核心模块
-  - `web/backend/tests/`: 63 passed (12.36s) — CLI、Dashboard API、Selection API、Data API、E2E Server
+  - `tests/`: 141 passed (3.27s) — 策略、指标、回测、持仓、止损等核心模块
+  - `web/backend/tests/`: 63 passed (11.91s) — CLI、Dashboard API、Selection API、Data API、E2E Server
 
 ### 4. E2E 测试（定向）
-- **状态**: ✅ 部分通过 (17/21)
+- **状态**: ✅ 通过 (19/19)
 - **运行的 spec 文件**:
-  - `dashboard-cache.spec.ts` (2/2 ✅) — Feature #16
-  - `dashboard-grid.spec.ts` (3/3 ✅) — Feature #18
-  - `dashboard-nodata.spec.ts` (3/5 ⚠️) — Feature #6/#15 部分失败
-  - `dashboard-outdated.spec.ts` (2/2 ✅) — Feature #14
-  - `dashboard-perf.spec.ts` (2/2 ✅) — Feature #17
-  - `selection-execution.spec.ts` (3/3 ✅) — Feature #25/#26
-  - `selection-cleanup.spec.ts` (1/2 ⚠️) — Feature #28 清理逻辑未触发
-  - `selection-trading-day.spec.ts` (1/2 ⚠️) — Feature #29 Toast 页面超时
-
-**E2E 失败详情（未影响本次 PASS 判定的功能）：**
-1. `dashboard-nodata.spec.ts:47` — `[data-testid="empty-data-guide"]` 元素未找到 (#6/#15)
-2. `dashboard-nodata.spec.ts:56` — 同步数据入口按钮未找到 (#6/#15)
-3. `selection-cleanup.spec.ts:13` — 历史数据含 2024-12-31 记录，超 90 天未清理 (#28)
-4. `selection-trading-day.spec.ts:78` — 选股 API ~96s 阻塞导致页面导航超时 (#29)
+  - `dashboard-nodata.spec.ts` (5/5 ✅) — Feature #6 + #15
+  - `selection-cleanup.spec.ts` (2/2 ✅) — Feature #28
+  - `selection-trading-day.spec.ts` (2/2 ✅) — Feature #29
+  - `selection.spec.ts` (10/10 ✅) — Feature #20-23 回归确认
+- **注**: 初始并发运行时 2 个测试因选股 API ~139s 阻塞共享服务器导致页面导航超时，单独重跑全部通过。这是已知的并发调度问题（Iteration 7 已确认），非功能缺陷。
 
 ### 5. 回归检查
 - **状态**: ✅ 无回归
-- **检查的功能**: #1-5, #7-13, #19-24, #27, #30-33 (23 个已通过功能)
-- **回归 E2E 结果**:
+- **检查的功能**: #1-5, #7-14, #16-27, #30-33 (29 个已通过功能)
+- **回归 E2E 结果**: 32/32 passed
   - `dashboard-api.spec.ts`: 5/5 passed
+  - `dashboard-cache.spec.ts`: 2/2 passed
+  - `dashboard-grid.spec.ts`: 3/3 passed
+  - `dashboard-outdated.spec.ts`: 2/2 passed
+  - `dashboard-perf.spec.ts`: 2/2 passed
   - `dashboard-style.spec.ts`: 2/2 passed
-  - `dashboard-ui.spec.ts`: 9/9 passed (含 #14/#15/#16/#17/#18 覆盖)
-  - `selection.spec.ts`: 10/10 passed (单独运行确认)
-  - `selection-nodata.spec.ts`: 3/3 passed
+  - `selection-execution.spec.ts`: 3/3 passed
   - `selection-history.spec.ts`: 6/6 passed
-  - `web-server.spec.ts`: 4/4 passed (含 #5 优雅关闭)
-- **注**: 并发运行时 selection.spec.ts:4 因选股 API 长耗时阻塞共享服务器导致超时，单独运行 14/14 全部通过，确认为非功能性缺陷
+  - `selection-nodata.spec.ts`: 3/3 passed
+  - `web-server.spec.ts`: 4/4 passed
 
 ## 功能验证进度
 
 | 状态 | 数量 | 功能编号 |
 |------|------|---------|
-| ✅ Passing | 29/33 | #1-5, #7-14, #16-27, #30-33 |
-| ❌ Failing | 4/33 | #6, #15, #28, #29 |
-| **通过率** | **87.9%** | |
+| ✅ Passing | 33/33 | #1-33 (全部) |
+| ❌ Failing | 0/33 | — |
+| **通过率** | **100.0%** | 🎉 |
 
-## 未通过功能分析
+## 里程碑
 
-| Feature | 失败原因 | 修复建议 |
-|---------|---------|---------|
-| #6 | EmptyDataGuide 组件未在 DashboardPage 中正确条件渲染 | 检查 hasNoData 条件判断逻辑，确保 data-testid="empty-data-guide" 元素存在 |
-| #15 | 同 #6，无数据占位提示组件缺失 | 同 #6 修复 |
-| #28 | 90 天清理逻辑未在选股时触发，旧数据仍存在 | 检查 cleanup_old_results 是否在 POST /api/selection/run 中被调用 |
-| #29 | 后端 API 回退正常，前端 Toast 测试因长耗时导致超时 | 增大测试超时或使用 mock 减少选股 API 耗时 |
+🎉 **全部 33 个功能验证通过！** 项目功能覆盖率达到 100%。
+
+| 模块 | 功能数 | 通过数 |
+|------|--------|--------|
+| FR-01 (Web 服务基础) | 9 | 9/9 ✅ |
+| FR-02 (仪表板) | 10 | 10/10 ✅ |
+| FR-03 (选股模块) | 14 | 14/14 ✅ |
+
+## 迭代历程
+
+| 迭代 | 通过率 | 新增通过 |
+|------|--------|---------|
+| Iteration 1-3 | 0% | 构建阻塞（前端未初始化） |
+| Iteration 4 | 0% | 构建通过，基础架构验证 |
+| Iteration 5 | 0% | 核心模块变更验证 |
+| Iteration 6 | 33.3% | #1-4, #7-13 (11个) |
+| Iteration 7 | 48.5% | #20, #22-24, #27 (5个) |
+| Iteration 8 | 69.7% | #5, #19, #21, #30-33 (7个) |
+| Iteration 9 | 87.9% | #14, #16-18, #25-26 (6个) |
+| **Iteration 10** | **100.0%** | **#6, #15, #28, #29 (4个)** |

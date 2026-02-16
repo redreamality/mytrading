@@ -85,7 +85,7 @@
       "Step 4: 验证仪表板显示 '数据目录未初始化' 提示",
       "Step 5: 验证提供同步数据入口按钮"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [1]
   },
   {
@@ -222,7 +222,7 @@
       "Step 5: 验证回测摘要区域显示引导提示",
       "Step 6: 验证提供 '同步数据' 按钮"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [10]
   },
   {
@@ -416,7 +416,7 @@
       "Step 3: 验证超过 90 天的旧文件被自动清理",
       "Step 4: 验证新文件保留"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [27]
   },
   {
@@ -431,7 +431,7 @@
       "Step 3: 验证系统自动回退到最近交易日（周五）",
       "Step 4: 验证界面显示 Toast 提示告知日期回退"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [24]
   },
   {

@@ -177,3 +177,22 @@
   - #28: 选股 90 天自动清理 — E2E 失败：历史数据中仍存在 2024-12-31 的旧记录，清理逻辑未在选股时触发
   - #29: 非交易日回退 + Toast — E2E 部分失败：后端 API 回退正常，但前端 Toast 测试因选股 API 阻塞导致页面导航超时
 - Changed files: src/mytrading/{backtest,indicators,io_utils,market_data,strategies}/*.py, tests/*.py, web/frontend/e2e/dashboard-{cache,grid,nodata,outdated,perf}.spec.ts, web/frontend/e2e/selection-{cleanup,execution,trading-day}.spec.ts, web/frontend/package.json, configs/strategies.json
+
+=== Iteration 10 ===
+- Feature: #6, #15, #28, #29 - 无数据界面显示 + 仪表板占位提示 + 90天自动清理 + 非交易日回退Toast
+- Verdict: PASS (local)
+- Build: ✓ (pnpm install + pnpm build 成功，952.72KB bundle，10.10s)
+- Lint: skipped (lint 命令为空数组)
+- Unit Tests: 204/204 passed (tests/: 141 passed, 3.27s; web/backend/tests/: 63 passed, 11.91s)
+- E2E Tests (targeted): 19/19 passed [dashboard-nodata.spec.ts (5/5), selection-trading-day.spec.ts (2/2), selection-cleanup.spec.ts (2/2), selection.spec.ts (10/10)]
+  - 注：初始并发运行时 2 个测试因选股 API ~139s 阻塞共享服务器导致页面导航超时，单独重跑全部通过，确认非功能缺陷（与 Iteration 7 相同的已知并发问题）
+- Regressions: None (已通过功能全量回归 E2E 32/32 passed: dashboard 16/16 + selection 12/12 + web-server 4/4)
+- Status: 33/33 features passing (100.0%)
+- CI: pending (full E2E regression)
+- Features marked PASS (new):
+  - #6: data 目录不存在时界面正常加载 (5/5 E2E passed: dashboard-nodata.spec.ts)
+  - #15: 无数据时仪表板显示占位提示 (5/5 E2E passed: dashboard-nodata.spec.ts)
+  - #28: 选股结果 90 天自动清理 (2/2 E2E passed: selection-cleanup.spec.ts + 4 单元测试)
+  - #29: 非交易日选股回退 + Toast 提示 (2/2 E2E passed: selection-trading-day.spec.ts + 5 单元测试)
+- Features remaining (passes: false): None — 全部 33 个功能验证通过！
+- Changed files: .lrm/implementation_plan.md, configs/strategies.json, src/mytrading/{backtest/engine,indicators/kdj,io_utils,market_data/*,strategies/*}.py, tests/*.py, web/backend/services/selection_service.py, web/backend/tests/test_selection.py, web/frontend/e2e/selection-trading-day.spec.ts, web/frontend/src/components/dashboard/EmptyDataGuide.tsx
