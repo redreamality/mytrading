@@ -1,113 +1,75 @@
 {
-  "plan_name": "仪表板前端 UI + 缓存回退（Feature #14, #15, #16, #17, #18）",
-  "target_features": [14, 15, 16, 17, 18],
+  "plan_name": "选股模块核心功能（Feature #20, #22, #23, #24, #27）",
+  "target_features": [20, 22, 23, 24, 27],
   "steps": [
     {
       "step": 1,
-      "description": "修改后端 schema：DashboardOverviewResponse 新增 data_outdated / data_outdated_days 字段",
-      "files": ["web/backend/schemas/dashboard.py"]
+      "description": "创建后端 Pydantic 模型：StrategyOption、SelectionRunRequest、StockPick、SelectionResultItem、SelectionRunResponse",
+      "files": ["web/backend/schemas/selection.py"]
     },
     {
       "step": 2,
-      "description": "实现 _scan_data_status()：扫描 data/ 各子目录 CSV 文件数量和最新日期",
-      "files": ["web/backend/services/dashboard_service.py"]
+      "description": "创建后端选股服务：get_strategy_options() 读取策略配置，run_selection() 复用 CLI 核心选股函数",
+      "files": ["web/backend/services/selection_service.py"]
     },
     {
       "step": 3,
-      "description": "实现 _write_data_status_cache()：将扫描结果写入 data/meta/data_status.json",
-      "files": ["web/backend/services/dashboard_service.py"]
+      "description": "创建后端选股路由：GET /api/selection/strategies 获取策略列表，POST /api/selection/run 执行选股",
+      "files": ["web/backend/routers/selection.py"]
     },
     {
       "step": 4,
-      "description": "实现 _check_data_outdated()：自然日差 > 3 天判断数据是否过期",
-      "files": ["web/backend/services/dashboard_service.py"]
+      "description": "注册选股路由到 FastAPI 应用",
+      "files": ["web/backend/main.py"]
     },
     {
       "step": 5,
-      "description": "修改 _read_data_status_cache() else 分支：缓存不存在时回退到实时扫描并生成缓存",
-      "files": ["web/backend/services/dashboard_service.py"]
+      "description": "创建后端选股 API 单元测试：策略列表验证、参数校验（422）、Mock 执行成功、异常处理",
+      "files": ["web/backend/tests/test_selection.py"]
     },
     {
       "step": 6,
-      "description": "修改 get_dashboard_overview()：加入过期检测，组装 data_outdated 字段",
-      "files": ["web/backend/services/dashboard_service.py"]
+      "description": "运行后端测试验证：uv run pytest web/backend/tests/ -v",
+      "files": []
     },
     {
       "step": 7,
-      "description": "新增后端单元测试：缓存回退扫描 (TestDataStatusScan) + 数据过期检测 (TestDataOutdated)",
-      "files": ["web/backend/tests/test_dashboard.py"]
+      "description": "创建前端 TypeScript 类型定义：StrategyOption、StockPick、SelectionResultItem、SelectionRunRequest/Response",
+      "files": ["web/frontend/src/types/selection.ts"]
     },
     {
       "step": 8,
-      "description": "运行 uv run pytest web/backend/tests/ -v 验证后端逻辑",
-      "files": []
+      "description": "创建前端 API 调用函数：fetchStrategies() 和 runSelection()",
+      "files": ["web/frontend/src/api/selection.ts"]
     },
     {
       "step": 9,
-      "description": "创建前端 TypeScript 接口定义（对应后端 Pydantic 模型）",
-      "files": ["web/frontend/src/types/dashboard.ts"]
+      "description": "重写选股页面：策略 Checkbox 多选列表（#20）、复权方式 Select（#22）、按钮禁用逻辑（#23）、结果展示",
+      "files": ["web/frontend/src/pages/SelectionPage.tsx"]
     },
     {
       "step": 10,
-      "description": "创建前端 API 调用封装（fetchDashboardOverview）",
-      "files": ["web/frontend/src/api/dashboard.ts"]
+      "description": "前端构建验证：cd web/frontend && pnpm build",
+      "files": []
     },
     {
       "step": 11,
-      "description": "创建 DataStatusCards 组件：Ant Design Row/Col 网格布局，6 种数据类型卡片",
-      "files": ["web/frontend/src/components/dashboard/DataStatusCards.tsx"]
+      "description": "创建 E2E 测试：策略列表验证、默认选中、super_b1 未选中、复权下拉框、按钮禁用/恢复、API 执行、结果持久化",
+      "files": ["web/frontend/e2e/selection.spec.ts"]
     },
     {
       "step": 12,
-      "description": "创建 DataOutdatedAlert 组件：Ant Design Alert type=warning 橙色警告条 + 立即同步按钮",
-      "files": ["web/frontend/src/components/dashboard/DataOutdatedAlert.tsx"]
-    },
-    {
-      "step": 13,
-      "description": "创建 EmptyDataGuide 组件：Ant Design Result 空数据引导 + 同步数据按钮",
-      "files": ["web/frontend/src/components/dashboard/EmptyDataGuide.tsx"]
-    },
-    {
-      "step": 14,
-      "description": "创建 StrategyStatusCard / LatestSelectionCard / LatestBacktestCard 组件",
-      "files": [
-        "web/frontend/src/components/dashboard/StrategyStatusCard.tsx",
-        "web/frontend/src/components/dashboard/LatestSelectionCard.tsx",
-        "web/frontend/src/components/dashboard/LatestBacktestCard.tsx"
-      ]
-    },
-    {
-      "step": 15,
-      "description": "重写 DashboardPage：集成所有子组件，实现完整仪表板页面",
-      "files": ["web/frontend/src/pages/DashboardPage.tsx"]
-    },
-    {
-      "step": 16,
-      "description": "pnpm build 验证前端构建",
-      "files": []
-    },
-    {
-      "step": 17,
-      "description": "创建 E2E 测试：Feature #14 警告条 / #15 占位提示 / #16 缓存回退 / #17 加载性能 / #18 网格布局",
-      "files": ["web/frontend/e2e/dashboard-ui.spec.ts"]
-    },
-    {
-      "step": 18,
-      "description": "运行 Playwright E2E 测试验证所有功能",
-      "files": []
-    },
-    {
-      "step": 19,
-      "description": "回归验证：核心测试 141 个 + 后端测试 + 全部 E2E",
+      "description": "全量回归验证：核心 141 测试 + 后端测试 + 全部 E2E + 前端构建",
       "files": []
     }
   ],
-  "test_strategy": "后端 TDD：先写 _scan_data_status / _check_data_outdated 单元测试（pytest + tmp_path），再实现功能代码。前端通过 pnpm build 验证构建。E2E 使用 Playwright 条件断言（根据 API 实际数据状态），兼容有数据和无数据两种场景。性能测试使用 Date.now() 记录页面加载时间，断言 < 3000ms。",
+  "test_strategy": "后端 TDD：先创建单元测试（TestListStrategies 5 个用例 + TestRunSelection 5 个用例），使用 httpx AsyncClient + Mock core_run_selection 验证 API 层。前端通过 pnpm build 验证构建。E2E 使用 Playwright 测试页面交互：Checkbox 勾选/取消、Select 下拉框、Button 禁用状态。选股 API E2E 测试使用条件断言（有数据 200/无数据 400）兼容不同环境。",
   "tech_decisions": [
-    "Feature #16 缓存扫描：扫描各数据目录 CSV 文件数量 + 最新文件最后一行日期，避免全量读取",
-    "Feature #14 数据过期判断：使用自然日差 > 3 天近似 2 个交易日，避免引入交易日历依赖",
-    "前端状态管理：useState + useEffect 简单方案，不引入 Redux/Zustand（页面间不共享状态）",
-    "E2E 条件断言：根据 API 返回的实际 data_status 决定验证路径，兼容开发/CI 环境",
-    "所有关键 UI 元素添加 data-testid 属性供 Playwright 定位，避免脆弱的 CSS/文本选择器"
+    "复用核心选股函数：直接调用 cli/select.py 的 run_selection()，避免重复实现选股逻辑",
+    "延迟导入：selection_service.py 中函数内导入 mytrading 模块，避免启动时循环依赖",
+    "GET /api/selection/strategies 独立端点：不复用 dashboard API，解耦关注点",
+    "StockPick 简化：暂时只返回 code，name/close/change_pct 留空，后续迭代补充",
+    "结果持久化（#27）利用 core_run_selection(output_dir=...) 内置保存功能，API 层无额外处理",
+    "所有关键 UI 元素添加 data-testid 属性供 Playwright E2E 定位"
   ]
 }
