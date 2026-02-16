@@ -92,6 +92,10 @@ def create_app() -> FastAPI:
     async def health_check():
         return {"status": "ok"}
 
+    # Feature 10: Dashboard API
+    from web.backend.routers.dashboard import router as dashboard_router
+    app.include_router(dashboard_router)
+
     # ----------------------------------------------------------
     # Feature 7: Static file serving (production mode)
     # ----------------------------------------------------------
