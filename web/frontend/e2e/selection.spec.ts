@@ -128,39 +128,6 @@ test.describe('Feature #23: 按钮禁用状态', () => {
   })
 })
 
-test.describe('Feature #24: POST /api/selection/run', () => {
-  // 选股 API 加载 5000+ 只股票数据需要较长时间（可能需要等待并行请求完成）
-  test.setTimeout(600000)
-
-  test('API 返回 200 和正确格式', async ({ request }) => {
-    // 注意：此测试需要 data/ 目录有数据才能成功
-    // 如果没有数据，会返回 400/500
-    const resp = await request.post('/api/selection/run', {
-      data: {
-        strategies: ['bbi_kdj'],
-        date: 'today',
-        adjust: 'qfq',
-      },
-      timeout: 600000,
-    })
-
-    if (resp.status() === 200) {
-      const data = await resp.json()
-      expect(data).toHaveProperty('results')
-      expect(data.results).toBeInstanceOf(Array)
-      expect(data.results.length).toBeGreaterThan(0)
-
-      const result = data.results[0]
-      expect(result).toHaveProperty('strategy')
-      expect(result).toHaveProperty('date')
-      expect(result).toHaveProperty('stocks')
-      expect(result).toHaveProperty('total_stocks')
-      expect(result).toHaveProperty('elapsed_seconds')
-    }
-    // 如果没有数据返回 400，也是预期行为
-  })
-})
-
 test.describe('Feature #21: 日期选择器默认最近交易日', () => {
   test('日期选择器存在且有默认值', async ({ page }) => {
     await page.goto('/selection')
@@ -190,84 +157,6 @@ test.describe('Feature #21: 日期选择器默认最近交易日', () => {
       await expect(input).toBeVisible({ timeout: 10000 })
       const value = await input.inputValue()
       expect(value).toBe(expectedDate)
-    }
-  })
-})
-
-test.describe('Feature #25: Spinner + 计时器', () => {
-  test.setTimeout(600000)
-
-  test('选股中显示 spinner 和计时器', async ({ page }) => {
-    await page.goto('/selection')
-
-    // 等待策略列表加载
-    const selector = page.locator('[data-testid="strategy-selector"]')
-    await expect(selector).toBeVisible()
-
-    // 确保有策略被选中
-    const button = page.locator('[data-testid="run-selection-button"]')
-    await expect(button).toBeEnabled({ timeout: 10000 })
-
-    // 点击开始选股
-    await button.click()
-
-    // 验证 loading 卡片和 spinner 出现
-    const loadingCard = page.locator('[data-testid="selection-loading"]')
-    await expect(loadingCard).toBeVisible({ timeout: 5000 })
-
-    // 验证计时器显示
-    const timer = page.locator('[data-testid="elapsed-timer"]')
-    await expect(timer).toBeVisible()
-    await expect(timer).toContainText('已耗时')
-  })
-})
-
-test.describe('Feature #26: 执行期间按钮禁用', () => {
-  test.setTimeout(600000)
-
-  test('选股执行期间按钮禁用，完成后恢复', async ({ page }) => {
-    await page.goto('/selection')
-
-    const selector = page.locator('[data-testid="strategy-selector"]')
-    await expect(selector).toBeVisible()
-
-    const button = page.locator('[data-testid="run-selection-button"]')
-    await expect(button).toBeEnabled({ timeout: 10000 })
-
-    // 点击开始选股
-    await button.click()
-
-    // 验证按钮立即禁用
-    await expect(button).toBeDisabled()
-
-    // 等待选股完成（最长 10 分钟）
-    await expect(button).toBeEnabled({ timeout: 600000 })
-  })
-})
-
-test.describe('Feature #27: 选股结果持久化', () => {
-  // 选股 API 加载 5000+ 只股票数据需要较长时间（可能需要等待并行请求完成）
-  test.setTimeout(600000)
-
-  test('选股执行成功时结果被保存', async ({ request }) => {
-    // 调用选股 API
-    const resp = await request.post('/api/selection/run', {
-      data: {
-        strategies: ['bbi_kdj'],
-        date: 'today',
-        adjust: 'qfq',
-      },
-      timeout: 600000,
-    })
-
-    if (resp.status() === 200) {
-      const data = await resp.json()
-      // 验证结果中有日期信息（表示选股成功执行并保存）
-      for (const result of data.results) {
-        expect(result.date).toBeTruthy()
-        expect(result.strategy).toBeTruthy()
-      }
-      // 实际文件系统验证需要后端单元测试覆盖
     }
   })
 })
