@@ -11,7 +11,7 @@
       "Step 3: 验证终端输出包含关闭方式提示 Ctrl+C",
       "Step 4: 验证 FastAPI 服务启动成功，http://127.0.0.1:18066 返回 200"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": []
   },
   {
@@ -25,7 +25,7 @@
       "Step 2: 验证服务监听在 127.0.0.1:8080",
       "Step 3: 验证 http://127.0.0.1:8080 可访问"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [1]
   },
   {
@@ -39,7 +39,7 @@
       "Step 2: 验证服务正常启动",
       "Step 3: 验证未自动打开浏览器"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [1]
   },
   {
@@ -54,7 +54,7 @@
       "Step 3: 验证终端输出 '端口 18066 已被占用，请使用 --port 指定其他端口'",
       "Step 4: 验证进程以非零退出码退出"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [1]
   },
   {
@@ -100,7 +100,7 @@
       "Step 3: 访问 http://127.0.0.1:18066 验证返回前端 HTML",
       "Step 4: 验证静态资源（JS/CSS）正确加载"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [1]
   },
   {
@@ -114,7 +114,7 @@
       "Step 2: 发送请求时附带 Accept-Encoding: gzip",
       "Step 3: 验证响应头包含 Content-Encoding: gzip"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [1]
   },
   {
@@ -130,7 +130,7 @@
       "Step 4: 验证日志包含路径 /api/dashboard/overview",
       "Step 5: 验证日志包含响应状态码和耗时"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [1]
   },
   {
@@ -145,7 +145,7 @@
       "Step 3: 验证响应包含 latest_trading_date 字段",
       "Step 4: 验证数据状态与 data/meta/data_status.json 一致"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [1]
   },
   {
@@ -160,7 +160,7 @@
       "Step 3: 验证策略列表与 configs/strategies.json 一致",
       "Step 4: 验证包含已启用策略数 / 总策略数"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [1]
   },
   {
@@ -175,7 +175,7 @@
       "Step 3: 验证响应包含 latest_selection 字段",
       "Step 4: 验证字段包含选股日期、策略名、选出股票数"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [1]
   },
   {
@@ -190,7 +190,7 @@
       "Step 3: 验证响应包含 latest_backtest 字段",
       "Step 4: 验证字段包含策略名、总收益率、日期范围"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [1]
   },
   {

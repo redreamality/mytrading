@@ -65,3 +65,31 @@
 - CI: pending (full E2E regression)
 - Changed files: src/mytrading/{backtest,indicators,io_utils,market_data,strategies}/*.py, tests/*.py, web/frontend/{.gitignore,pnpm-lock.yaml}, configs/strategies.json
 - Note: 本轮变更涉及核心策略/指标/数据模块和测试代码。所有 157 个单元测试全部通过，无回归。功能级别验证仍需 E2E spec 文件覆盖。
+
+=== Iteration 6 ===
+- Feature: #1-4, #7-13 - Web 服务基础 + Dashboard API（功能验证）
+- Verdict: PASS (local)
+- Build: ✓ (pnpm install + pnpm build 成功，570KB bundle，10.83s)
+- Lint: skipped (lint 命令为空数组)
+- Unit Tests: 165/165 passed (tests/: 141 passed, 5.10s; web/backend/tests/: 24 passed, 10.43s)
+- E2E Tests (targeted): 8/8 passed [web-server.spec.ts (3), dashboard-api.spec.ts (5)]
+- Regressions: None (首次标记功能通过，无已有通过功能需回归)
+- Status: 11/33 features passing (33.3%)
+- CI: pending (full E2E regression)
+- Features marked PASS:
+  - #1: CLI 命令 mytrading web 启动 FastAPI 服务 (E2E + 单元测试)
+  - #2: 支持 --port 参数自定义端口 (单元测试)
+  - #3: 支持 --no-open 参数禁止自动打开浏览器 (单元测试)
+  - #4: 端口被占用时提示错误信息并以非零退出码退出 (单元测试)
+  - #7: FastAPI 静态文件服务 (E2E + 单元测试)
+  - #8: GZipMiddleware 压缩响应 (单元测试)
+  - #9: 请求日志中间件 (单元测试)
+  - #10: GET /api/dashboard/overview 返回数据状态卡片信息 (E2E + 单元测试)
+  - #11: 仪表板显示策略状态卡片 (E2E + 单元测试)
+  - #12: 仪表板显示最近一次选股结果摘要 (单元测试)
+  - #13: 仪表板显示最近一次回测结果摘要 (单元测试)
+- Features NOT marked (insufficient coverage):
+  - #5: Ctrl+C 优雅关闭 (无 SIGINT 测试)
+  - #6: data 目录不存在时界面显示 (需前端 UI 测试)
+  - #14-19: 仪表板 UI/样式功能 (需前端 E2E)
+  - #20-33: 选股模块 (尚未实现)
