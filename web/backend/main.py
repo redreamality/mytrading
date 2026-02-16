@@ -97,7 +97,42 @@ def create_app() -> FastAPI:
     # ----------------------------------------------------------
     _mount_static_files(app)
 
+    # Feature 1 Step 4: 确保根路径 / 在无前端产物时也返回 200
+    _register_root_fallback(app)
+
     return app
+
+
+def _register_root_fallback(app: FastAPI) -> None:
+    """注册根路径 fallback。
+
+    当前端 dist/ 不存在时（即 SPA fallback 未挂载），
+    确保根路径 / 返回 200 状态码和一个简单的欢迎页面。
+    """
+    # 检查是否已有根路径路由（SPA fallback 已注册）
+    existing_paths = {route.path for route in app.routes if hasattr(route, "path")}
+    if "/{full_path:path}" in existing_paths:
+        # SPA fallback 已挂载，无需额外注册
+        return
+
+    from fastapi.responses import HTMLResponse
+
+    @app.get("/")
+    async def root_fallback() -> HTMLResponse:
+        html = (
+            "<!DOCTYPE html>\n"
+            '<html lang="zh-CN">\n'
+            "<head><meta charset=\"utf-8\"><title>mytrading Web</title></head>\n"
+            "<body>\n"
+            "<h1>mytrading Web</h1>\n"
+            "<p>API 服务运行中。前端界面尚未构建。</p>\n"
+            "<p>请先执行 <code>cd web/frontend && pnpm install && pnpm build</code>"
+            " 构建前端。</p>\n"
+            '<p><a href="/api/health">健康检查</a></p>\n'
+            "</body>\n"
+            "</html>"
+        )
+        return HTMLResponse(content=html)
 
 
 def _mount_static_files(app: FastAPI) -> None:

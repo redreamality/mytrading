@@ -106,3 +106,23 @@ class TestStaticFileServing:
         resp = await client.get("/some-page")
         # Without dist dir, the app should still work but return 404 for non-API routes
         assert resp.status_code == 404
+
+
+# ============================================================
+# Feature 1 Step 4: Root path returns 200
+# ============================================================
+
+class TestRootFallback:
+    """Feature 1 Step 4: Root path returns 200 when no frontend dist."""
+
+    @pytest.mark.asyncio
+    async def test_root_returns_200(self, client):
+        """根路径应返回 200（无论前端是否构建）"""
+        resp = await client.get("/")
+        assert resp.status_code == 200
+
+    @pytest.mark.asyncio
+    async def test_root_contains_html(self, client):
+        """根路径应返回 HTML 内容"""
+        resp = await client.get("/")
+        assert "text/html" in resp.headers.get("content-type", "")
