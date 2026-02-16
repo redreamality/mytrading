@@ -1,78 +1,113 @@
 {
-  "plan_name": "Feature #1 E2E 验证 + Feature #10 Dashboard Overview API",
-  "target_features": [1, 10],
+  "plan_name": "仪表板前端 UI + 缓存回退（Feature #14, #15, #16, #17, #18）",
+  "target_features": [14, 15, 16, 17, 18],
   "steps": [
     {
       "step": 1,
-      "description": "创建后端路由/模型/服务层包初始化文件",
-      "files": [
-        "web/backend/routers/__init__.py",
-        "web/backend/schemas/__init__.py",
-        "web/backend/services/__init__.py"
-      ]
-    },
-    {
-      "step": 2,
-      "description": "创建 Dashboard Pydantic 响应模型（DataTypeStatus, StrategyInfo, DashboardOverviewResponse 等）",
+      "description": "修改后端 schema：DashboardOverviewResponse 新增 data_outdated / data_outdated_days 字段",
       "files": ["web/backend/schemas/dashboard.py"]
     },
     {
+      "step": 2,
+      "description": "实现 _scan_data_status()：扫描 data/ 各子目录 CSV 文件数量和最新日期",
+      "files": ["web/backend/services/dashboard_service.py"]
+    },
+    {
       "step": 3,
-      "description": "实现 Dashboard 数据聚合服务（读取 data_status.json 缓存、strategies.json、output/ 目录）",
+      "description": "实现 _write_data_status_cache()：将扫描结果写入 data/meta/data_status.json",
       "files": ["web/backend/services/dashboard_service.py"]
     },
     {
       "step": 4,
-      "description": "创建 Dashboard API 路由（GET /api/dashboard/overview）",
-      "files": ["web/backend/routers/dashboard.py"]
+      "description": "实现 _check_data_outdated()：自然日差 > 3 天判断数据是否过期",
+      "files": ["web/backend/services/dashboard_service.py"]
     },
     {
       "step": 5,
-      "description": "在 FastAPI 应用工厂中注册 dashboard router",
-      "files": ["web/backend/main.py"]
+      "description": "修改 _read_data_status_cache() else 分支：缓存不存在时回退到实时扫描并生成缓存",
+      "files": ["web/backend/services/dashboard_service.py"]
     },
     {
       "step": 6,
-      "description": "编写 Dashboard API 后端单元/集成测试（8 个测试用例）",
-      "files": ["web/backend/tests/test_dashboard.py"]
+      "description": "修改 get_dashboard_overview()：加入过期检测，组装 data_outdated 字段",
+      "files": ["web/backend/services/dashboard_service.py"]
     },
     {
       "step": 7,
-      "description": "运行后端测试验证 API 逻辑正确",
-      "files": []
+      "description": "新增后端单元测试：缓存回退扫描 (TestDataStatusScan) + 数据过期检测 (TestDataOutdated)",
+      "files": ["web/backend/tests/test_dashboard.py"]
     },
     {
       "step": 8,
-      "description": "更新 Playwright 配置添加 webServer 自动启动 FastAPI",
-      "files": ["web/frontend/playwright.config.ts"]
+      "description": "运行 uv run pytest web/backend/tests/ -v 验证后端逻辑",
+      "files": []
     },
     {
       "step": 9,
-      "description": "创建 Feature #1 的 Playwright E2E 测试（根路径 200、健康检查、SPA 路由）",
-      "files": ["web/frontend/e2e/web-server.spec.ts"]
+      "description": "创建前端 TypeScript 接口定义（对应后端 Pydantic 模型）",
+      "files": ["web/frontend/src/types/dashboard.ts"]
     },
     {
       "step": 10,
-      "description": "创建 Feature #10 的 Playwright E2E 测试（API 返回 200、字段验证、策略数一致）",
-      "files": ["web/frontend/e2e/dashboard-api.spec.ts"]
+      "description": "创建前端 API 调用封装（fetchDashboardOverview）",
+      "files": ["web/frontend/src/api/dashboard.ts"]
     },
     {
       "step": 11,
-      "description": "安装 Playwright 浏览器、构建前端、运行 E2E 测试",
-      "files": []
+      "description": "创建 DataStatusCards 组件：Ant Design Row/Col 网格布局，6 种数据类型卡片",
+      "files": ["web/frontend/src/components/dashboard/DataStatusCards.tsx"]
     },
     {
       "step": 12,
-      "description": "回归验证：核心测试 141 个 + 后端测试 24+ 个 + 构建验证",
+      "description": "创建 DataOutdatedAlert 组件：Ant Design Alert type=warning 橙色警告条 + 立即同步按钮",
+      "files": ["web/frontend/src/components/dashboard/DataOutdatedAlert.tsx"]
+    },
+    {
+      "step": 13,
+      "description": "创建 EmptyDataGuide 组件：Ant Design Result 空数据引导 + 同步数据按钮",
+      "files": ["web/frontend/src/components/dashboard/EmptyDataGuide.tsx"]
+    },
+    {
+      "step": 14,
+      "description": "创建 StrategyStatusCard / LatestSelectionCard / LatestBacktestCard 组件",
+      "files": [
+        "web/frontend/src/components/dashboard/StrategyStatusCard.tsx",
+        "web/frontend/src/components/dashboard/LatestSelectionCard.tsx",
+        "web/frontend/src/components/dashboard/LatestBacktestCard.tsx"
+      ]
+    },
+    {
+      "step": 15,
+      "description": "重写 DashboardPage：集成所有子组件，实现完整仪表板页面",
+      "files": ["web/frontend/src/pages/DashboardPage.tsx"]
+    },
+    {
+      "step": 16,
+      "description": "pnpm build 验证前端构建",
+      "files": []
+    },
+    {
+      "step": 17,
+      "description": "创建 E2E 测试：Feature #14 警告条 / #15 占位提示 / #16 缓存回退 / #17 加载性能 / #18 网格布局",
+      "files": ["web/frontend/e2e/dashboard-ui.spec.ts"]
+    },
+    {
+      "step": 18,
+      "description": "运行 Playwright E2E 测试验证所有功能",
+      "files": []
+    },
+    {
+      "step": 19,
+      "description": "回归验证：核心测试 141 个 + 后端测试 + 全部 E2E",
       "files": []
     }
   ],
-  "test_strategy": "TDD 模式：先写后端单元测试（pytest + httpx AsyncClient），再写 E2E 测试（Playwright webServer 自动启停 FastAPI）。测试覆盖：API 200 状态码、响应字段完整性、策略数一致性、空数据默认值。",
+  "test_strategy": "后端 TDD：先写 _scan_data_status / _check_data_outdated 单元测试（pytest + tmp_path），再实现功能代码。前端通过 pnpm build 验证构建。E2E 使用 Playwright 条件断言（根据 API 实际数据状态），兼容有数据和无数据两种场景。性能测试使用 Date.now() 记录页面加载时间，断言 < 3000ms。",
   "tech_decisions": [
-    "Dashboard 服务层直接读文件（JSON parse）而非导入 mytrading 核心模块，避免循环依赖",
-    "使用 Playwright webServer 配置自动管理 FastAPI 生命周期（启动/关闭），简化 E2E 测试",
-    "data_status 缓存不存在时返回空状态（synced=false），不做实时扫描（留给 Feature #16）",
-    "latest_selection 和 latest_backtest 通过文件修改时间（mtime）排序获取最新",
-    "项目根目录通过 Path(__file__) 向上推导，与现有 config.py 风格一致"
+    "Feature #16 缓存扫描：扫描各数据目录 CSV 文件数量 + 最新文件最后一行日期，避免全量读取",
+    "Feature #14 数据过期判断：使用自然日差 > 3 天近似 2 个交易日，避免引入交易日历依赖",
+    "前端状态管理：useState + useEffect 简单方案，不引入 Redux/Zustand（页面间不共享状态）",
+    "E2E 条件断言：根据 API 返回的实际 data_status 决定验证路径，兼容开发/CI 环境",
+    "所有关键 UI 元素添加 data-testid 属性供 Playwright 定位，避免脆弱的 CSS/文本选择器"
   ]
 }

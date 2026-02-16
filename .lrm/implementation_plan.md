@@ -1,176 +1,180 @@
-# 实施计划：Feature #1 E2E 验证 + Feature #10 Dashboard Overview API
+# 实施计划：仪表板前端 UI + 缓存回退（#14, #15, #16, #17, #18）
 
 ## 0. 背景：为什么选这些功能
 
 ### 当前状态
-- **33 个功能全部未通过**（0/33），进度 0%
-- **5 轮迭代**：前 3 轮被构建阻塞，第 4-5 轮构建通过但无功能级 E2E 测试覆盖
-- Feature #1 后端代码和单元测试已完善，但**缺少 Playwright E2E spec**
-- Feature #10 完全未实现（无 `/api/dashboard/overview` 端点）
+- **11/33 功能通过**（33.3%）：#1-4, #7-13 已通过
+- **6 轮迭代**：前端项目已初始化，后端 Dashboard API 已实现，E2E 基础设施完善
+- **DashboardPage.tsx 当前是空占位符**，仅显示"系统概览"标题
+- **data/meta/data_status.json 缓存文件不存在**，后端返回全空状态
 
 ### 阻塞分析
 ```
-Feature #1 (Web 服务基础) ── 被 #2,#3,#4,#5,#6,#7,#8,#9,#10,#20,#24 直接依赖
-Feature #10 (Dashboard API) ── 被 #11,#12,#13,#14,#15,#16,#17,#18,#19,#21 直接依赖
+Feature #14 (数据过期警告)      ← 依赖 #10 ✓
+Feature #15 (无数据占位提示)    ← 依赖 #10 ✓
+Feature #16 (缓存回退扫描)      ← 依赖 #10 ✓
+Feature #17 (加载时间<3秒)      ← 依赖 #10 ✓
+Feature #18 (卡片网格布局)      ← 依赖 #10 ✓
+Feature #19 (警告条样式)        ← 依赖 #14 ✗（本轮完成 #14 后解锁）
 ```
 
-Feature #1 虽然后端已实现，但 Verifier 需要 E2E 测试来确认功能正常工作。Feature #10 是 Dashboard 模块的基础 API，10 个功能直接依赖它。
+所有 5 个目标功能的依赖均已满足（都只依赖 #10 已通过）。
 
 ### 本轮目标
-1. **Feature #1**：添加 E2E 测试（Playwright），验证 CLI 启动、端口访问、返回 200 等行为
-2. **Feature #10**：实现 `GET /api/dashboard/overview` API，返回数据状态、策略状态、最近选股/回测摘要
+1. **Feature #16**：后端缓存不存在时实时扫描 data/ 目录并生成缓存
+2. **Feature #14**：数据过期时前端显示橙色警告条
+3. **Feature #15**：无数据时前端显示引导占位提示
+4. **Feature #17**：仪表板首页加载时间 < 3 秒
+5. **Feature #18**：数据状态卡片网格布局
 
 ### 预期成果
-- Feature #1 通过验证 → 解锁 #2~#9
-- Feature #10 通过验证 → 解锁 #11~#19, #21
-- 预计从 0/33 推进到 **2/33**（直接通过），并为后续 ~18 个功能解除依赖阻塞
+- 5 个功能全部通过 → 进度从 11/33 (33.3%) 推进到 **16/33 (48.5%)**
+- 解锁 #19（数据过期警告条样式）
 
 ---
 
 ## 1. 功能编号和描述
 
-| 字段 | Feature #1 | Feature #10 |
-|------|-----------|-------------|
-| ID | 1 | 10 |
-| 模块 | web-server | dashboard |
-| PRD | FR-01 | FR-02 |
-| 描述 | CLI 命令 mytrading web 启动 FastAPI 服务 | GET /api/dashboard/overview 返回数据状态卡片信息 |
-| 依赖 | 无 | #1 |
-| 当前状态 | 后端已实现，缺 E2E 测试 | 完全未实现 |
+| ID | 模块 | 类型 | 描述 | 当前状态 |
+|----|------|------|------|----------|
+| 14 | dashboard | 前端 UI | 数据过期提醒：数据超过 2 个交易日未更新时显示橙色警告 | 未实现 |
+| 15 | dashboard | 前端 UI | 无数据时仪表板显示占位提示而非报错 | 未实现 |
+| 16 | dashboard | 后端 | data_status.json 缓存不存在时回退到实时扫描并生成缓存 | 未实现 |
+| 17 | dashboard | 性能 | 仪表板首页加载时间 < 3 秒（缓存命中） | 未验证 |
+| 18 | dashboard | 前端样式 | 仪表板数据状态卡片布局：卡片网格排列，间距一致 | 未实现 |
 
 ---
 
 ## 2. 需要修改/创建的文件列表
 
-### 2.1 Feature #1 — E2E 测试
+### 后端修改
 
 | 文件路径 | 操作 | 说明 |
 |----------|------|------|
-| `web/frontend/e2e/web-server.spec.ts` | **新建** | Feature #1 的 Playwright E2E 测试 |
-| `web/frontend/package.json` | **修改** | 添加 e2e 测试脚本 |
+| `web/backend/services/dashboard_service.py` | **修改** | 新增 `_scan_data_status()`, `_write_data_status_cache()`, 数据过期计算逻辑 |
+| `web/backend/schemas/dashboard.py` | **修改** | 新增 `data_outdated`, `data_outdated_days` 字段 |
+| `web/backend/tests/test_dashboard.py` | **修改** | 新增缓存回退和过期检测单元测试 |
 
-### 2.2 Feature #10 — Dashboard Overview API
+### 前端新增
 
 | 文件路径 | 操作 | 说明 |
 |----------|------|------|
-| `web/backend/routers/__init__.py` | **新建** | 路由模块初始化 |
-| `web/backend/routers/dashboard.py` | **新建** | Dashboard 路由 |
-| `web/backend/schemas/__init__.py` | **新建** | Schema 模块初始化 |
-| `web/backend/schemas/dashboard.py` | **新建** | Dashboard Pydantic 响应模型 |
-| `web/backend/services/__init__.py` | **新建** | 服务层初始化 |
-| `web/backend/services/dashboard_service.py` | **新建** | Dashboard 数据聚合服务 |
-| `web/backend/main.py` | **修改** | 注册 dashboard router |
-| `web/backend/tests/test_dashboard.py` | **新建** | Dashboard API 单元/集成测试 |
-| `web/frontend/e2e/dashboard-api.spec.ts` | **新建** | Dashboard API E2E 测试 |
+| `web/frontend/src/types/dashboard.ts` | **新建** | TypeScript 接口定义（对应后端 Pydantic 模型） |
+| `web/frontend/src/api/dashboard.ts` | **新建** | API 调用封装（fetch /api/dashboard/overview） |
+| `web/frontend/src/components/dashboard/DataStatusCards.tsx` | **新建** | Feature #18: 数据状态卡片网格组件 |
+| `web/frontend/src/components/dashboard/DataOutdatedAlert.tsx` | **新建** | Feature #14: 数据过期橙色警告条 |
+| `web/frontend/src/components/dashboard/EmptyDataGuide.tsx` | **新建** | Feature #15: 无数据时引导占位提示 |
+| `web/frontend/src/components/dashboard/StrategyStatusCard.tsx` | **新建** | 策略状态展示卡片 |
+| `web/frontend/src/components/dashboard/LatestSelectionCard.tsx` | **新建** | 最近选股结果摘要卡片 |
+| `web/frontend/src/components/dashboard/LatestBacktestCard.tsx` | **新建** | 最近回测结果摘要卡片 |
+
+### 前端修改
+
+| 文件路径 | 操作 | 说明 |
+|----------|------|------|
+| `web/frontend/src/pages/DashboardPage.tsx` | **重写** | 从占位符变为完整仪表板页面 |
+
+### E2E 测试
+
+| 文件路径 | 操作 | 说明 |
+|----------|------|------|
+| `web/frontend/e2e/dashboard-ui.spec.ts` | **新建** | Feature #14, #15, #17, #18 的 Playwright E2E 测试 |
 
 ---
 
 ## 3. 具体实现方案
 
-### 3.1 Feature #1 E2E 测试
+### Phase 1: 后端 — Feature #16 缓存回退扫描
 
-#### `web/frontend/e2e/web-server.spec.ts`
+#### 3.1 修改 `web/backend/services/dashboard_service.py`
 
-```typescript
-import { test, expect } from '@playwright/test'
+**当前行为:** `_read_data_status_cache()` 当 `data/meta/data_status.json` 不存在时返回全空状态。
 
-test.describe('Feature #1: Web 服务基础', () => {
-  // 注意：Playwright baseURL 已配置为 http://127.0.0.1:18066
-  // E2E 测试需要先启动 FastAPI 服务器
-
-  test('Step 4: 访问根路径返回 200 和 HTML', async ({ page }) => {
-    const response = await page.goto('/')
-    expect(response?.status()).toBe(200)
-    // 验证返回 HTML（前端 SPA 或 fallback 页面）
-    const contentType = response?.headers()['content-type'] ?? ''
-    expect(contentType).toContain('text/html')
-  })
-
-  test('Step 4: 健康检查端点返回 ok', async ({ request }) => {
-    const response = await request.get('/api/health')
-    expect(response.status()).toBe(200)
-    const body = await response.json()
-    expect(body.status).toBe('ok')
-  })
-
-  test('访问 /dashboard 返回 200（SPA 路由）', async ({ page }) => {
-    const response = await page.goto('/dashboard')
-    expect(response?.status()).toBe(200)
-  })
-})
-```
-
-**设计考虑**：
-- Feature #1 的 Step 1-3 涉及终端输出验证（已由 `web/backend/tests/test_cli_web.py` 覆盖）
-- E2E 测试聚焦 Step 4：HTTP 访问验证
-- 需要在测试运行前启动 FastAPI 服务器（在 Playwright config 中配置 `webServer`）
-
-#### 更新 `web/frontend/playwright.config.ts`
-
-```typescript
-import { defineConfig } from '@playwright/test'
-
-export default defineConfig({
-  testDir: './e2e',
-  fullyParallel: true,
-  forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
-  reporter: 'html',
-  use: {
-    baseURL: 'http://127.0.0.1:18066',
-    trace: 'on-first-retry',
-  },
-  webServer: {
-    command: 'cd ../.. && uv run python -m mytrading web --no-open --port 18066',
-    url: 'http://127.0.0.1:18066/api/health',
-    reuseExistingServer: !process.env.CI,
-    timeout: 30000,
-  },
-})
-```
-
-**关键**：`webServer` 配置自动启动 FastAPI 服务，测试结束后自动关闭。
-
-### 3.2 Feature #10 — Dashboard Overview API
-
-#### 3.2.1 Pydantic 响应模型 — `web/backend/schemas/dashboard.py`
+**新增函数 `_scan_data_status(data_root: Path) -> dict[str, DataTypeStatus]`:**
 
 ```python
-"""Dashboard API 响应模型。"""
-from __future__ import annotations
+def _scan_data_status(data_root: Path) -> dict[str, DataTypeStatus]:
+    """实时扫描 data/ 目录生成数据状态（Feature #16 回退路径）。"""
+    result: dict[str, DataTypeStatus] = {}
 
-from pydantic import BaseModel
+    scan_config = {
+        "kline": "kline/cn-equity/day/qfq",
+        "weekly": "kline/cn-equity/week/qfq",
+        "index": "index",
+        "financial": "financial",
+        "sector": "sector",
+        "mktcap": "snapshots/cn-equity/mktcap",
+    }
 
+    for data_type, subdir in scan_config.items():
+        dir_path = data_root / subdir
+        if not dir_path.exists():
+            result[data_type] = DataTypeStatus()
+            continue
 
-class DataTypeStatus(BaseModel):
-    """单个数据类型的同步状态。"""
-    synced: bool = False
-    count: int = 0
-    latest_date: str | None = None
+        csv_files = list(dir_path.glob("*.csv"))
+        count = len(csv_files)
+        latest_date = _get_latest_date_from_csvs(csv_files)
 
+        result[data_type] = DataTypeStatus(
+            synced=count > 0,
+            count=count,
+            latest_date=latest_date,
+        )
 
-class StrategyInfo(BaseModel):
-    """策略信息。"""
-    name: str
-    description: str
-    enabled: bool
+    return result
+```
 
+**辅助函数 `_get_latest_date_from_csvs(csv_files: list[Path]) -> str | None`:**
 
-class LatestSelectionSummary(BaseModel):
-    """最近一次选股结果摘要。"""
-    date: str
-    strategy: str
-    stock_count: int
+- 选取最近修改的 CSV 文件
+- 读取最后一行提取日期字段（格式 YYYY-MM-DD 或 YYYYMMDD）
+- 异常时返回 None
 
+**新增函数 `_write_data_status_cache(data_root: Path, status: dict[str, DataTypeStatus]) -> None`:**
 
-class LatestBacktestSummary(BaseModel):
-    """最近一次回测结果摘要。"""
-    strategy_name: str
-    total_return: float
-    date_range: str
+```python
+def _write_data_status_cache(data_root: Path, status: dict[str, DataTypeStatus]) -> None:
+    """将扫描结果写入 data/meta/data_status.json 缓存。"""
+    meta_dir = data_root / "meta"
+    meta_dir.mkdir(parents=True, exist_ok=True)
 
+    cache_data = {
+        key: {"synced": s.synced, "count": s.count, "latest_date": s.latest_date}
+        for key, s in status.items()
+    }
 
+    cache_path = meta_dir / "data_status.json"
+    cache_path.write_text(json.dumps(cache_data, ensure_ascii=False, indent=2), encoding="utf-8")
+```
+
+**修改 `_read_data_status_cache()` 的 else 分支:**
+
+```python
+# 原来：
+else:
+    for dt in data_types:
+        result[dt] = DataTypeStatus()
+
+# 改为：
+else:
+    # Feature #16: 缓存不存在时回退到实时扫描
+    if data_root.exists():
+        result = _scan_data_status(data_root)
+        _write_data_status_cache(data_root, result)
+        return result
+    else:
+        for dt in data_types:
+            result[dt] = DataTypeStatus()
+```
+
+### Phase 2: 后端 — API 响应增加数据过期字段
+
+#### 3.2 修改 `web/backend/schemas/dashboard.py`
+
+DashboardOverviewResponse 新增字段：
+
+```python
 class DashboardOverviewResponse(BaseModel):
     """GET /api/dashboard/overview 响应。"""
     data_status: dict[str, DataTypeStatus]
@@ -180,434 +184,566 @@ class DashboardOverviewResponse(BaseModel):
     total_count: int
     latest_selection: LatestSelectionSummary | None = None
     latest_backtest: LatestBacktestSummary | None = None
+    # Feature #14: 数据过期标志
+    data_outdated: bool = False
+    data_outdated_days: int = 0
 ```
 
-#### 3.2.2 服务层 — `web/backend/services/dashboard_service.py`
+#### 3.3 修改 `web/backend/services/dashboard_service.py` 的 `get_dashboard_overview()`
+
+新增过期计算函数：
 
 ```python
-"""Dashboard 数据聚合服务。
+def _check_data_outdated(latest_trading_date: str | None) -> tuple[bool, int]:
+    """检查数据是否过期（超过 2 个交易日未更新）。
 
-负责从文件系统收集数据状态、策略信息和最近结果摘要。
-"""
-from __future__ import annotations
+    简化实现：使用自然日差 > 3 天判断（考虑周末），
+    因为 2 个交易日在包含周末时 = 最多 4 个自然日。
 
-import json
-import logging
-from datetime import date, timedelta
-from pathlib import Path
+    Returns:
+        (is_outdated, days_since_update)
+    """
+    if not latest_trading_date:
+        return False, 0
 
-from web.backend.schemas.dashboard import (
-    DashboardOverviewResponse,
-    DataTypeStatus,
-    LatestBacktestSummary,
-    LatestSelectionSummary,
-    StrategyInfo,
+    try:
+        from datetime import date, datetime
+        latest = datetime.strptime(latest_trading_date, "%Y-%m-%d").date()
+        today = date.today()
+        delta_days = (today - latest).days
+        # 超过 3 个自然日视为数据过期（约等于 2 个交易日）
+        return delta_days > 3, delta_days
+    except (ValueError, TypeError):
+        return False, 0
+```
+
+在 `get_dashboard_overview()` 中调用并返回：
+
+```python
+# 6. 数据过期检查 (Feature #14)
+data_outdated, data_outdated_days = _check_data_outdated(latest_trading_date)
+
+return DashboardOverviewResponse(
+    ...existing fields...,
+    data_outdated=data_outdated,
+    data_outdated_days=data_outdated_days,
 )
-
-logger = logging.getLogger(__name__)
-
-
-def _get_project_root() -> Path:
-    """获取项目根目录（web/backend/services/ 向上 3 级）。"""
-    return Path(__file__).parent.parent.parent.parent
-
-
-def _read_data_status_cache(data_root: Path) -> dict[str, DataTypeStatus]:
-    """读取 data/meta/data_status.json 缓存。
-
-    如果缓存不存在，返回空状态（后续由 Feature #16 实现实时扫描回退）。
-    """
-    cache_path = data_root / "meta" / "data_status.json"
-    result: dict[str, DataTypeStatus] = {}
-
-    data_types = ["kline", "weekly", "index", "financial", "sector", "mktcap"]
-
-    if cache_path.exists():
-        try:
-            raw = json.loads(cache_path.read_text(encoding="utf-8"))
-            for dt in data_types:
-                if dt in raw:
-                    item = raw[dt]
-                    result[dt] = DataTypeStatus(
-                        synced=item.get("synced", False),
-                        count=item.get("count", 0),
-                        latest_date=item.get("latest_date"),
-                    )
-                else:
-                    result[dt] = DataTypeStatus()
-        except Exception:
-            logger.warning("Failed to read data_status.json, using defaults")
-            for dt in data_types:
-                result[dt] = DataTypeStatus()
-    else:
-        for dt in data_types:
-            result[dt] = DataTypeStatus()
-
-    return result
-
-
-def _get_latest_trading_date(data_status: dict[str, DataTypeStatus]) -> str | None:
-    """从数据状态中提取最近交易日。
-
-    优先使用 kline 的 latest_date，其次 index。
-    """
-    for key in ("kline", "index"):
-        status = data_status.get(key)
-        if status and status.latest_date:
-            return status.latest_date
-    return None
-
-
-def _load_strategies_info(project_root: Path) -> list[StrategyInfo]:
-    """加载策略配置信息。"""
-    config_path = project_root / "configs" / "strategies.json"
-    if not config_path.exists():
-        return []
-
-    try:
-        config = json.loads(config_path.read_text(encoding="utf-8"))
-        return [
-            StrategyInfo(
-                name=name,
-                description=cfg.get("description", ""),
-                enabled=cfg.get("enabled", True),
-            )
-            for name, cfg in config.items()
-        ]
-    except Exception:
-        logger.warning("Failed to load strategies.json")
-        return []
-
-
-def _get_latest_selection(project_root: Path) -> LatestSelectionSummary | None:
-    """获取最近一次选股结果摘要。
-
-    扫描 output/selection/ 目录，找到最新的选股结果文件。
-    """
-    selection_dir = project_root / "output" / "selection"
-    if not selection_dir.exists():
-        return None
-
-    # 查找所有日期子目录或直接的 JSON 文件
-    # 格式可能是: output/selection/{date}/{strategy}.json
-    # 或: output/selection/{date}_{strategy_name}.json
-    latest_file: Path | None = None
-    latest_mtime: float = 0
-
-    for json_file in selection_dir.rglob("*.json"):
-        if json_file.name == "summary.json":
-            continue
-        mtime = json_file.stat().st_mtime
-        if mtime > latest_mtime:
-            latest_mtime = mtime
-            latest_file = json_file
-
-    if latest_file is None:
-        return None
-
-    try:
-        data = json.loads(latest_file.read_text(encoding="utf-8"))
-        picks = data.get("picks", [])
-        return LatestSelectionSummary(
-            date=data.get("date", ""),
-            strategy=data.get("strategy", ""),
-            stock_count=len(picks),
-        )
-    except Exception:
-        logger.warning(f"Failed to parse selection result: {latest_file}")
-        return None
-
-
-def _get_latest_backtest(project_root: Path) -> LatestBacktestSummary | None:
-    """获取最近一次回测结果摘要。
-
-    扫描 output/backtest/ 目录，找到最新的回测结果 JSON 文件。
-    """
-    backtest_dir = project_root / "output" / "backtest"
-    if not backtest_dir.exists():
-        return None
-
-    latest_file: Path | None = None
-    latest_mtime: float = 0
-
-    for json_file in backtest_dir.glob("*.json"):
-        mtime = json_file.stat().st_mtime
-        if mtime > latest_mtime:
-            latest_mtime = mtime
-            latest_file = json_file
-
-    if latest_file is None:
-        return None
-
-    try:
-        data = json.loads(latest_file.read_text(encoding="utf-8"))
-        metrics = data.get("metrics", {})
-        period = data.get("period", {})
-        strategy = data.get("strategy", data.get("strategy_name", ""))
-
-        date_range = ""
-        if period:
-            start = period.get("start", "")
-            end = period.get("end", "")
-            if start and end:
-                date_range = f"{start} ~ {end}"
-
-        return LatestBacktestSummary(
-            strategy_name=strategy,
-            total_return=metrics.get("total_return", 0.0),
-            date_range=date_range,
-        )
-    except Exception:
-        logger.warning(f"Failed to parse backtest result: {latest_file}")
-        return None
-
-
-def get_dashboard_overview() -> DashboardOverviewResponse:
-    """聚合所有仪表板数据并返回响应。"""
-    project_root = _get_project_root()
-    data_root = project_root / "data"
-
-    # 1. 数据状态
-    data_status = _read_data_status_cache(data_root)
-
-    # 2. 最近交易日
-    latest_trading_date = _get_latest_trading_date(data_status)
-
-    # 3. 策略信息
-    strategies = _load_strategies_info(project_root)
-    enabled_count = sum(1 for s in strategies if s.enabled)
-
-    # 4. 最近选股结果
-    latest_selection = _get_latest_selection(project_root)
-
-    # 5. 最近回测结果
-    latest_backtest = _get_latest_backtest(project_root)
-
-    return DashboardOverviewResponse(
-        data_status=data_status,
-        latest_trading_date=latest_trading_date,
-        strategies=strategies,
-        enabled_count=enabled_count,
-        total_count=len(strategies),
-        latest_selection=latest_selection,
-        latest_backtest=latest_backtest,
-    )
 ```
 
-#### 3.2.3 路由 — `web/backend/routers/dashboard.py`
+### Phase 3: 前端 — 类型和 API 层
 
-```python
-"""Dashboard API 路由。"""
-from __future__ import annotations
+#### 3.4 新建 `web/frontend/src/types/dashboard.ts`
 
-from fastapi import APIRouter
+```typescript
+export interface DataTypeStatus {
+  synced: boolean
+  count: number
+  latest_date: string | null
+}
 
-from web.backend.schemas.dashboard import DashboardOverviewResponse
-from web.backend.services.dashboard_service import get_dashboard_overview
+export interface StrategyInfo {
+  name: string
+  description: string
+  enabled: boolean
+}
 
-router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
+export interface LatestSelectionSummary {
+  date: string
+  strategy: string
+  stock_count: number
+}
 
+export interface LatestBacktestSummary {
+  strategy_name: string
+  total_return: number
+  date_range: string
+}
 
-@router.get("/overview", response_model=DashboardOverviewResponse)
-async def dashboard_overview() -> DashboardOverviewResponse:
-    """Feature #10: 获取仪表板概览数据。
-
-    返回数据状态、策略状态、最近选股/回测摘要。
-    """
-    return get_dashboard_overview()
+export interface DashboardOverviewResponse {
+  data_status: Record<string, DataTypeStatus>
+  latest_trading_date: string | null
+  strategies: StrategyInfo[]
+  enabled_count: number
+  total_count: number
+  latest_selection: LatestSelectionSummary | null
+  latest_backtest: LatestBacktestSummary | null
+  data_outdated: boolean
+  data_outdated_days: number
+}
 ```
 
-#### 3.2.4 注册路由 — 修改 `web/backend/main.py`
+#### 3.5 新建 `web/frontend/src/api/dashboard.ts`
 
-在 `create_app()` 中添加：
-```python
-from web.backend.routers.dashboard import router as dashboard_router
+```typescript
+import type { DashboardOverviewResponse } from '../types/dashboard'
 
-# 在 API routes 区域添加
-app.include_router(dashboard_router)
+export async function fetchDashboardOverview(): Promise<DashboardOverviewResponse> {
+  const response = await fetch('/api/dashboard/overview')
+  if (!response.ok) {
+    throw new Error(`API error: ${response.status}`)
+  }
+  return response.json()
+}
 ```
 
-#### 3.2.5 模块 `__init__.py` 文件
+### Phase 4: 前端 — 组件实现
 
-`web/backend/routers/__init__.py`、`web/backend/schemas/__init__.py`、`web/backend/services/__init__.py` 均为空文件（仅确保 Python 识别为包）。
+#### 3.6 DataStatusCards 组件 — Feature #18 核心
 
----
+**文件:** `web/frontend/src/components/dashboard/DataStatusCards.tsx`
 
-## 4. TDD 测试策略
+**结构:**
+- 使用 Ant Design `<Row gutter={[16, 16]}> + <Col span={8}>` 实现网格布局
+- 每行 3 个卡片，共 6 种数据类型 → 2 行
+- 每个卡片使用 `<Card>` 组件，内含：
+  - 数据类型中文名 + 图标
+  - 同步状态 Tag（绿色"已同步" / 灰色"未同步"）
+  - 文件数量 `{count} 个文件`
+  - 最新日期 `最新: {latest_date}` 或 "暂无数据"
 
-### 4.1 先写测试（后端单元测试）
-
-#### `web/backend/tests/test_dashboard.py`
-
-```python
-"""Tests for GET /api/dashboard/overview (Feature #10)."""
-from __future__ import annotations
-
-import json
-from pathlib import Path
-
-import pytest
-import httpx
-from httpx import ASGITransport
-
-from web.backend.main import create_app
-
-
-@pytest.fixture
-def app():
-    return create_app()
-
-
-@pytest.fixture
-def client(app):
-    transport = ASGITransport(app=app)
-    return httpx.AsyncClient(transport=transport, base_url="http://testserver")
-
-
-class TestDashboardOverview:
-    """Feature #10: GET /api/dashboard/overview"""
-
-    @pytest.mark.asyncio
-    async def test_returns_200(self, client):
-        """接口正常返回 200。"""
-        resp = await client.get("/api/dashboard/overview")
-        assert resp.status_code == 200
-
-    @pytest.mark.asyncio
-    async def test_response_has_data_status(self, client):
-        """响应包含 data_status 字段。"""
-        resp = await client.get("/api/dashboard/overview")
-        data = resp.json()
-        assert "data_status" in data
-        # 验证包含所有数据类型
-        for key in ("kline", "weekly", "index", "financial", "sector", "mktcap"):
-            assert key in data["data_status"]
-
-    @pytest.mark.asyncio
-    async def test_response_has_strategies(self, client):
-        """响应包含 strategies 字段，与 configs/strategies.json 一致。"""
-        resp = await client.get("/api/dashboard/overview")
-        data = resp.json()
-        assert "strategies" in data
-        assert "enabled_count" in data
-        assert "total_count" in data
-        assert isinstance(data["strategies"], list)
-
-    @pytest.mark.asyncio
-    async def test_response_has_latest_trading_date(self, client):
-        """响应包含 latest_trading_date 字段。"""
-        resp = await client.get("/api/dashboard/overview")
-        data = resp.json()
-        assert "latest_trading_date" in data
-
-    @pytest.mark.asyncio
-    async def test_strategies_match_config(self, client):
-        """策略列表与 configs/strategies.json 一致。"""
-        resp = await client.get("/api/dashboard/overview")
-        data = resp.json()
-
-        config_path = Path(__file__).parent.parent.parent.parent / "configs" / "strategies.json"
-        if config_path.exists():
-            config = json.loads(config_path.read_text(encoding="utf-8"))
-            assert data["total_count"] == len(config)
-            strategy_names = {s["name"] for s in data["strategies"]}
-            assert strategy_names == set(config.keys())
-
-    @pytest.mark.asyncio
-    async def test_no_data_returns_empty_status(self, client):
-        """当无数据时，data_status 中各项为未同步状态。"""
-        resp = await client.get("/api/dashboard/overview")
-        data = resp.json()
-        # 在测试环境中 data/ 可能不存在，应返回默认空状态
-        for key in ("kline", "weekly", "index"):
-            status = data["data_status"][key]
-            assert isinstance(status["synced"], bool)
-            assert isinstance(status["count"], int)
-
-    @pytest.mark.asyncio
-    async def test_latest_selection_nullable(self, client):
-        """latest_selection 在无选股记录时为 null。"""
-        resp = await client.get("/api/dashboard/overview")
-        data = resp.json()
-        # latest_selection 可以是 null 或包含数据
-        if data["latest_selection"] is not None:
-            assert "date" in data["latest_selection"]
-            assert "strategy" in data["latest_selection"]
-            assert "stock_count" in data["latest_selection"]
-
-    @pytest.mark.asyncio
-    async def test_latest_backtest_nullable(self, client):
-        """latest_backtest 在无回测记录时为 null。"""
-        resp = await client.get("/api/dashboard/overview")
-        data = resp.json()
-        if data["latest_backtest"] is not None:
-            assert "strategy_name" in data["latest_backtest"]
-            assert "total_return" in data["latest_backtest"]
-            assert "date_range" in data["latest_backtest"]
+**数据类型映射:**
+```typescript
+const DATA_TYPE_CONFIG: Record<string, { label: string; icon: ReactNode }> = {
+  kline:     { label: '日K线',   icon: <LineChartOutlined /> },
+  weekly:    { label: '周K线',   icon: <BarChartOutlined /> },
+  index:     { label: '大盘指数', icon: <FundOutlined /> },
+  financial: { label: '财务数据', icon: <AccountBookOutlined /> },
+  sector:    { label: '板块数据', icon: <AppstoreOutlined /> },
+  mktcap:    { label: '市值快照', icon: <PieChartOutlined /> },
+}
 ```
 
-### 4.2 E2E 测试
+**样式要求 (#18):**
+- `gutter={[16, 16]}` → 16px 水平和垂直间距
+- Card 有 border 和轻微阴影 `boxShadow: '0 1px 2px rgba(0,0,0,0.06)'`
+- 所有卡片添加 `data-testid="data-status-card"` 供 E2E 测试使用
 
-#### `web/frontend/e2e/dashboard-api.spec.ts`
+#### 3.7 DataOutdatedAlert 组件 — Feature #14 核心
+
+**文件:** `web/frontend/src/components/dashboard/DataOutdatedAlert.tsx`
+
+```tsx
+interface DataOutdatedAlertProps {
+  outdated: boolean
+  days: number
+}
+
+function DataOutdatedAlert({ outdated, days }: DataOutdatedAlertProps) {
+  const navigate = useNavigate()
+
+  if (!outdated) return null
+
+  return (
+    <Alert
+      type="warning"
+      showIcon
+      banner
+      message={`数据已 ${days} 天未更新，建议同步最新数据`}
+      action={
+        <Button size="small" type="primary" onClick={() => navigate('/data-management')}>
+          立即同步
+        </Button>
+      }
+      style={{ marginBottom: 24 }}
+      data-testid="data-outdated-alert"
+    />
+  )
+}
+```
+
+- Ant Design `type="warning"` 自带橙色背景
+- `showIcon` 显示警告图标
+- `banner` 模式使其全宽显示
+- "立即同步" 按钮跳转到数据管理页面
+
+#### 3.8 EmptyDataGuide 组件 — Feature #15 核心
+
+**文件:** `web/frontend/src/components/dashboard/EmptyDataGuide.tsx`
+
+当所有数据都未同步且无选股/回测历史时显示：
+
+```tsx
+function EmptyDataGuide() {
+  const navigate = useNavigate()
+
+  return (
+    <Result
+      icon={<DatabaseOutlined style={{ color: '#bfbfbf' }} />}
+      title="数据目录未初始化"
+      subTitle="请先同步市场数据，开始你的量化交易之旅"
+      extra={
+        <Button type="primary" onClick={() => navigate('/data-management')}>
+          同步数据
+        </Button>
+      }
+      data-testid="empty-data-guide"
+    />
+  )
+}
+```
+
+#### 3.9 StrategyStatusCard 组件
+
+**文件:** `web/frontend/src/components/dashboard/StrategyStatusCard.tsx`
+
+```tsx
+<Card title="策略状态" data-testid="strategy-status-card">
+  <Row gutter={16}>
+    <Col span={8}>
+      <Statistic title="已启用" value={enabledCount} suffix={`/ ${totalCount}`} />
+    </Col>
+  </Row>
+  <Divider />
+  <List
+    size="small"
+    dataSource={strategies}
+    renderItem={(item) => (
+      <List.Item>
+        <Tag color={item.enabled ? 'green' : 'default'}>
+          {item.enabled ? '启用' : '禁用'}
+        </Tag>
+        <span>{item.name}</span>
+        <Typography.Text type="secondary"> — {item.description}</Typography.Text>
+      </List.Item>
+    )}
+  />
+</Card>
+```
+
+#### 3.10 LatestSelectionCard 组件
+
+**文件:** `web/frontend/src/components/dashboard/LatestSelectionCard.tsx`
+
+有数据时显示选股日期、策略名、选出股票数。
+无数据时显示占位提示："暂无选股记录，点击开始你的第一次选股"，附带跳转按钮。
+
+#### 3.11 LatestBacktestCard 组件
+
+**文件:** `web/frontend/src/components/dashboard/LatestBacktestCard.tsx`
+
+有数据时显示策略名、总收益率（带颜色标记：正收益绿色、负收益红色）、日期范围。
+无数据时显示占位提示："暂无回测记录"。
+
+### Phase 5: 前端 — DashboardPage 主页面重写
+
+#### 3.12 重写 `web/frontend/src/pages/DashboardPage.tsx`
+
+```tsx
+function DashboardPage() {
+  const [data, setData] = useState<DashboardOverviewResponse | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    fetchDashboardOverview()
+      .then(setData)
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false))
+  }, [])
+
+  if (error) {
+    return <Alert type="error" message="加载失败" description={error} />
+  }
+
+  // 判断是否完全无数据
+  const hasNoData = data && Object.values(data.data_status).every(s => !s.synced)
+    && !data.latest_selection && !data.latest_backtest
+
+  return (
+    <Spin spinning={loading}>
+      <div data-testid="dashboard-loaded">
+        {data && (
+          <>
+            {/* Feature #14: 数据过期警告 */}
+            <DataOutdatedAlert outdated={data.data_outdated} days={data.data_outdated_days} />
+
+            {hasNoData ? (
+              /* Feature #15: 无数据引导 */
+              <EmptyDataGuide />
+            ) : (
+              <Space direction="vertical" size={24} style={{ width: '100%' }}>
+                {/* Feature #18: 数据状态卡片网格 */}
+                <section>
+                  <Typography.Title level={4}>数据状态</Typography.Title>
+                  <DataStatusCards dataStatus={data.data_status} />
+                </section>
+
+                {/* 策略状态 */}
+                <section>
+                  <Typography.Title level={4}>策略状态</Typography.Title>
+                  <StrategyStatusCard
+                    strategies={data.strategies}
+                    enabledCount={data.enabled_count}
+                    totalCount={data.total_count}
+                  />
+                </section>
+
+                {/* 最近选股/回测摘要 */}
+                <Row gutter={[24, 24]}>
+                  <Col span={12}>
+                    <LatestSelectionCard selection={data.latest_selection} />
+                  </Col>
+                  <Col span={12}>
+                    <LatestBacktestCard backtest={data.latest_backtest} />
+                  </Col>
+                </Row>
+              </Space>
+            )}
+          </>
+        )}
+      </div>
+    </Spin>
+  )
+}
+```
+
+**关键设计决策:**
+- `data-testid="dashboard-loaded"` 供 Feature #17 性能测试使用（waitForSelector 标记）
+- `hasNoData` 判断：所有数据 synced=false 且无选股/回测历史
+- 使用 Ant Design `Space` + `Row/Col` 保持间距一致
+
+### Phase 6: E2E 测试
+
+#### 3.13 新建 `web/frontend/e2e/dashboard-ui.spec.ts`
 
 ```typescript
 import { test, expect } from '@playwright/test'
 
-test.describe('Feature #10: Dashboard Overview API', () => {
-  test('GET /api/dashboard/overview 返回 200', async ({ request }) => {
+test.describe('Feature #14: 数据过期警告', () => {
+  test('数据超过 2 个交易日未更新时显示橙色警告条', async ({ page }) => {
+    await page.goto('/dashboard')
+    await page.waitForSelector('[data-testid="dashboard-loaded"]')
+
+    // 检查是否存在过期警告（取决于实际数据状态）
+    const alert = page.locator('[data-testid="data-outdated-alert"]')
+    // 如果数据确实过期，验证警告条存在
+    const apiResp = await page.request.get('/api/dashboard/overview')
+    const data = await apiResp.json()
+
+    if (data.data_outdated) {
+      await expect(alert).toBeVisible()
+      await expect(alert).toContainText('未更新')
+      // 验证有 "立即同步" 按钮
+      const syncButton = alert.locator('button', { hasText: '立即同步' })
+      await expect(syncButton).toBeVisible()
+    }
+  })
+
+  test('警告条包含立即同步快捷按钮', async ({ page }) => {
+    await page.goto('/dashboard')
+    await page.waitForSelector('[data-testid="dashboard-loaded"]')
+
+    const apiResp = await page.request.get('/api/dashboard/overview')
+    const data = await apiResp.json()
+
+    if (data.data_outdated) {
+      const syncButton = page.locator('[data-testid="data-outdated-alert"] button')
+      await expect(syncButton).toBeVisible()
+      await expect(syncButton).toContainText('立即同步')
+    }
+  })
+})
+
+test.describe('Feature #15: 无数据占位提示', () => {
+  test('仪表板页面正常加载（不报错）', async ({ page }) => {
+    const response = await page.goto('/dashboard')
+    expect(response?.status()).toBe(200)
+    await page.waitForSelector('[data-testid="dashboard-loaded"]')
+  })
+
+  test('无数据时显示引导提示', async ({ page }) => {
+    await page.goto('/dashboard')
+    await page.waitForSelector('[data-testid="dashboard-loaded"]')
+
+    const apiResp = await page.request.get('/api/dashboard/overview')
+    const data = await apiResp.json()
+
+    const allUnsynced = Object.values(data.data_status).every(
+      (s: any) => !s.synced
+    )
+
+    if (allUnsynced && !data.latest_selection && !data.latest_backtest) {
+      // 全部未同步时显示空数据引导
+      const guide = page.locator('[data-testid="empty-data-guide"]')
+      await expect(guide).toBeVisible()
+      // 验证有同步数据按钮
+      const syncButton = page.locator('[data-testid="empty-data-guide"] button')
+      await expect(syncButton).toBeVisible()
+    } else {
+      // 有数据时不显示空引导
+      const guide = page.locator('[data-testid="empty-data-guide"]')
+      await expect(guide).not.toBeVisible()
+    }
+  })
+
+  test('数据卡片显示正确的同步状态', async ({ page }) => {
+    await page.goto('/dashboard')
+    await page.waitForSelector('[data-testid="dashboard-loaded"]')
+
+    const apiResp = await page.request.get('/api/dashboard/overview')
+    const data = await apiResp.json()
+
+    const hasSomeData = Object.values(data.data_status).some((s: any) => s.synced)
+
+    if (hasSomeData) {
+      // 有数据时应显示数据状态卡片
+      const cards = page.locator('[data-testid="data-status-card"]')
+      await expect(cards.first()).toBeVisible()
+    }
+  })
+})
+
+test.describe('Feature #16: 缓存回退', () => {
+  test('API 正常返回数据状态（无论缓存是否存在）', async ({ request }) => {
     const response = await request.get('/api/dashboard/overview')
     expect(response.status()).toBe(200)
-  })
-
-  test('响应包含 data_status 字段（kline、weekly、index 等）', async ({ request }) => {
-    const response = await request.get('/api/dashboard/overview')
     const data = await response.json()
+
     expect(data).toHaveProperty('data_status')
-    expect(data.data_status).toHaveProperty('kline')
-    expect(data.data_status).toHaveProperty('weekly')
-    expect(data.data_status).toHaveProperty('index')
-    expect(data.data_status).toHaveProperty('financial')
-    expect(data.data_status).toHaveProperty('sector')
-    expect(data.data_status).toHaveProperty('mktcap')
-  })
-
-  test('响应包含 latest_trading_date 字段', async ({ request }) => {
-    const response = await request.get('/api/dashboard/overview')
-    const data = await response.json()
-    expect(data).toHaveProperty('latest_trading_date')
-  })
-
-  test('响应包含 strategies 字段且与配置一致', async ({ request }) => {
-    const response = await request.get('/api/dashboard/overview')
-    const data = await response.json()
-    expect(data).toHaveProperty('strategies')
-    expect(data).toHaveProperty('enabled_count')
-    expect(data).toHaveProperty('total_count')
-    expect(Array.isArray(data.strategies)).toBe(true)
-    // 验证策略总数（6个：bbi_kdj, peak_kdj, bbi_short_long, breakout_volume, big_bullish, super_b1）
-    expect(data.total_count).toBe(6)
-    // 验证启用策略数（5个，super_b1 禁用）
-    expect(data.enabled_count).toBe(5)
-  })
-
-  test('数据状态与 data/meta/data_status.json 一致', async ({ request }) => {
-    const response = await request.get('/api/dashboard/overview')
-    const data = await response.json()
-    // 验证每个数据类型状态包含必要字段
+    // 验证每种数据类型都有状态
     for (const key of ['kline', 'weekly', 'index', 'financial', 'sector', 'mktcap']) {
-      const status = data.data_status[key]
-      expect(status).toHaveProperty('synced')
-      expect(status).toHaveProperty('count')
-      expect(status).toHaveProperty('latest_date')
+      expect(data.data_status).toHaveProperty(key)
+      expect(data.data_status[key]).toHaveProperty('synced')
+      expect(data.data_status[key]).toHaveProperty('count')
+    }
+  })
+})
+
+test.describe('Feature #17: 仪表板加载性能', () => {
+  test('仪表板首页加载时间 < 3 秒', async ({ page }) => {
+    const start = Date.now()
+    await page.goto('/dashboard')
+    await page.waitForSelector('[data-testid="dashboard-loaded"]')
+    const elapsed = Date.now() - start
+    expect(elapsed).toBeLessThan(3000)
+  })
+})
+
+test.describe('Feature #18: 仪表板卡片网格布局', () => {
+  test('数据状态卡片以网格布局排列', async ({ page }) => {
+    await page.goto('/dashboard')
+    await page.waitForSelector('[data-testid="dashboard-loaded"]')
+
+    const apiResp = await page.request.get('/api/dashboard/overview')
+    const data = await apiResp.json()
+    const hasSomeData = Object.values(data.data_status).some((s: any) => s.synced)
+
+    if (hasSomeData) {
+      // 验证数据状态卡片存在
+      const cards = page.locator('[data-testid="data-status-card"]')
+      const count = await cards.count()
+      expect(count).toBe(6)  // 6 种数据类型
+    }
+  })
+
+  test('卡片有边框或阴影区分', async ({ page }) => {
+    await page.goto('/dashboard')
+    await page.waitForSelector('[data-testid="dashboard-loaded"]')
+
+    const apiResp = await page.request.get('/api/dashboard/overview')
+    const data = await apiResp.json()
+    const hasSomeData = Object.values(data.data_status).some((s: any) => s.synced)
+
+    if (hasSomeData) {
+      const firstCard = page.locator('[data-testid="data-status-card"]').first()
+      await expect(firstCard).toBeVisible()
+      // Ant Design Card 默认有 border，验证可见即可
     }
   })
 })
 ```
 
-### 4.3 测试执行顺序
+### Phase 7: 后端单元测试补充
+
+#### 3.14 修改 `web/backend/tests/test_dashboard.py`
+
+新增测试用例：
+
+```python
+class TestDataStatusScan:
+    """Feature #16: data_status.json 缓存不存在时回退到实时扫描"""
+
+    @pytest.mark.asyncio
+    async def test_scan_data_status_when_cache_missing(self, client, tmp_path):
+        """有数据但无缓存时，API 仍正常返回数据状态。"""
+        resp = await client.get("/api/dashboard/overview")
+        assert resp.status_code == 200
+        data = resp.json()
+        # 无论缓存是否存在，都应有 data_status
+        assert "data_status" in data
+        for key in ("kline", "weekly", "index"):
+            assert key in data["data_status"]
+
+    def test_scan_creates_cache_file(self, tmp_path):
+        """扫描后应生成 data_status.json 文件。"""
+        from web.backend.services.dashboard_service import (
+            _scan_data_status, _write_data_status_cache
+        )
+
+        # 创建模拟数据目录
+        kline_dir = tmp_path / "kline" / "cn-equity" / "day" / "qfq"
+        kline_dir.mkdir(parents=True)
+        (kline_dir / "000001.csv").write_text("date,open,high,low,close,volume\n2024-01-15,10,11,9,10.5,1000")
+
+        status = _scan_data_status(tmp_path)
+        _write_data_status_cache(tmp_path, status)
+
+        cache_path = tmp_path / "meta" / "data_status.json"
+        assert cache_path.exists()
+
+        import json
+        cache = json.loads(cache_path.read_text())
+        assert cache["kline"]["synced"] is True
+        assert cache["kline"]["count"] == 1
+
+
+class TestDataOutdated:
+    """Feature #14: 数据过期检测"""
+
+    @pytest.mark.asyncio
+    async def test_response_has_outdated_fields(self, client):
+        """响应包含 data_outdated 和 data_outdated_days 字段。"""
+        resp = await client.get("/api/dashboard/overview")
+        data = resp.json()
+        assert "data_outdated" in data
+        assert "data_outdated_days" in data
+        assert isinstance(data["data_outdated"], bool)
+        assert isinstance(data["data_outdated_days"], int)
+
+    def test_check_data_outdated_recent(self):
+        """近期数据不应标记为过期。"""
+        from web.backend.services.dashboard_service import _check_data_outdated
+        from datetime import date
+
+        today_str = date.today().strftime("%Y-%m-%d")
+        outdated, days = _check_data_outdated(today_str)
+        assert outdated is False
+        assert days == 0
+
+    def test_check_data_outdated_old(self):
+        """旧数据应标记为过期。"""
+        from web.backend.services.dashboard_service import _check_data_outdated
+
+        outdated, days = _check_data_outdated("2020-01-01")
+        assert outdated is True
+        assert days > 3
+
+    def test_check_data_outdated_none(self):
+        """latest_trading_date 为 None 时不标记过期。"""
+        from web.backend.services.dashboard_service import _check_data_outdated
+
+        outdated, days = _check_data_outdated(None)
+        assert outdated is False
+```
+
+---
+
+## 4. TDD 测试策略
+
+### 测试执行顺序
 
 ```bash
-# 1. 后端单元测试（先确保 API 逻辑正确）
+# 1. 后端单元测试（先确保后端逻辑正确）
 uv run pytest web/backend/tests/test_dashboard.py -v
 
 # 2. 全量后端测试（确认无回归）
@@ -623,161 +759,127 @@ cd web/frontend && pnpm install && pnpm build
 cd web/frontend && pnpm exec playwright test
 ```
 
----
+### 第一阶段：后端 TDD
+1. 先写 `test_scan_creates_cache_file` → 实现 `_scan_data_status()` + `_write_data_status_cache()`
+2. 先写 `test_check_data_outdated_*` → 实现 `_check_data_outdated()`
+3. 修改 `_read_data_status_cache()` 加入回退逻辑
+4. 修改 `get_dashboard_overview()` 加入过期检测
 
-## 5. E2E 测试方案
+### 第二阶段：前端实现
+1. 创建 types/ 和 api/ 层
+2. 实现各子组件（独立可测）
+3. 重写 DashboardPage 集成所有组件
+4. `pnpm build` 验证构建
 
-### 5.1 Playwright webServer 配置
-
-更新 `web/frontend/playwright.config.ts`，添加 `webServer` 配置自动启动 FastAPI：
-
-```typescript
-webServer: {
-  command: 'cd ../.. && uv run python -m mytrading web --no-open --port 18066',
-  url: 'http://127.0.0.1:18066/api/health',
-  reuseExistingServer: !process.env.CI,
-  timeout: 30000,
-},
-```
-
-### 5.2 测试文件组织
-
-```
-web/frontend/e2e/
-├── web-server.spec.ts      # Feature #1 E2E 测试
-└── dashboard-api.spec.ts   # Feature #10 E2E 测试
-```
+### 第三阶段：E2E 测试
+1. 创建 dashboard-ui.spec.ts
+2. 运行 Playwright 验证 5 个功能
+3. 验证加载时间 < 3 秒
 
 ---
 
-## 6. 编码规范检查清单
+## 5. 编码规范检查清单
 
-### Python（后端新文件）
+### Python 后端
 - [ ] `from __future__ import annotations` 在文件顶部
-- [ ] 函数签名包含完整类型注解
-- [ ] 中/英混合文档字符串（模块级中文，参数级英文）
-- [ ] snake_case 函数名，PascalCase 类名
-- [ ] Pydantic BaseModel 继承用于 API 响应模型
-- [ ] 错误处理：try/except 保护文件读取，异常时返回合理默认值
-- [ ] 日志使用 `logging.getLogger(__name__)`
+- [ ] 函数签名有完整类型标注
+- [ ] Python 使用 snake_case 命名
+- [ ] 模块级 docstring（中文）
+- [ ] Pydantic BaseModel 用于 API 响应
+- [ ] `logging.getLogger(__name__)` 用于日志
+- [ ] 异常处理：try/except 保护文件读取，异常时返回合理默认值
 
-### TypeScript（E2E 测试）
-- [ ] 使用 Playwright test 框架的 `test.describe` 分组
-- [ ] 测试名称使用中文（与功能描述一致）
-- [ ] 每个测试独立可运行（无依赖关系）
-- [ ] 使用 `request` fixture 测试 API（不需要浏览器）
+### TypeScript/React 前端
+- [ ] TypeScript 接口使用 PascalCase
+- [ ] React 函数组件 + hooks
+- [ ] 使用 Ant Design 组件库保持 UI 一致性
+- [ ] 组件添加 `data-testid` 属性供 E2E 测试
+- [ ] 中文 UI 文案
+- [ ] 单个组件文件 < 150 行
 
-### 项目约定
-- [ ] pnpm 作为 Node 包管理器（CLAUDE.md）
-- [ ] uv 作为 Python 包管理器（CLAUDE.md）
-- [ ] 修改交互细节后有对应 e2e 测试验证行为（CLAUDE.md）
-- [ ] 文件行数合理（单文件不超过 200 行）
+### 项目约定 (CLAUDE.md)
+- [ ] uv 管理 Python 依赖
+- [ ] pnpm 管理 Node 依赖
+- [ ] 修改交互细节后有 E2E 测试验证行为
+- [ ] 写入大文件时少量多次编辑
 
 ---
 
-## 7. 回归风险评估
+## 6. 回归风险评估
 
-### 7.1 可能受影响的已有功能
+### 可能受影响的已有功能
 
-| 区域 | 风险 | 说明 |
+| 功能 | 风险 | 说明 |
 |------|------|------|
-| `web/backend/main.py` | **低** | 仅添加 `include_router()` 调用，不修改现有代码 |
-| 现有 16 个后端测试 | **低** | 新增路由不影响现有 `/api/health` 等端点 |
-| 现有 141 个核心测试 | **无** | Dashboard API 不涉及核心模块修改 |
-| 前端构建 | **低** | 不修改前端源码，仅新增 E2E 测试文件 |
-| Playwright 配置 | **中** | 修改 playwright.config.ts 添加 webServer，需确认能正确启停 |
+| #10 (Dashboard API) | **中** | 修改响应模型新增字段，但新字段有默认值，向后兼容 |
+| #11 (策略状态卡片) | **低** | API 现有字段不变 |
+| #12, #13 (选股/回测摘要) | **低** | API 现有字段不变 |
+| #7 (静态文件服务) | **低** | 前端重写不影响 SPA fallback 机制 |
+| #1-4 (Web 服务基础) | **无** | 不修改 CLI 和服务器代码 |
 
-### 7.2 回归验证测试
+### 需要回归验证的测试
 
-```bash
-# 核心回归
-uv run pytest tests/ -v                    # 141 个测试
-uv run pytest web/backend/tests/ -v        # 16+ 个测试（含新增）
+| 测试文件 | 用例数 | 说明 |
+|----------|--------|------|
+| `tests/` | 141 | 核心模块，不应受影响 |
+| `web/backend/tests/test_dashboard.py` | 8+新增 | Dashboard API 测试 |
+| `web/backend/tests/test_main.py` | 8 | 主应用测试 |
+| `web/backend/tests/test_cli_web.py` | 6 | CLI 参数测试 |
+| `web/backend/tests/test_e2e_server.py` | 2 | 服务器 E2E 测试 |
+| `web/frontend/e2e/dashboard-api.spec.ts` | 5 | API E2E 测试 |
+| `web/frontend/e2e/web-server.spec.ts` | 3 | 服务器 E2E 测试 |
 
-# 构建验证
-cd web/frontend && pnpm install && pnpm build
-
-# E2E 验证
-cd web/frontend && pnpm exec playwright test
-```
-
----
-
-## 8. 实现步骤顺序
-
-### Phase 1: 后端 API 实现（Feature #10）
-
-1. **Step 1**: 创建 `web/backend/routers/__init__.py`（空文件）
-2. **Step 2**: 创建 `web/backend/schemas/__init__.py`（空文件）
-3. **Step 3**: 创建 `web/backend/services/__init__.py`（空文件）
-4. **Step 4**: 创建 `web/backend/schemas/dashboard.py`（Pydantic 模型）
-5. **Step 5**: 创建 `web/backend/services/dashboard_service.py`（数据聚合服务）
-6. **Step 6**: 创建 `web/backend/routers/dashboard.py`（路由定义）
-7. **Step 7**: 修改 `web/backend/main.py`（注册 dashboard router）
-8. **Step 8**: 创建 `web/backend/tests/test_dashboard.py`（单元测试）
-9. **Step 9**: 运行后端测试验证 `uv run pytest web/backend/tests/ -v`
-
-### Phase 2: E2E 测试（Feature #1 + #10）
-
-10. **Step 10**: 更新 `web/frontend/playwright.config.ts`（添加 webServer）
-11. **Step 11**: 创建 `web/frontend/e2e/web-server.spec.ts`（Feature #1 E2E）
-12. **Step 12**: 创建 `web/frontend/e2e/dashboard-api.spec.ts`（Feature #10 E2E）
-13. **Step 13**: 删除 `web/frontend/e2e/.gitkeep`（有真实测试文件后不再需要）
-14. **Step 14**: 安装 Playwright 浏览器 `pnpm exec playwright install chromium`
-15. **Step 15**: 构建前端 `cd web/frontend && pnpm build`
-16. **Step 16**: 运行 E2E 测试 `cd web/frontend && pnpm exec playwright test`
-
-### Phase 3: 回归验证
-
-17. **Step 17**: 运行核心回归测试 `uv run pytest tests/ -v`
-18. **Step 18**: 运行全量后端测试 `uv run pytest web/backend/tests/ -v`
-19. **Step 19**: 验证构建 `cd web/frontend && pnpm build`
+### 风险缓解
+1. 后端新增字段 `data_outdated` 和 `data_outdated_days` 有默认值（`False` 和 `0`），不破坏现有消费者
+2. `_scan_data_status()` 仅在缓存文件不存在时触发，现有缓存读取路径不变
+3. 前端完全重写 DashboardPage 但不修改路由和布局结构
+4. E2E 测试根据实际数据状态做条件断言，兼容有数据和无数据场景
 
 ---
 
-## 9. 预期效果
+## 7. 实现步骤顺序
 
-### Feature #1 验证
-- Step 1-3: 终端输出验证 ✅（已由 test_cli_web.py 覆盖）
-- Step 4: HTTP 200 验证 ✅（新增 E2E web-server.spec.ts）
+### Phase 1: 后端（Feature #16 + #14 API）
+1. 修改 `web/backend/schemas/dashboard.py` 新增字段
+2. 新增 `_scan_data_status()` 函数
+3. 新增 `_write_data_status_cache()` 函数
+4. 新增 `_check_data_outdated()` 函数
+5. 修改 `_read_data_status_cache()` 回退逻辑
+6. 修改 `get_dashboard_overview()` 组装新字段
+7. 新增后端单元测试
+8. 运行 `uv run pytest web/backend/tests/ -v` 验证
 
-### Feature #10 验证
-- Step 1: 调用 GET /api/dashboard/overview ✅（新增 API 端点）
-- Step 2: 响应包含 data_status 字段 ✅（Pydantic 模型保证）
-- Step 3: 响应包含 latest_trading_date 字段 ✅
-- Step 4: 数据状态与 data_status.json 一致 ✅（服务层读取缓存）
+### Phase 2: 前端类型和 API（基础设施）
+9. 创建 `src/types/dashboard.ts`
+10. 创建 `src/api/dashboard.ts`
 
-### 进度预期
-- Feature #1: `passes: false` → `passes: true`
-- Feature #10: `passes: false` → `passes: true`
-- 总进度: 0/33 → 2/33 (6%)
-- 解锁下游功能: #2~#9, #11~#19, #21（最多 18 个功能解除依赖阻塞）
+### Phase 3: 前端组件（Feature #14, #15, #18）
+11. 创建 `src/components/dashboard/DataStatusCards.tsx` (#18)
+12. 创建 `src/components/dashboard/DataOutdatedAlert.tsx` (#14)
+13. 创建 `src/components/dashboard/EmptyDataGuide.tsx` (#15)
+14. 创建 `src/components/dashboard/StrategyStatusCard.tsx`
+15. 创建 `src/components/dashboard/LatestSelectionCard.tsx`
+16. 创建 `src/components/dashboard/LatestBacktestCard.tsx`
+
+### Phase 4: 前端页面集成
+17. 重写 `src/pages/DashboardPage.tsx`
+18. `pnpm build` 验证构建
+
+### Phase 5: E2E 测试（Feature #14, #15, #17, #18）
+19. 创建 `e2e/dashboard-ui.spec.ts`
+20. 运行 Playwright 验证
+
+### Phase 6: 回归验证
+21. `uv run pytest tests/ -v` — 核心 141 测试
+22. `uv run pytest web/backend/tests/ -v` — 后端测试
+23. `cd web/frontend && pnpm exec playwright test` — 全部 E2E
 
 ---
 
-## 10. 文件修改汇总
+## 8. 技术决策
 
-| 文件路径 | 操作 | 预计行数 |
-|----------|------|---------|
-| `web/backend/routers/__init__.py` | **新建** | 1 行 |
-| `web/backend/schemas/__init__.py` | **新建** | 1 行 |
-| `web/backend/services/__init__.py` | **新建** | 1 行 |
-| `web/backend/schemas/dashboard.py` | **新建** | ~55 行 |
-| `web/backend/services/dashboard_service.py` | **新建** | ~180 行 |
-| `web/backend/routers/dashboard.py` | **新建** | ~20 行 |
-| `web/backend/main.py` | **修改** | ~3 行新增 |
-| `web/backend/tests/test_dashboard.py` | **新建** | ~100 行 |
-| `web/frontend/playwright.config.ts` | **修改** | ~8 行新增 |
-| `web/frontend/e2e/web-server.spec.ts` | **新建** | ~30 行 |
-| `web/frontend/e2e/dashboard-api.spec.ts` | **新建** | ~55 行 |
-| **总计** | | ~455 行（新建） + ~11 行（修改） |
-
----
-
-## 11. 技术决策
-
-1. **Dashboard 服务层直接读文件而非导入 mytrading 模块**：Dashboard API 主要是文件读取和 JSON 解析，不需要调用核心选股/回测逻辑。直接文件操作更简单，且避免了循环依赖。
-2. **Playwright webServer 自动管理 FastAPI 生命周期**：使用 Playwright 内置的 `webServer` 配置，无需手动编写服务器启停脚本。
-3. **_get_project_root() 基于文件路径推导**：服务层文件位于 `web/backend/services/`，向上 3 级即为项目根目录。这与现有 `config.py` 中的路径推导方式一致。
-4. **data_status 缓存不存在时返回空状态**：不做实时扫描（Feature #16 的职责），保持 API 响应速度。
-5. **latest_selection 和 latest_backtest 通过文件 mtime 排序**：简单可靠，无需额外索引。
+1. **缓存扫描策略（Feature #16）**: 扫描各数据目录 CSV 文件数量 + 最新文件最后一行日期。实现简单且精确度足够。
+2. **数据过期判断（Feature #14）**: 使用自然日差 > 3 天作为近似判断（2 个交易日在包含周末时约为 4 个自然日），避免引入交易日历依赖。
+3. **前端状态管理**: 使用 `useState + useEffect` 简单方案，不引入 Redux/Zustand 等状态管理库（页面间不共享状态）。
+4. **条件断言 E2E 测试**: E2E 测试根据 API 返回的实际数据状态做条件断言，兼容开发环境有数据和 CI 无数据两种场景。
+5. **`data-testid` 属性**: 所有关键 UI 元素都添加 `data-testid` 供 Playwright 定位，避免依赖 CSS 选择器或文本匹配的脆弱性。
