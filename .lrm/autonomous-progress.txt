@@ -1,0 +1,54 @@
+=== Iteration 1 ===
+- Feature: #1-9 - Web 服务基础 + 仪表板 API
+- Verdict: FAIL
+- Build: ✗ (web/frontend 目录不存在，pnpm build 无法执行)
+- Lint: skipped (lint 命令为空数组)
+- Unit Tests: 157/157 passed (tests/: 141 passed, web/backend/tests/: 16 passed)
+- E2E Tests (targeted): skipped (无 Playwright spec 文件，前端未搭建)
+- Regressions: None (feature_list.json 中无已通过功能)
+- Status: 0/33 tests passing (0%)
+- Failures:
+  - Build FAIL: web/frontend 目录不存在。profile.json 中 build 命令为 "cd web/frontend && pnpm install && pnpm build"，但前端项目尚未初始化。
+- Action: 返回 Implementer 修复，需要初始化 web/frontend (React + Vite) 项目
+
+=== Iteration 2 ===
+- Feature: #1-9 - Web 服务基础 + 仪表板 API（第二轮验证）
+- Verdict: FAIL
+- Build: ✗ (web/frontend 目录不存在，pnpm build 无法执行)
+- Lint: skipped (lint 命令为空数组)
+- Unit Tests: 157/157 passed (tests/: 141 passed, web/backend/tests/: 16 passed)
+- E2E Tests (targeted): skipped (无 Playwright spec 文件，前端未搭建)
+- Regressions: None (feature_list.json 中无已通过功能)
+- Status: 0/33 tests passing (0%)
+- Failures:
+  - Build FAIL: web/frontend 目录仍不存在。profile.json 中 build 命令为 "cd web/frontend && pnpm install && pnpm build"，但前端项目尚未初始化。与 Iteration 1 相同的阻塞问题。
+- Action: 返回 Implementer 修复，需要初始化 web/frontend (React 18 + Vite) 项目，包含 package.json、vite.config.ts、基本目录结构
+
+=== Iteration 3 ===
+- Feature: #1-9 - Web 服务基础 + 仪表板 API（第三轮验证）
+- Verdict: FAIL
+- Build: ✗ (web/frontend 目录仍不存在，pnpm build 无法执行)
+- Lint: skipped (lint 命令为空数组)
+- Unit Tests: 157/157 passed (tests/: 141 passed, web/backend/tests/: 16 passed)
+- E2E Tests (targeted): skipped (无 Playwright spec 文件，前端未搭建)
+- Regressions: None (feature_list.json 中无已通过功能)
+- Status: 0/33 tests passing (0%)
+- Failures:
+  - Build FAIL: web/frontend 目录仍不存在（连续第 3 次）。profile.json 中 build 命令为 "cd web/frontend && pnpm install && pnpm build"，但前端项目尚未初始化。这是持续阻塞问题。
+- Action: 返回 Implementer 修复。**紧急**：必须优先初始化 web/frontend (React 18 + Vite + TypeScript) 项目。最低要求：
+  1. 初始化 web/frontend/ 目录，包含 package.json、tsconfig.json、vite.config.ts
+  2. pnpm install 可成功
+  3. pnpm build 可生成 dist/ 目录
+  4. 基本的 App.tsx 入口和 index.html
+
+=== Iteration 4 ===
+- Feature: #1-9 - Web 服务基础 + 仪表板 API（第四轮验证）
+- Verdict: PASS (local)
+- Build: ✓ (pnpm install + pnpm build 成功，生成 dist/ 目录，570KB bundle)
+- Lint: skipped (lint 命令为空数组)
+- Unit Tests: 157/157 passed (tests/: 141 passed, web/backend/tests/: 16 passed)
+- E2E Tests (targeted): skipped (e2e/ 目录仅有 .gitkeep，无 spec 文件)
+- Regressions: None (feature_list.json 中无已通过功能)
+- Status: 0/33 features passing (0%) — 功能验证需 E2E 测试覆盖，当前基础架构验证通过
+- CI: pending (full E2E regression)
+- Note: 前端项目已成功初始化（React 18 + Vite + TypeScript），构建阻塞问题已解决。下一步需要实现具体功能页面逻辑并添加 E2E 测试。
