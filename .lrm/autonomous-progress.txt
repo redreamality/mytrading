@@ -153,3 +153,27 @@
   - #29: 非交易日回退 + Toast（需 E2E）
 - Note: 初次运行时 2 个 E2E 因旧进程占用 18066 端口导致 /api/data/sync-status 返回 HTML 而失败，终止旧进程后重新运行全部通过。
 - Changed files: web/frontend/e2e/dashboard-style.spec.ts, web/frontend/e2e/selection-nodata.spec.ts, web/frontend/src/components/dashboard/DataOutdatedAlert.tsx, web/frontend/src/pages/SelectionPage.tsx, web/backend/routers/data.py, web/backend/schemas/data.py, web/backend/services/data_service.py, web/backend/tests/test_data.py, web/backend/main.py 等
+
+=== Iteration 9 ===
+- Feature: #14, #16, #17, #18, #25, #26 - 数据过期警告 + 缓存回退 + 加载性能 + 卡片布局 + Spinner计时器 + 按钮禁用
+- Verdict: PASS (local)
+- Build: ✓ (pnpm install + pnpm build 成功，952.70KB bundle，20.04s)
+- Lint: skipped (lint 命令为空数组)
+- Unit Tests: 204/204 passed (tests/: 141 passed, 6.74s; web/backend/tests/: 63 passed, 12.36s)
+- E2E Tests (targeted): 17/21 passed [dashboard-nodata.spec.ts (3/5), dashboard-outdated.spec.ts (2/2), dashboard-cache.spec.ts (2/2), dashboard-perf.spec.ts (2/2), dashboard-grid.spec.ts (3/3), selection-execution.spec.ts (3/3), selection-cleanup.spec.ts (1/2), selection-trading-day.spec.ts (1/2)]
+- Regressions: None (已通过功能 #1-5, #7-13, #19-24, #27, #30-33 全部回归通过，回归 E2E 30/30 passed，含单独重跑确认)
+- Status: 29/33 features passing (87.9%)
+- CI: pending (full E2E regression)
+- Features marked PASS (new):
+  - #14: 数据过期提醒橙色警告 (2/2 E2E passed: dashboard-outdated.spec.ts)
+  - #16: data_status.json 缓存回退到实时扫描 (2/2 E2E passed: dashboard-cache.spec.ts)
+  - #17: 仪表板首页加载 < 3 秒 (2/2 E2E passed: dashboard-perf.spec.ts)
+  - #18: 仪表板数据状态卡片网格布局 (3/3 E2E passed: dashboard-grid.spec.ts)
+  - #25: 选股 spinner + 计时器 (1/1 E2E passed: selection-execution.spec.ts)
+  - #26: 选股执行期间按钮禁用 (2/2 E2E passed: selection-execution.spec.ts)
+- Features remaining (passes: false):
+  - #6: data 目录不存在时界面显示 — E2E 失败：[data-testid="empty-data-guide"] 元素未找到，EmptyDataGuide 组件未正确条件渲染
+  - #15: 无数据时仪表板占位提示 — E2E 部分失败：empty-data-guide 组件及同步按钮缺失
+  - #28: 选股 90 天自动清理 — E2E 失败：历史数据中仍存在 2024-12-31 的旧记录，清理逻辑未在选股时触发
+  - #29: 非交易日回退 + Toast — E2E 部分失败：后端 API 回退正常，但前端 Toast 测试因选股 API 阻塞导致页面导航超时
+- Changed files: src/mytrading/{backtest,indicators,io_utils,market_data,strategies}/*.py, tests/*.py, web/frontend/e2e/dashboard-{cache,grid,nodata,outdated,perf}.spec.ts, web/frontend/e2e/selection-{cleanup,execution,trading-day}.spec.ts, web/frontend/package.json, configs/strategies.json

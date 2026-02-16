@@ -205,7 +205,7 @@
       "Step 3: 验证页面显示橙色警告条 '数据已 N 天未更新，建议同步最新数据'",
       "Step 4: 验证警告条包含 '立即同步' 快捷按钮"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [10]
   },
   {
@@ -237,7 +237,7 @@
       "Step 3: 验证接口正常返回数据状态",
       "Step 4: 验证 data/meta/data_status.json 文件已被创建"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [10]
   },
   {
@@ -251,7 +251,7 @@
       "Step 2: 访问仪表板首页",
       "Step 3: 验证页面完全加载时间 < 3 秒"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [10]
   },
   {
@@ -266,7 +266,7 @@
       "Step 3: 验证卡片之间间距一致（16px 或 24px）",
       "Step 4: 验证卡片有边框或阴影区分"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [10]
   },
   {
@@ -371,7 +371,7 @@
       "Step 3: 验证界面显示已耗时计时器（秒数递增）",
       "Step 4: 验证选股完成后 spinner 消失"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [24]
   },
   {
@@ -386,7 +386,7 @@
       "Step 3: 尝试再次点击按钮",
       "Step 4: 验证不会发送重复请求"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [24]
   },
   {
