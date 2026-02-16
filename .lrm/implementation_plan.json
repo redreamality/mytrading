@@ -1,79 +1,77 @@
 {
-  "plan_name": "收尾补全最后三个缺失功能 (#19, #30, #31)",
-  "target_features": [19, 30, 31],
+  "plan_name": "最后 10 个功能冲刺 — 确定性 E2E 测试覆盖",
+  "target_features": [6, 14, 15, 16, 17, 18, 25, 26, 28, 29],
   "steps": [
     {
       "step": 1,
-      "description": "创建数据同步状态 Pydantic 响应模型 SyncStatusResponse（is_syncing + message）",
-      "files": ["web/backend/schemas/data.py"]
+      "description": "检查并补全前端组件 data-testid（LatestSelectionCard、LatestBacktestCard）",
+      "files": [
+        "web/frontend/src/components/dashboard/LatestSelectionCard.tsx",
+        "web/frontend/src/components/dashboard/LatestBacktestCard.tsx"
+      ]
     },
     {
       "step": 2,
-      "description": "创建数据同步状态管理服务：文件锁检测 (data/meta/.sync_lock) + 进程内标志双机制判断同步状态",
-      "files": ["web/backend/services/data_service.py"]
+      "description": "创建 Feature #6 + #15 E2E 测试：无数据/data目录不存在场景（Playwright route mock）",
+      "files": ["web/frontend/e2e/dashboard-nodata.spec.ts"]
     },
     {
       "step": 3,
-      "description": "创建数据同步状态 API 路由：GET /api/data/sync-status",
-      "files": ["web/backend/routers/data.py"]
+      "description": "创建 Feature #14 E2E 测试：数据过期警告确定性验证（mock data_outdated=true）",
+      "files": ["web/frontend/e2e/dashboard-outdated.spec.ts"]
     },
     {
       "step": 4,
-      "description": "注册数据同步路由到 FastAPI 应用（在 selection_router 之后）",
-      "files": ["web/backend/main.py"]
+      "description": "创建 Feature #16 E2E 测试：缓存回退 API 级验证",
+      "files": ["web/frontend/e2e/dashboard-cache.spec.ts"]
     },
     {
       "step": 5,
-      "description": "创建后端单元测试：TestSyncStatus（默认非同步、标志为 True、锁文件存在、无锁无标志）共 4 个测试",
-      "files": ["web/backend/tests/test_data.py"]
+      "description": "创建 Feature #17 E2E 测试：仪表板加载性能 < 3秒",
+      "files": ["web/frontend/e2e/dashboard-perf.spec.ts"]
     },
     {
       "step": 6,
-      "description": "运行后端测试验证：uv run pytest web/backend/tests/ -v",
-      "files": []
+      "description": "创建 Feature #18 E2E 测试：卡片网格布局确定性验证（mock 有数据场景）",
+      "files": ["web/frontend/e2e/dashboard-grid.spec.ts"]
     },
     {
       "step": 7,
-      "description": "修改 DataOutdatedAlert 组件橙色样式：backgroundColor=#fff7e6 (orange-1) + borderColor=#ffa940 (orange-5)",
-      "files": ["web/frontend/src/components/dashboard/DataOutdatedAlert.tsx"]
+      "description": "创建 Feature #25 + #26 E2E 测试：spinner/计时器/按钮禁用（mock 延迟响应）",
+      "files": ["web/frontend/e2e/selection-execution.spec.ts"]
     },
     {
       "step": 8,
-      "description": "创建前端数据同步 API 客户端：fetchSyncStatus() 调用 GET /api/data/sync-status",
-      "files": ["web/frontend/src/api/data.ts"]
+      "description": "创建 Feature #28 E2E 测试：90天清理 API 级验证",
+      "files": ["web/frontend/e2e/selection-cleanup.spec.ts"]
     },
     {
       "step": 9,
-      "description": "修改 SelectionPage：(1) 新增 hasData 状态检查无数据时显示提示 (#30)；(2) 新增 isSyncing 同步状态检查禁用按钮 + 警告 (#31)；(3) 新增 useNavigate 用于跳转链接",
-      "files": ["web/frontend/src/pages/SelectionPage.tsx"]
+      "description": "创建 Feature #29 E2E 测试：非交易日回退 + Toast 提示（mock + API）",
+      "files": ["web/frontend/e2e/selection-trading-day.spec.ts"]
     },
     {
       "step": 10,
-      "description": "前端构建验证：cd web/frontend && pnpm build",
+      "description": "前端构建验证：pnpm build",
       "files": []
     },
     {
       "step": 11,
-      "description": "创建橙色样式 E2E 测试：验证 #fff7e6 背景色 + 按钮可点击",
-      "files": ["web/frontend/e2e/dashboard-style.spec.ts"]
+      "description": "逐个运行新增 E2E 测试，修复失败用例",
+      "files": []
     },
     {
       "step": 12,
-      "description": "创建选股页面数据检查 E2E 测试：验证无数据提示 (#30) + 同步状态 API 格式 + 同步中提示 (#31)",
-      "files": ["web/frontend/e2e/selection-nodata.spec.ts"]
-    },
-    {
-      "step": 13,
-      "description": "全量回归测试：后端 tests/ + web/backend/tests/ + 前端 build + E2E 全量",
+      "description": "全量回归测试：后端单元测试 + 全部 E2E 测试",
       "files": []
     }
   ],
-  "test_strategy": "后端 TDD：先写 test_data.py 单元测试（4 个用例覆盖同步状态的各种场景：默认非同步、进程内标志、文件锁存在、双无），再实现服务和路由。E2E 测试：dashboard-style.spec.ts 验证橙色背景色 rgb(255,247,230) 和按钮可点击（条件断言，仅在 data_outdated=true 时验证）；selection-nodata.spec.ts 验证无数据提示和同步状态 API 格式（条件断言，根据实际环境数据状态做不同验证）。新测试文件不含选股执行操作，无需特殊超时。",
+  "test_strategy": "使用 Playwright route mock 创建确定性 E2E 测试，模拟无数据、数据过期、非交易日等场景。不依赖实际环境数据，确保测试在任何环境下都能确定性通过。共新增 8 个 E2E spec 文件、约 21 个测试用例。",
   "tech_decisions": [
-    "橙色使用 Ant Design 官方色板 #fff7e6 (orange-1) + #ffa940 (orange-5)，保持设计一致性",
-    "同步状态双机制检测：文件锁 (data/meta/.sync_lock) + 进程内标志，不修改核心 scheduler.py 降低回归风险",
-    "#30 复用已有 dashboard overview API 检查数据状态，不新增 API",
-    "无数据判断：任何一种数据类型 synced=true 即视为有数据",
-    "E2E 使用条件断言（if/else）根据实际环境数据状态做不同验证，兼容有数据和无数据环境"
+    "使用 Playwright page.route() mock API 响应，创建确定性测试场景",
+    "新增独立 spec 文件而非修改现有 E2E 测试，保持现有集成测试不变",
+    "Feature #25/#26 使用 mock 延迟响应（3s）模拟选股加载，避免真实选股操作耗时 170s",
+    "Feature #28/#29 采用混合策略：后端单元测试已充分，E2E 层面做 API 级验证 + mock 前端交互",
+    "不修改 playwright.config.ts，新 spec 文件自动被 default project 捕获"
   ]
 }
