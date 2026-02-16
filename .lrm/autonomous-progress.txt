@@ -52,3 +52,16 @@
 - Status: 0/33 features passing (0%) — 功能验证需 E2E 测试覆盖，当前基础架构验证通过
 - CI: pending (full E2E regression)
 - Note: 前端项目已成功初始化（React 18 + Vite + TypeScript），构建阻塞问题已解决。下一步需要实现具体功能页面逻辑并添加 E2E 测试。
+
+=== Iteration 5 ===
+- Feature: 核心模块变更验证（策略/指标/数据/回测 + 前端构建）
+- Verdict: PASS (local)
+- Build: ✓ (pnpm install + pnpm build 成功，570KB bundle，7.22s)
+- Lint: skipped (lint 命令为空数组)
+- Unit Tests: 157/157 passed (tests/: 141 passed, 3.49s; web/backend/tests/: 16 passed, 9.16s)
+- E2E Tests (targeted): skipped (e2e/ 目录无 spec 文件)
+- Regressions: None (feature_list.json 中无已通过功能，无需回归验证)
+- Status: 0/33 features passing (0%)
+- CI: pending (full E2E regression)
+- Changed files: src/mytrading/{backtest,indicators,io_utils,market_data,strategies}/*.py, tests/*.py, web/frontend/{.gitignore,pnpm-lock.yaml}, configs/strategies.json
+- Note: 本轮变更涉及核心策略/指标/数据模块和测试代码。所有 157 个单元测试全部通过，无回归。功能级别验证仍需 E2E spec 文件覆盖。
