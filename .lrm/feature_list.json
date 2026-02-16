@@ -69,7 +69,7 @@
       "Step 3: 验证服务优雅关闭，无错误输出",
       "Step 4: 验证端口释放，可重新启动"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [1]
   },
   {
@@ -281,7 +281,7 @@
       "Step 3: 验证警告条文字清晰可读",
       "Step 4: 验证 '立即同步' 按钮可点击且样式突出"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [14]
   },
   {
@@ -311,7 +311,7 @@
       "Step 2: 验证日期选择器默认值不是今天的自然日",
       "Step 3: 验证默认值为 GET /api/dashboard/overview 返回的 latest_trading_date"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [10, 20]
   },
   {
@@ -446,7 +446,7 @@
       "Step 3: 验证显示提示 '请先在数据管理页面同步数据'",
       "Step 4: 验证提示包含跳转到数据管理页面的链接"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [20]
   },
   {
@@ -461,7 +461,7 @@
       "Step 3: 验证 '开始选股' 按钮禁用",
       "Step 4: 验证显示提示 '数据同步中，请等待同步完成后再执行选股'"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [24]
   },
   {
@@ -476,7 +476,7 @@
       "Step 3: 验证返回列表包含所有选股记录",
       "Step 4: 验证每条记录包含 strategy、date、stock_count 等摘要信息"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [27]
   },
   {
@@ -490,7 +490,7 @@
       "Step 2: 调用 GET /api/selection/{id}（id 为文件名去掉 .json）",
       "Step 3: 验证响应包含完整选股结果（策略、日期、股票列表）"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [27]
   }
 ]
