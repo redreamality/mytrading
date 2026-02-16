@@ -297,7 +297,7 @@
       "Step 4: 验证 enabled=true 的策略默认选中",
       "Step 5: 验证 enabled=false 的策略（super_b1）默认未选中"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [1]
   },
   {
@@ -326,7 +326,7 @@
       "Step 3: 验证包含三个选项：前复权、后复权、不复权",
       "Step 4: 验证默认值为前复权"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [20]
   },
   {
@@ -341,7 +341,7 @@
       "Step 3: 验证 '开始选股' 按钮处于禁用状态",
       "Step 4: 验证按钮不可点击"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [20]
   },
   {
@@ -356,7 +356,7 @@
       "Step 3: 验证响应包含 strategy、date、stocks 字段",
       "Step 4: 验证 stocks 中每只股票包含 code、name、close、change_pct"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [1]
   },
   {
@@ -401,7 +401,7 @@
       "Step 3: 验证文件名格式为 {date}_{strategy_name}.json",
       "Step 4: 验证文件包含 strategy、date、picks、total_stocks、elapsed_seconds、created_at 字段"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [24]
   },
   {

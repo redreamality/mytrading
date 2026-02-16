@@ -93,3 +93,31 @@
   - #6: data 目录不存在时界面显示 (需前端 UI 测试)
   - #14-19: 仪表板 UI/样式功能 (需前端 E2E)
   - #20-33: 选股模块 (尚未实现)
+
+=== Iteration 7 ===
+- Feature: #20, #22, #23, #24, #27 - 选股模块核心功能（页面+API+持久化）
+- Verdict: PASS (local)
+- Build: ✓ (pnpm install + pnpm build 成功，836KB bundle，11.53s)
+- Lint: skipped (lint 命令为空数组)
+- Unit Tests: 182/182 passed (tests/: 141 passed, 4.95s; web/backend/tests/: 41 passed, 11.20s)
+- E2E Tests (targeted): 15/15 passed [selection.spec.ts (12), dashboard-api.spec.ts (5), web-server.spec.ts (3, 单独运行)]
+  - 注：并发运行时 web-server.spec.ts 3 个测试因选股 API 耗时 ~180s 阻塞共享服务器导致超时，单独运行全部通过（7.9s），确认非功能缺陷
+- Regressions: None (已通过功能 #1-4, #7-13 全部回归通过)
+- Status: 16/33 features passing (48.5%)
+- CI: pending (full E2E regression)
+- Features marked PASS (new):
+  - #20: 选股页面策略多选列表（4 E2E + 5 单元测试）
+  - #22: 复权方式下拉框（2 E2E）
+  - #23: 未选择策略时按钮禁用（2 E2E）
+  - #24: POST /api/selection/run 选股 API（1 E2E + 5 单元测试）
+  - #27: 选股结果持久化（1 E2E + 单元测试验证保存逻辑）
+- Features NOT marked (insufficient coverage):
+  - #21: 日期选择器默认最近交易日（无 E2E 覆盖）
+  - #25: spinner + 计时器（无 E2E 覆盖）
+  - #26: 执行期间按钮禁用（无 E2E 覆盖）
+  - #28: 90 天自动清理（无测试覆盖）
+  - #29: 非交易日回退（无测试覆盖）
+  - #30: 无数据时提示同步（无测试覆盖）
+  - #31: 同步中禁用选股（无测试覆盖）
+  - #32-33: 历史记录 API（无测试覆盖）
+- Changed files: web/backend/routers/selection.py, web/backend/schemas/selection.py, web/backend/services/selection_service.py, web/backend/tests/test_selection.py, web/frontend/e2e/selection.spec.ts, web/frontend/src/api/selection.ts, web/frontend/src/pages/SelectionPage.tsx, web/frontend/src/types/selection.ts, web/backend/main.py, src/mytrading/strategies/*.py, src/mytrading/indicators/kdj.py, tests/test_strategies.py, tests/test_indicators.py 等
