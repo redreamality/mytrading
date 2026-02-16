@@ -1,319 +1,700 @@
-# 实施计划：Feature #1 — CLI 命令 mytrading web 启动 FastAPI 服务
+# 实施计划：初始化 web/frontend 项目 + 解除 Feature #1 构建阻塞
 
-## 1. 功能概述
+## 0. 背景：为什么选这个任务
+
+### 当前状态
+- **33 个功能全部未通过**（0/33），进度 0%
+- **3 轮迭代连续失败**，原因相同：`web/frontend` 目录不存在
+- **Build 命令**（`cd web/frontend && pnpm install && pnpm build`）无法执行
+- Feature #1 后端已实现，单元测试 157/157 全通过
+
+### 阻塞分析
+Feature #1 是 **32 个功能的直接或间接依赖**。Feature #1 无法通过 = 所有功能都无法通过。而 Feature #1 无法通过的唯一原因是前端项目不存在导致 build 失败。
+
+### 本次任务目标
+初始化 `web/frontend` React 项目，使其满足：
+1. `pnpm install` 成功
+2. `pnpm build` 生成 `dist/` 目录（含 index.html + JS/CSS assets）
+3. 前端包含基础的 App 框架（路由、导航、空页面），为后续功能实现打基础
+4. **Feature #1 的 Verifier 可以通过 build 检查**
+
+## 1. 功能编号和描述
 
 | 字段 | 值 |
 |------|-----|
-| Feature ID | #1 |
-| PRD ID | FR-01 |
-| 模块 | web-server |
-| 描述 | CLI 命令 mytrading web 启动 FastAPI 服务 |
+| 关联 Features | #1（直接解除构建阻塞）, #7（静态文件服务） |
+| 模块 | web-frontend |
+| 描述 | 初始化 React 18 + Vite + TypeScript 前端项目，包含基础框架和导航结构 |
 | 依赖 | 无 |
-| 被依赖 | #2, #3, #4, #5, #6, #7, #8, #9, #10, #11, #12, #13, #20, #24（几乎所有后续功能） |
+| 解除阻塞 | #1-#33 的 build 检查 |
 
-## 2. 验收步骤（来自 feature_list.json）
+## 2. 需要创建的文件列表
 
-1. ✅ Step 1: 在终端执行 `mytrading web`
-2. ✅ Step 2: 验证终端输出包含访问地址 `http://127.0.0.1:18066`
-3. ✅ Step 3: 验证终端输出包含关闭方式提示 `Ctrl+C`
-4. ⚠️ Step 4: 验证 FastAPI 服务启动成功，`http://127.0.0.1:18066` 返回 200
+### 2.1 项目配置文件
 
-## 3. 现有代码分析
+| 文件路径 | 说明 |
+|----------|------|
+| `web/frontend/package.json` | 项目配置，定义依赖和脚本 |
+| `web/frontend/tsconfig.json` | TypeScript 编译配置 |
+| `web/frontend/tsconfig.node.json` | Node 环境 TS 配置（Vite 使用） |
+| `web/frontend/vite.config.ts` | Vite 构建配置（含 API proxy） |
+| `web/frontend/index.html` | 入口 HTML |
+| `web/frontend/.gitignore` | 忽略 node_modules、dist 等 |
 
-### 3.1 已实现部分（commit 7a6c8e6）
+### 2.2 源代码文件
 
-| 文件 | 状态 | 说明 |
-|------|------|------|
-| `web/__init__.py` | ✅ 已存在 | 空 init |
-| `web/backend/__init__.py` | ✅ 已存在 | 空 init |
-| `web/backend/main.py` (131行) | ✅ 已实现 | FastAPI app 工厂、GZip、日志中间件、health 端点、静态文件挂载 |
-| `src/mytrading/cli_main.py` | ✅ 已实现 | `web` 子命令解析 + `_run_web_server()` 函数 |
-| `web/backend/tests/test_main.py` (109行) | ✅ 已存在 | 健康检查、GZip、日志、静态文件测试 |
-| `web/backend/tests/test_cli_web.py` (72行) | ✅ 已存在 | CLI 参数解析、端口检测测试 |
+| 文件路径 | 说明 |
+|----------|------|
+| `web/frontend/src/main.tsx` | React 入口，挂载 App |
+| `web/frontend/src/App.tsx` | 根组件，含 React Router + Ant Design ConfigProvider |
+| `web/frontend/src/vite-env.d.ts` | Vite 类型声明 |
+| `web/frontend/src/pages/DashboardPage.tsx` | 仪表板页面（空壳） |
+| `web/frontend/src/pages/SelectionPage.tsx` | 选股页面（空壳） |
+| `web/frontend/src/pages/BacktestPage.tsx` | 回测页面（空壳） |
+| `web/frontend/src/pages/StrategyConfigPage.tsx` | 策略配置页面（空壳） |
+| `web/frontend/src/pages/DataManagementPage.tsx` | 数据管理页面（空壳） |
+| `web/frontend/src/components/AppLayout.tsx` | 布局组件（Ant Design Layout + Sider 导航） |
+| `web/frontend/src/components/ErrorBoundary.tsx` | 全局错误边界（PRD FR-12 要求） |
 
-### 3.2 缺失/需修复部分
+### 2.3 Playwright 配置（为后续 e2e 测试准备）
 
-**核心问题：Feature #1 的 Step 4 要求 `http://127.0.0.1:18066` 返回 200**
+| 文件路径 | 说明 |
+|----------|------|
+| `web/frontend/playwright.config.ts` | Playwright 基础配置 |
+| `web/frontend/e2e/.gitkeep` | 占位，e2e 测试目录 |
 
-当前情况：
-- `/api/health` 端点返回 200 ✅
-- 根路径 `/` 没有注册任何路由，在无 frontend/dist 时返回 404 ❌
-- `_mount_static_files()` 仅在 `web/frontend/dist/` 存在时才挂载 SPA fallback
-- **`web/frontend/` 目录完全不存在** — 没有前端代码
+## 3. 具体实现方案
 
-**这意味着：**
-1. 需要确保根路径 `/` 在没有前端构建产物时也能返回 200
-2. 需要一个可运行的 e2e 测试来验证整个启动流程（进程启动 → HTTP 可访问 → 正常退出）
+### 3.1 package.json
 
-### 3.3 SPA Fallback 问题
-
-当前 `spa_fallback` 函数返回的是 `JSONResponse({"detail": "SPA served"})`，并非真正的 index.html 文件内容。这在后续 Feature #7 中会是问题，但不影响 Feature #1。
-
-## 4. 实现方案
-
-### 4.1 需要修改的文件
-
-| 文件 | 操作 | 说明 |
-|------|------|------|
-| `web/backend/main.py` | **修改** | 添加根路径 `/` 的 fallback 响应，当无前端产物时返回简单欢迎页 HTML |
-| `web/backend/tests/test_main.py` | **修改** | 添加根路径 200 测试 |
-| `web/backend/tests/test_e2e_server.py` | **新建** | 进程级 e2e 测试：启动服务 → HTTP 请求 → 验证输出 → 关闭 |
-
-### 4.2 具体实现
-
-#### 4.2.1 修改 `web/backend/main.py`
-
-在 `create_app()` 中，`_mount_static_files(app)` 之后添加根路径 fallback：
-
-```python
-# 在 _mount_static_files(app) 之后
-# 如果没有前端 dist，注册一个简单的根路径 fallback
-_register_root_fallback(app)
+```json
+{
+  "name": "mytrading-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "antd": "^5.22.0",
+    "react": "^18.3.0",
+    "react-dom": "^18.3.0",
+    "react-router-dom": "^6.28.0",
+    "@ant-design/icons": "^5.5.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.0",
+    "typescript": "^5.6.0",
+    "vite": "^6.0.0",
+    "@playwright/test": "^1.49.0"
+  }
+}
 ```
 
-新增函数 `_register_root_fallback(app)`：
+**设计决策**：
+- React 18（PRD 要求）
+- Ant Design 5.x（PRD 要求，中文友好）
+- Vite 6（最新稳定版，快速构建）
+- 暂不引入 ECharts、Zustand、ky — 等实际需要图表/状态管理/API 调用时再添加（YAGNI）
+- Playwright 放在 devDependencies 备用
 
-```python
-def _register_root_fallback(app: FastAPI) -> None:
-    """注册根路径 fallback。
+### 3.2 vite.config.ts
 
-    当前端 dist/ 不存在时（即 SPA fallback 未挂载），
-    确保根路径 / 返回 200 状态码和一个简单的欢迎页面。
-    """
-    # 检查是否已有根路径路由（SPA fallback 已注册）
-    existing_paths = {route.path for route in app.routes if hasattr(route, 'path')}
-    if "/{full_path:path}" in existing_paths:
-        # SPA fallback 已挂载，无需额外注册
-        return
+```typescript
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
 
-    from fastapi.responses import HTMLResponse
-
-    @app.get("/")
-    async def root_fallback():
-        html = """<!DOCTYPE html>
-<html lang="zh-CN">
-<head><meta charset="utf-8"><title>mytrading Web</title></head>
-<body>
-<h1>mytrading Web</h1>
-<p>API 服务运行中。前端界面尚未构建。</p>
-<p>请先执行 <code>cd web/frontend && pnpm install && pnpm build</code> 构建前端。</p>
-<p><a href="/api/health">健康检查</a></p>
-</body>
-</html>"""
-        return HTMLResponse(content=html)
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    port: 5173,
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:18066',
+        changeOrigin: true,
+      },
+    },
+  },
+  build: {
+    outDir: 'dist',
+    sourcemap: false,
+  },
+})
 ```
 
 **要点**：
-- 根路径 `/` 返回 200 状态码 + 简单 HTML
-- 不干扰已有的 SPA fallback 路由
-- 无前端时提供明确指引
+- 开发模式 proxy `/api` 到 FastAPI 后端（PRD §6 集成方式）
+- build 输出到 `dist/`，与 `web/backend/main.py` 中 `_mount_static_files` 的路径一致
 
-#### 4.2.2 修改 `web/backend/tests/test_main.py`
+### 3.3 tsconfig.json
 
-在 `TestHealthEndpoint` 类后添加：
-
-```python
-class TestRootFallback:
-    """Feature 1 Step 4: Root path returns 200 when no frontend dist."""
-
-    @pytest.mark.asyncio
-    async def test_root_returns_200(self, client):
-        """根路径应返回 200（无论前端是否构建）"""
-        resp = await client.get("/")
-        assert resp.status_code == 200
-
-    @pytest.mark.asyncio
-    async def test_root_contains_html(self, client):
-        """根路径应返回 HTML 内容"""
-        resp = await client.get("/")
-        assert "text/html" in resp.headers.get("content-type", "")
+```json
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "useDefineForClassFields": true,
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true,
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"]
+    }
+  },
+  "include": ["src"]
+}
 ```
 
-#### 4.2.3 新建 `web/backend/tests/test_e2e_server.py`
+### 3.4 tsconfig.node.json
 
-```python
-"""E2E test: verify `mytrading web` starts, serves HTTP, and can be stopped.
-
-This test spawns a real server process and makes HTTP requests to it.
-Covers Feature #1 validation steps 1-4.
-"""
-from __future__ import annotations
-
-import socket
-import subprocess
-import sys
-import time
-
-import pytest
-import httpx
-
-
-def _find_free_port() -> int:
-    """找一个空闲端口"""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
-
-
-def _wait_for_server(host: str, port: int, timeout: float = 10.0) -> bool:
-    """轮询等待服务器就绪"""
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        try:
-            with socket.create_connection((host, port), timeout=1.0):
-                return True
-        except OSError:
-            time.sleep(0.3)
-    return False
-
-
-class TestServerE2E:
-    """Feature 1: 完整的服务器启停 e2e 测试"""
-
-    def test_server_starts_and_responds(self):
-        """启动 mytrading web，验证 HTTP 200，然后关闭"""
-        port = _find_free_port()
-        proc = subprocess.Popen(
-            [sys.executable, "-m", "mytrading", "web", "--port", str(port), "--no-open"],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-        )
-        try:
-            # 等待服务就绪
-            assert _wait_for_server("127.0.0.1", port), \
-                f"Server did not start on port {port} within timeout"
-
-            # Step 4: 验证 HTTP 200
-            resp = httpx.get(f"http://127.0.0.1:{port}/", timeout=5.0)
-            assert resp.status_code == 200
-
-            # 验证 /api/health 也正常
-            resp_health = httpx.get(f"http://127.0.0.1:{port}/api/health", timeout=5.0)
-            assert resp_health.status_code == 200
-            assert resp_health.json()["status"] == "ok"
-
-        finally:
-            proc.terminate()
-            proc.wait(timeout=10)
-
-    def test_server_stdout_contains_url_and_hint(self):
-        """Step 2 & 3: 验证终端输出包含访问地址和关闭方式"""
-        port = _find_free_port()
-        proc = subprocess.Popen(
-            [sys.executable, "-m", "mytrading", "web", "--port", str(port), "--no-open"],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-        )
-        try:
-            assert _wait_for_server("127.0.0.1", port)
-
-            # 读取 stdout（非阻塞方式难以实现，用 terminate 后读取）
-        finally:
-            proc.terminate()
-            stdout, stderr = proc.communicate(timeout=10)
-
-        # Step 2: 输出包含访问地址
-        assert f"http://127.0.0.1:{port}" in stdout
-        # Step 3: 输出包含关闭方式
-        assert "Ctrl+C" in stdout
+```json
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true
+  },
+  "include": ["vite.config.ts"]
+}
 ```
 
-## 5. TDD 测试策略
+### 3.5 index.html
 
-### 5.1 先写测试（红）
+```html
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>mytrading Web</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+```
 
-1. **单元测试** `test_main.py`：
-   - `test_root_returns_200` — 验证根路径返回 200
-   - `test_root_contains_html` — 验证返回 HTML 内容
+### 3.6 src/main.tsx
 
-2. **E2E 测试** `test_e2e_server.py`：
-   - `test_server_starts_and_responds` — 进程启动 → HTTP 200
-   - `test_server_stdout_contains_url_and_hint` — 输出格式验证
+```tsx
+import React from 'react'
+import ReactDOM from 'react-dom/client'
+import { BrowserRouter } from 'react-router-dom'
+import { ConfigProvider } from 'antd'
+import zhCN from 'antd/locale/zh_CN'
+import App from './App'
 
-### 5.2 实现代码（绿）
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <ConfigProvider locale={zhCN}>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    </ConfigProvider>
+  </React.StrictMode>,
+)
+```
 
-- 修改 `web/backend/main.py` 添加根路径 fallback
+**要点**：
+- Ant Design ConfigProvider 设置中文 locale（PRD §5.3 界面使用中文）
+- BrowserRouter 用于 SPA 路由
 
-### 5.3 重构（蓝）
+### 3.7 src/App.tsx
 
-- 确保代码简洁，无冗余
+```tsx
+import { Routes, Route, Navigate } from 'react-router-dom'
+import AppLayout from './components/AppLayout'
+import ErrorBoundary from './components/ErrorBoundary'
+import DashboardPage from './pages/DashboardPage'
+import SelectionPage from './pages/SelectionPage'
+import BacktestPage from './pages/BacktestPage'
+import StrategyConfigPage from './pages/StrategyConfigPage'
+import DataManagementPage from './pages/DataManagementPage'
 
-### 5.4 测试执行命令
+function App() {
+  return (
+    <ErrorBoundary>
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/selection" element={<SelectionPage />} />
+          <Route path="/backtest" element={<BacktestPage />} />
+          <Route path="/strategy-config" element={<StrategyConfigPage />} />
+          <Route path="/data-management" element={<DataManagementPage />} />
+        </Route>
+      </Routes>
+    </ErrorBoundary>
+  )
+}
+
+export default App
+```
+
+**路由结构**（与 PRD §5.3 导航结构一致）：
+- `/dashboard` — 仪表板
+- `/selection` — 选股
+- `/backtest` — 回测
+- `/strategy-config` — 策略配置
+- `/data-management` — 数据管理
+- `/` → 重定向到 `/dashboard`
+
+### 3.8 src/components/AppLayout.tsx
+
+```tsx
+import { Layout, Menu } from 'antd'
+import {
+  DashboardOutlined,
+  StockOutlined,
+  LineChartOutlined,
+  SettingOutlined,
+  DatabaseOutlined,
+} from '@ant-design/icons'
+import { Outlet, useNavigate, useLocation } from 'react-router-dom'
+
+const { Header, Sider, Content } = Layout
+
+const menuItems = [
+  { key: '/dashboard', icon: <DashboardOutlined />, label: '仪表板' },
+  { key: '/selection', icon: <StockOutlined />, label: '选股' },
+  { key: '/backtest', icon: <LineChartOutlined />, label: '回测' },
+  { key: '/strategy-config', icon: <SettingOutlined />, label: '策略配置' },
+  { key: '/data-management', icon: <DatabaseOutlined />, label: '数据管理' },
+]
+
+function AppLayout() {
+  const navigate = useNavigate()
+  const location = useLocation()
+
+  return (
+    <Layout style={{ minHeight: '100vh' }}>
+      <Sider>
+        <div style={{
+          height: 32,
+          margin: 16,
+          color: '#fff',
+          fontSize: 18,
+          textAlign: 'center',
+          fontWeight: 'bold',
+        }}>
+          mytrading
+        </div>
+        <Menu
+          theme="dark"
+          mode="inline"
+          selectedKeys={[location.pathname]}
+          items={menuItems}
+          onClick={({ key }) => navigate(key)}
+        />
+      </Sider>
+      <Layout>
+        <Header style={{
+          background: '#fff',
+          padding: '0 24px',
+          fontSize: 16,
+        }}>
+          {menuItems.find(item => item.key === location.pathname)?.label ?? 'mytrading Web'}
+        </Header>
+        <Content style={{
+          margin: 24,
+          padding: 24,
+          background: '#fff',
+          borderRadius: 8,
+        }}>
+          <Outlet />
+        </Content>
+      </Layout>
+    </Layout>
+  )
+}
+
+export default AppLayout
+```
+
+### 3.9 src/components/ErrorBoundary.tsx
+
+```tsx
+import React from 'react'
+import { Button, Result } from 'antd'
+
+interface Props {
+  children: React.ReactNode
+}
+
+interface State {
+  hasError: boolean
+}
+
+class ErrorBoundary extends React.Component<Props, State> {
+  constructor(props: Props) {
+    super(props)
+    this.state = { hasError: false }
+  }
+
+  static getDerivedStateFromError(): State {
+    return { hasError: true }
+  }
+
+  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    console.error('ErrorBoundary caught:', error, errorInfo)
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <Result
+          status="error"
+          title="页面渲染异常"
+          subTitle="请刷新重试"
+          extra={
+            <Button type="primary" onClick={() => window.location.reload()}>
+              刷新
+            </Button>
+          }
+        />
+      )
+    }
+    return this.props.children
+  }
+}
+
+export default ErrorBoundary
+```
+
+### 3.10 页面空壳（5 个文件）
+
+每个页面以 Ant Design 的 `Typography.Title` + 简短说明作为占位：
+
+**DashboardPage.tsx**:
+```tsx
+import { Typography } from 'antd'
+
+function DashboardPage() {
+  return (
+    <div>
+      <Typography.Title level={3}>系统概览</Typography.Title>
+      <Typography.Paragraph type="secondary">
+        仪表板功能开发中，将显示数据状态、策略状态、最近选股/回测摘要。
+      </Typography.Paragraph>
+    </div>
+  )
+}
+
+export default DashboardPage
+```
+
+**SelectionPage.tsx**:
+```tsx
+import { Typography } from 'antd'
+
+function SelectionPage() {
+  return (
+    <div>
+      <Typography.Title level={3}>选股</Typography.Title>
+      <Typography.Paragraph type="secondary">
+        选股功能开发中，将支持策略选择、日期设置、一键选股。
+      </Typography.Paragraph>
+    </div>
+  )
+}
+
+export default SelectionPage
+```
+
+**BacktestPage.tsx**:
+```tsx
+import { Typography } from 'antd'
+
+function BacktestPage() {
+  return (
+    <div>
+      <Typography.Title level={3}>回测</Typography.Title>
+      <Typography.Paragraph type="secondary">
+        回测功能开发中，将支持策略回测、参数配置、结果可视化。
+      </Typography.Paragraph>
+    </div>
+  )
+}
+
+export default BacktestPage
+```
+
+**StrategyConfigPage.tsx**:
+```tsx
+import { Typography } from 'antd'
+
+function StrategyConfigPage() {
+  return (
+    <div>
+      <Typography.Title level={3}>策略配置</Typography.Title>
+      <Typography.Paragraph type="secondary">
+        策略配置功能开发中，将支持策略参数管理和启用/禁用控制。
+      </Typography.Paragraph>
+    </div>
+  )
+}
+
+export default StrategyConfigPage
+```
+
+**DataManagementPage.tsx**:
+```tsx
+import { Typography } from 'antd'
+
+function DataManagementPage() {
+  return (
+    <div>
+      <Typography.Title level={3}>数据管理</Typography.Title>
+      <Typography.Paragraph type="secondary">
+        数据管理功能开发中，将显示数据同步状态和提供同步操作。
+      </Typography.Paragraph>
+    </div>
+  )
+}
+
+export default DataManagementPage
+```
+
+### 3.11 修复 web/backend/main.py 的 SPA fallback
+
+当前 `spa_fallback` 返回 `JSONResponse`，但 Feature #7 要求返回真正的 `index.html`。需要修改为：
+
+```python
+from starlette.responses import FileResponse
+
+@app.get("/{full_path:path}")
+async def spa_fallback(full_path: str):
+    index_file = dist_dir / "index.html"
+    if index_file.exists():
+        return FileResponse(str(index_file), media_type="text/html")
+    return JSONResponse(
+        content={"detail": "Frontend not built"},
+        status_code=404,
+    )
+```
+
+这样前端构建后，访问任何非 `/api` 路径都会返回 `index.html`，由前端 React Router 处理路由。
+
+### 3.12 .gitignore (web/frontend/)
+
+```
+node_modules/
+dist/
+*.local
+```
+
+### 3.13 playwright.config.ts
+
+```typescript
+import { defineConfig } from '@playwright/test'
+
+export default defineConfig({
+  testDir: './e2e',
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 2 : 0,
+  workers: process.env.CI ? 1 : undefined,
+  reporter: 'html',
+  use: {
+    baseURL: 'http://127.0.0.1:18066',
+    trace: 'on-first-retry',
+  },
+})
+```
+
+### 3.14 vite-env.d.ts
+
+```typescript
+/// <reference types="vite/client" />
+```
+
+## 4. TDD 测试策略
+
+### 4.1 构建验证（最高优先级）
 
 ```bash
-# 单元测试
-uv run pytest web/backend/tests/test_main.py -v
+# 确保 pnpm install 成功
+cd web/frontend && pnpm install
 
-# E2E 测试
-uv run pytest web/backend/tests/test_e2e_server.py -v
-
-# 全部 web 后端测试
-uv run pytest web/backend/tests/ -v
+# 确保 pnpm build 成功并生成 dist/
+cd web/frontend && pnpm build
+ls web/frontend/dist/index.html  # 必须存在
+ls web/frontend/dist/assets/     # 必须有 JS/CSS 文件
 ```
 
-## 6. 编码规范检查清单
+### 4.2 后端集成测试更新
 
-- [ ] 使用 `from __future__ import annotations` 在所有新文件顶部
-- [ ] 函数签名包含完整的类型注解
-- [ ] 文档字符串使用中/英混合风格（与项目一致）
-- [ ] 模块顶部有功能说明注释
-- [ ] 文件行数合理（单个文件不超过 300 行）
-- [ ] 命名规范：snake_case 函数、PascalCase 类、UPPER_SNAKE_CASE 常量
-- [ ] 测试文件使用 `pytest.mark.asyncio` 标记异步测试
-- [ ] 新增交互细节已有对应 e2e 测试验证行为（CLAUDE.md 要求）
+需检查 `web/backend/tests/test_main.py` 中已有的 `TestStaticFiles` 测试是否与 SPA fallback 修改兼容。如果原测试 mock 了 dist 目录并验证 JSON 响应，则需要更新测试期望值为 FileResponse。
 
-## 7. 回归风险评估
+### 4.3 E2E 测试（确保 Feature #1 端到端可用）
 
-### 7.1 可能受影响的已有功能
+现有 `web/backend/tests/test_e2e_server.py` 已测试无 dist 时的行为。构建前端后，可增加测试验证：
+- 启动服务后访问根路径，验证返回 HTML（含 `<div id="root">`）
+- 验证 `/assets/` 下的静态资源可访问（JS/CSS 返回 200）
 
-| 功能 | 风险 | 说明 |
+**注意**：e2e 测试依赖 `pnpm build` 已执行。在 CI 中需先构建前端再运行 e2e。
+
+### 4.4 测试执行命令
+
+```bash
+# 1. 构建前端
+cd web/frontend && pnpm install && pnpm build
+
+# 2. 后端单元测试（含新增测试）
+uv run pytest web/backend/tests/ -v
+
+# 3. 全量回归测试
+uv run pytest tests/ -v
+
+# 4. E2E 服务器测试
+uv run pytest web/backend/tests/test_e2e_server.py -v
+```
+
+## 5. 编码规范检查清单
+
+### Python（web/backend/main.py 修改）
+- [ ] `from __future__ import annotations` 在文件顶部
+- [ ] 函数签名包含完整类型注解
+- [ ] 中/英混合文档字符串
+- [ ] snake_case 函数名
+
+### TypeScript/React（新文件）
+- [ ] 严格模式 TypeScript（`strict: true`）
+- [ ] 函数组件使用 `function` 声明（非箭头函数，保持可读性和 debugger 友好）
+- [ ] 中文 UI 文本（PRD §5.3 界面使用中文）
+- [ ] 每个文件 export default 一个组件
+- [ ] 文件行数合理（单文件不超过 200 行）
+- [ ] 组件命名 PascalCase，文件名 PascalCase.tsx
+
+### 项目约定
+- [ ] pnpm 作为 Node 包管理器（CLAUDE.md）
+- [ ] 修改交互细节后有对应 e2e 测试验证行为（CLAUDE.md）
+- [ ] 不依赖外部 CDN，所有资源打包（PRD §5.4）
+
+## 6. 回归风险评估
+
+### 6.1 可能受影响的已有功能
+
+| 区域 | 风险 | 说明 |
 |------|------|------|
-| `/api/health` 端点 | 低 | 新增根路径不影响已有 API 路由 |
-| 静态文件挂载 | 低 | `_register_root_fallback` 会检测 SPA fallback 是否已挂载，避免冲突 |
-| CLI 参数解析 | 无 | 不修改 `_parse_args()` |
-| 现有 12 个后端测试 | 无 | 新增测试，不修改已有测试 |
+| `web/backend/main.py` SPA fallback | **中** | 修改 `spa_fallback` 从 JSONResponse 改为 FileResponse。需验证现有后端测试中 mock dist 的测试是否需要调整 |
+| 现有 16 个后端单元测试 | **低** | `test_main.py` 中 `TestStaticFiles` 测试了 dist 不存在的情况，需确认不会因 import 变化而失败 |
+| 现有 141 个项目测试 | **无** | 前端初始化不影响 Python 核心模块 |
+| E2E 服务器测试 | **低** | `test_e2e_server.py` 测试的是无 dist 时的行为，初始化前端不影响（dist 在 .gitignore 中，测试环境不会自动存在） |
+| pyproject.toml hatch build | **无** | `packages = ["src/rq1", "src/mytrading", "web"]` 已包含 `web`，不需要修改 |
 
-### 7.2 回归验证测试
+### 6.2 回归验证测试
 
 ```bash
 # 完整回归
-uv run pytest web/backend/tests/ -v
-uv run pytest tests/ -v
+uv run pytest tests/ -v         # 141 个核心测试
+uv run pytest web/backend/tests/ -v  # 16+ 个后端测试
+
+# 构建验证
+cd web/frontend && pnpm install && pnpm build
+
+# E2E 验证（需先 build）
+uv run pytest web/backend/tests/test_e2e_server.py -v
 ```
 
-## 8. 实现步骤顺序
+## 7. 实现步骤顺序
 
-1. **Step 1**: 新建 `web/backend/tests/test_e2e_server.py`（先写 e2e 测试）
-2. **Step 2**: 修改 `web/backend/tests/test_main.py`（添加根路径测试）
-3. **Step 3**: 运行测试确认失败（红）
-4. **Step 4**: 修改 `web/backend/main.py`（添加根路径 fallback + `_register_root_fallback` 函数）
-5. **Step 5**: 运行测试确认通过（绿）
-6. **Step 6**: 运行全量回归测试
+1. **Step 1**: 创建 `web/frontend/` 目录结构（`src/pages/`, `src/components/`, `e2e/`）
+2. **Step 2**: 创建 `package.json`
+3. **Step 3**: 创建 TypeScript 配置（`tsconfig.json`, `tsconfig.node.json`）
+4. **Step 4**: 创建 `vite.config.ts`
+5. **Step 5**: 创建 `index.html`
+6. **Step 6**: 创建 `.gitignore`
+7. **Step 7**: 创建 `src/vite-env.d.ts`
+8. **Step 8**: 创建 `src/main.tsx`
+9. **Step 9**: 创建 `src/components/ErrorBoundary.tsx`
+10. **Step 10**: 创建 `src/components/AppLayout.tsx`
+11. **Step 11**: 创建 5 个页面空壳（`src/pages/*.tsx`）
+12. **Step 12**: 创建 `src/App.tsx`
+13. **Step 13**: 创建 `playwright.config.ts` 和 `e2e/.gitkeep`
+14. **Step 14**: 执行 `pnpm install`（安装依赖）
+15. **Step 15**: 执行 `pnpm build`（验证构建成功）
+16. **Step 16**: 修改 `web/backend/main.py`（SPA fallback 改为 FileResponse）
+17. **Step 17**: 检查并更新后端测试（如需要）
+18. **Step 18**: 运行后端测试 `uv run pytest web/backend/tests/ -v`
+19. **Step 19**: 运行全量回归 `uv run pytest tests/ -v`
+20. **Step 20**: 运行 E2E 服务器测试验证完整流程
 
-## 9. 附加说明：后续连锁解锁
+## 8. 预期效果
 
-Feature #1 通过后将解锁以下功能（直接依赖）：
-- **#2**: 支持 --port 参数 → 已实现，需验证
-- **#3**: 支持 --no-open 参数 → 已实现，需验证
-- **#4**: 端口占用检测 → 已实现，需验证
-- **#5**: Ctrl+C 优雅关闭 → 已实现，需验证
-- **#6**: data 目录不存在时的处理 → 需新增实现
-- **#7**: 静态文件服务 → 需前端构建产物
-- **#8**: GZip 中间件 → 已实现，需验证
-- **#9**: 请求日志中间件 → 已实现，需验证
-- **#10**: Dashboard API → 需新增实现
-- **#20**: 选股页面策略列表 → 需前端实现
-- **#24**: 选股 API → 需新增实现
+### Build 命令（Verifier 检查项）
+```bash
+cd web/frontend && pnpm install && pnpm build  # ✅ 成功
+```
 
-**建议**：Feature #1 通过后，优先批量验证 #2-#5、#8-#9（代码已存在），然后再实现 #10（Dashboard API）。
+### Feature #1 验证步骤
+- Step 1: `mytrading web` 启动 ✅（已实现）
+- Step 2: 输出包含 `http://127.0.0.1:18066` ✅（已实现）
+- Step 3: 输出包含 `Ctrl+C` ✅（已实现）
+- Step 4: `http://127.0.0.1:18066` 返回 200 ✅（已实现 + 本次修复 SPA fallback）
 
-## 10. 文件修改汇总
+### 连锁解锁
+Feature #1 通过后，以下功能的**后端代码已就绪**，可立即或很快通过验证：
+- **#2** `--port` 参数 — 后端已实现
+- **#3** `--no-open` 参数 — 后端已实现
+- **#4** 端口占用检测 — 后端已实现
+- **#5** 优雅关闭 — 后端已实现
+- **#7** 静态文件服务 — 本次实现后 SPA fallback 正确返回 index.html
+- **#8** GZip 中间件 — 后端已实现
+- **#9** 请求日志中间件 — 后端已实现
 
-| 文件路径 | 操作 | 预计变更行数 |
-|----------|------|------------|
-| `web/backend/main.py` | 修改 | +30 行 |
-| `web/backend/tests/test_main.py` | 修改 | +15 行 |
-| `web/backend/tests/test_e2e_server.py` | 新建 | ~85 行 |
-| **总计** | | ~130 行 |
+预计本次实施后可从 0/33 推进到 **7-8/33**（~21-24%）。
+
+## 9. 文件修改汇总
+
+| 文件路径 | 操作 | 预计行数 |
+|----------|------|---------|
+| `web/frontend/package.json` | **新建** | ~30 行 |
+| `web/frontend/tsconfig.json` | **新建** | ~25 行 |
+| `web/frontend/tsconfig.node.json` | **新建** | ~18 行 |
+| `web/frontend/vite.config.ts` | **新建** | ~20 行 |
+| `web/frontend/index.html` | **新建** | ~12 行 |
+| `web/frontend/.gitignore` | **新建** | ~5 行 |
+| `web/frontend/src/vite-env.d.ts` | **新建** | ~1 行 |
+| `web/frontend/src/main.tsx` | **新建** | ~15 行 |
+| `web/frontend/src/App.tsx` | **新建** | ~25 行 |
+| `web/frontend/src/components/AppLayout.tsx` | **新建** | ~55 行 |
+| `web/frontend/src/components/ErrorBoundary.tsx` | **新建** | ~45 行 |
+| `web/frontend/src/pages/DashboardPage.tsx` | **新建** | ~15 行 |
+| `web/frontend/src/pages/SelectionPage.tsx` | **新建** | ~15 行 |
+| `web/frontend/src/pages/BacktestPage.tsx` | **新建** | ~15 行 |
+| `web/frontend/src/pages/StrategyConfigPage.tsx` | **新建** | ~15 行 |
+| `web/frontend/src/pages/DataManagementPage.tsx` | **新建** | ~15 行 |
+| `web/frontend/playwright.config.ts` | **新建** | ~18 行 |
+| `web/frontend/e2e/.gitkeep` | **新建** | 0 行 |
+| `web/backend/main.py` | **修改** | ~5 行变更（SPA fallback 改为 FileResponse） |
+| **总计** | | ~350 行（新建） + ~5 行（修改） |
