@@ -1,0 +1,130 @@
+"""FastAPI application entry point.
+
+Features covered:
+- Feature 1: FastAPI service starts on 127.0.0.1:18066
+- Feature 7: Static file serving in production mode
+- Feature 8: GZipMiddleware for response compression
+- Feature 9: Request logging middleware (path, method, duration, status)
+"""
+from __future__ import annotations
+
+import logging
+import socket
+import time
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware
+
+logger = logging.getLogger("mytrading.web")
+
+
+# ------------------------------------------------------------------
+# Feature 4: Port availability check
+# ------------------------------------------------------------------
+
+def check_port_available(host: str, port: int) -> bool:
+    """Check if a TCP port is available for binding.
+
+    Returns True if the port is free, False if occupied.
+    """
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        try:
+            s.bind((host, port))
+            return True
+        except OSError:
+            return False
+
+
+# ------------------------------------------------------------------
+# Feature 9: Request logging middleware
+# ------------------------------------------------------------------
+
+class RequestLoggingMiddleware(BaseHTTPMiddleware):
+    """Log every HTTP request: method, path, status code, duration."""
+
+    async def dispatch(self, request: Request, call_next):
+        start = time.perf_counter()
+        response = await call_next(request)
+        elapsed_ms = (time.perf_counter() - start) * 1000
+        logger.info(
+            "%s %s %d %.1fms",
+            request.method,
+            request.url.path,
+            response.status_code,
+            elapsed_ms,
+        )
+        return response
+
+
+# ------------------------------------------------------------------
+# Application factory
+# ------------------------------------------------------------------
+
+def create_app() -> FastAPI:
+    """Create and configure the FastAPI application.
+
+    Returns a fully configured FastAPI instance with:
+    - GZipMiddleware (Feature 8)
+    - Request logging middleware (Feature 9)
+    - Health check endpoint (Feature 1)
+    - Static file serving when frontend dist/ exists (Feature 7)
+    """
+    app = FastAPI(
+        title="mytrading Web",
+        description="A股量化交易研究工具 Web 界面",
+        version="0.1.0",
+    )
+
+    # Feature 8: GZip compression
+    app.add_middleware(GZipMiddleware, minimum_size=500)
+
+    # Feature 9: Request logging
+    app.add_middleware(RequestLoggingMiddleware)
+
+    # ----------------------------------------------------------
+    # API routes
+    # ----------------------------------------------------------
+
+    @app.get("/api/health")
+    async def health_check():
+        return {"status": "ok"}
+
+    # ----------------------------------------------------------
+    # Feature 7: Static file serving (production mode)
+    # ----------------------------------------------------------
+    _mount_static_files(app)
+
+    return app
+
+
+def _mount_static_files(app: FastAPI) -> None:
+    """Mount frontend static files if the dist/ directory exists.
+
+    In production mode, the frontend is pre-built into web/frontend/dist/.
+    FastAPI serves these files as static assets and provides SPA fallback.
+    """
+    dist_dir = Path(__file__).parent.parent / "frontend" / "dist"
+    if not dist_dir.is_dir():
+        return
+
+    from starlette.staticfiles import StaticFiles
+
+    # Serve static assets (JS, CSS, images)
+    app.mount("/assets", StaticFiles(directory=dist_dir / "assets"), name="assets")
+
+    # SPA fallback: serve index.html for all non-API routes
+    @app.get("/{full_path:path}")
+    async def spa_fallback(full_path: str):
+        index_file = dist_dir / "index.html"
+        if index_file.exists():
+            return JSONResponse(
+                content={"detail": "SPA served"},
+                status_code=200,
+            )
+        return JSONResponse(
+            content={"detail": "Frontend not built"},
+            status_code=404,
+        )

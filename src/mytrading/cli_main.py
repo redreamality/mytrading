@@ -35,6 +35,11 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="mytrading", description="mytrading utilities.")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
+    # -------------------- web -------------------- #
+    web = sub.add_parser("web", help="Start the Web UI server.")
+    web.add_argument("--port", type=int, default=18066, help="Port to listen on (default: 18066).")
+    web.add_argument("--no-open", action="store_true", help="Do not auto-open browser.")
+
     data = sub.add_parser("data", help="Market data utilities.")
     data_sub = data.add_subparsers(dest="data_cmd", required=True)
 
@@ -191,9 +196,46 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def _run_web_server(args: argparse.Namespace) -> int:
+    """Start the FastAPI web server (Features 1-5)."""
+    import sys
+    import webbrowser
+
+    from web.backend.main import check_port_available, create_app
+
+    host = "127.0.0.1"
+    port = int(args.port)
+
+    # Feature 4: Check port availability
+    if not check_port_available(host, port):
+        print(f"端口 {port} 已被占用，请使用 --port 指定其他端口", file=sys.stderr)
+        return 1
+
+    app = create_app()
+
+    # Feature 1: Print startup info
+    url = f"http://{host}:{port}"
+    print(f"mytrading Web 服务启动中...")
+    print(f"  访问地址: {url}")
+    print(f"  关闭方式: Ctrl+C")
+
+    # Feature 3: Auto-open browser (unless --no-open)
+    if not args.no_open:
+        webbrowser.open(url)
+
+    # Feature 5: Graceful shutdown via Ctrl+C (uvicorn handles SIGINT)
+    import uvicorn
+
+    uvicorn.run(app, host=host, port=port, log_level="info")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     args = _parse_args(argv)
+
+    if args.cmd == "web":
+        return _run_web_server(args)
 
     if args.cmd == "select":
         data_root = Path(args.data_root) if args.data_root else default_data_root()
