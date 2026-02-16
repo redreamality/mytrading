@@ -1,77 +1,43 @@
 {
-  "plan_name": "最后 10 个功能冲刺 — 确定性 E2E 测试覆盖",
-  "target_features": [6, 14, 15, 16, 17, 18, 25, 26, 28, 29],
+  "plan_name": "最后 4 个功能冲刺 — 修复 BUG 达到 33/33 (100%)",
+  "target_features": [6, 15, 28, 29],
   "steps": [
     {
       "step": 1,
-      "description": "检查并补全前端组件 data-testid（LatestSelectionCard、LatestBacktestCard）",
-      "files": [
-        "web/frontend/src/components/dashboard/LatestSelectionCard.tsx",
-        "web/frontend/src/components/dashboard/LatestBacktestCard.tsx"
-      ]
+      "description": "修复 EmptyDataGuide testid 不透传到 DOM 的 BUG — 用 div 包裹 Result 组件，确保 data-testid 在 DOM 上 (#6 + #15)",
+      "files": ["web/frontend/src/components/dashboard/EmptyDataGuide.tsx"]
     },
     {
       "step": 2,
-      "description": "创建 Feature #6 + #15 E2E 测试：无数据/data目录不存在场景（Playwright route mock）",
-      "files": ["web/frontend/e2e/dashboard-nodata.spec.ts"]
+      "description": "修复 cleanup_old_results() 改为基于目录名日期判断（而非 mtime），使清理逻辑与选股日期语义一致 (#28)",
+      "files": ["web/backend/services/selection_service.py"]
     },
     {
       "step": 3,
-      "description": "创建 Feature #14 E2E 测试：数据过期警告确定性验证（mock data_outdated=true）",
-      "files": ["web/frontend/e2e/dashboard-outdated.spec.ts"]
+      "description": "适配 cleanup 单元测试 — 调整 test_old_files_deleted 和 test_empty_dirs_removed 使用日期目录格式",
+      "files": ["web/backend/tests/test_selection.py"]
     },
     {
       "step": 4,
-      "description": "创建 Feature #16 E2E 测试：缓存回退 API 级验证",
-      "files": ["web/frontend/e2e/dashboard-cache.spec.ts"]
-    },
-    {
-      "step": 5,
-      "description": "创建 Feature #17 E2E 测试：仪表板加载性能 < 3秒",
-      "files": ["web/frontend/e2e/dashboard-perf.spec.ts"]
-    },
-    {
-      "step": 6,
-      "description": "创建 Feature #18 E2E 测试：卡片网格布局确定性验证（mock 有数据场景）",
-      "files": ["web/frontend/e2e/dashboard-grid.spec.ts"]
-    },
-    {
-      "step": 7,
-      "description": "创建 Feature #25 + #26 E2E 测试：spinner/计时器/按钮禁用（mock 延迟响应）",
-      "files": ["web/frontend/e2e/selection-execution.spec.ts"]
-    },
-    {
-      "step": 8,
-      "description": "创建 Feature #28 E2E 测试：90天清理 API 级验证",
-      "files": ["web/frontend/e2e/selection-cleanup.spec.ts"]
-    },
-    {
-      "step": 9,
-      "description": "创建 Feature #29 E2E 测试：非交易日回退 + Toast 提示（mock + API）",
+      "description": "修复 E2E 测试 — 将不存在的策略名 small_cap_growth 改为 bbi_kdj，改进 Toast 定位使用 .ant-message-notice-content (#29)",
       "files": ["web/frontend/e2e/selection-trading-day.spec.ts"]
     },
     {
-      "step": 10,
-      "description": "前端构建验证：pnpm build",
-      "files": []
+      "step": 5,
+      "description": "视需要微调 selection-cleanup.spec.ts E2E 测试增强确定性 (#28)",
+      "files": ["web/frontend/e2e/selection-cleanup.spec.ts"]
     },
     {
-      "step": 11,
-      "description": "逐个运行新增 E2E 测试，修复失败用例",
-      "files": []
-    },
-    {
-      "step": 12,
-      "description": "全量回归测试：后端单元测试 + 全部 E2E 测试",
+      "step": 6,
+      "description": "验证: 前端构建 → 后端单元测试 → E2E 目标测试 → 全量回归",
       "files": []
     }
   ],
-  "test_strategy": "使用 Playwright route mock 创建确定性 E2E 测试，模拟无数据、数据过期、非交易日等场景。不依赖实际环境数据，确保测试在任何环境下都能确定性通过。共新增 8 个 E2E spec 文件、约 21 个测试用例。",
+  "test_strategy": "Phase 1 后运行 dashboard-nodata E2E 验证 #6/#15；Phase 2 后运行 test_selection.py 单元测试和 selection-cleanup E2E 验证 #28；Phase 3 后运行 selection-trading-day E2E 验证 #29；最后全量回归（141 核心单元测试 + 后端单元测试 + 前端构建 + 全部 E2E）",
   "tech_decisions": [
-    "使用 Playwright page.route() mock API 响应，创建确定性测试场景",
-    "新增独立 spec 文件而非修改现有 E2E 测试，保持现有集成测试不变",
-    "Feature #25/#26 使用 mock 延迟响应（3s）模拟选股加载，避免真实选股操作耗时 170s",
-    "Feature #28/#29 采用混合策略：后端单元测试已充分，E2E 层面做 API 级验证 + mock 前端交互",
-    "不修改 playwright.config.ts，新 spec 文件自动被 default project 捕获"
+    "EmptyDataGuide 用 div 包裹而非修改 Ant Design Result 组件源码，保持项目一致的 data-testid 定位策略",
+    "cleanup 改为基于目录名 YYYYMMDD 日期判断，更符合业务语义（超过90天的选股结果 = 选股日期超90天），保留 mtime 作为非标准目录的 fallback",
+    "E2E 使用真实策略名 bbi_kdj，Toast 使用 .ant-message-notice-content 配合 filter({hasText}) 精准定位",
+    "不修改 playwright.config.ts，所有 spec 文件自动由 default project 处理"
   ]
 }

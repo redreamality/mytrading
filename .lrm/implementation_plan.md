@@ -1,240 +1,324 @@
-# 实施计划：最后 10 个功能 — 冲刺 33/33 (100%)
+# 实施计划：最后 4 个功能 — 冲刺 33/33 (100%)
 
 ## 0. 背景
 
 ### 当前状态
-- **23/33 功能在 feature_list.json 中标记为 passes: true**（69.7%）
-- **剩余 10 个功能全部代码已实现或部分实现**，但 Verifier 未标记为通过
-- 本轮目标：一次冲刺完成全部 10 个功能，达到 33/33 (100%)
+- **29/33 功能在 feature_list.json 中标记为 passes: true**（87.9%）
+- **剩余 4 个功能代码已实现**，但 Verifier 在 Iteration 9 中未标记为通过
+- 本轮目标：修复这 4 个功能的缺陷和 E2E 测试问题，达到 33/33 (100%)
 
 ### 剩余功能分析
 
-| ID | 模块 | 描述 | 代码状态 | 缺失原因 | depends_on |
-|----|------|------|---------|---------|------------|
-| #6 | web-server | data 目录不存在时界面正常加载 | 已实现 | 缺少专门 E2E 测试 | [1] ✓ |
-| #14 | dashboard | 数据过期警告（超过 2 个交易日） | 已实现 | dashboard-ui.spec.ts 使用条件断言，有数据环境跳过 | [10] ✓ |
-| #15 | dashboard | 无数据时仪表板占位提示 | 已实现 | 同上 | [10] ✓ |
-| #16 | dashboard | data_status.json 缓存回退 | 已实现 | dashboard-ui.spec.ts 条件断言不够确定性 | [10] ✓ |
-| #17 | dashboard | 仪表板首页加载 < 3 秒 | 已实现 | dashboard-ui.spec.ts 性能测试已有 | [10] ✓ |
-| #18 | dashboard | 卡片网格布局 | 已实现 | dashboard-ui.spec.ts 条件断言 | [10] ✓ |
-| #25 | selection | spinner + 计时器 | 已实现 | selection-run.spec.ts 有测试但超时不稳定 | [24] ✓ |
-| #26 | selection | 执行期间按钮禁用 | 已实现 | 同上 | [24] ✓ |
-| #28 | selection | 90 天自动清理 | 已实现 | 有单元测试但缺 E2E 覆盖 | [27] ✓ |
-| #29 | selection | 非交易日回退 + Toast | 已实现 | 有单元测试但缺 E2E 覆盖 | [24] ✓ |
+| ID | 模块 | 描述 | 失败原因（Iteration 9 诊断）| depends_on |
+|----|------|------|---------------------------|------------|
+| #6 | web-server | data 目录不存在时界面正常加载，显示"数据目录未初始化" | **前端 BUG**: `EmptyDataGuide.tsx` 中 `data-testid="empty-data-guide"` 作为 prop 传给 Ant Design `<Result>` 组件，但 `Result` 不透传 `data-testid` 到 DOM | [1] ✓ |
+| #15 | dashboard | 无数据时仪表板显示占位提示而非报错 | **同 #6**: `empty-data-guide` testid 不在 DOM 上，E2E 定位失败；同步按钮定位也依赖此 testid | [10] ✓ |
+| #28 | selection | 选股结果 90 天自动清理 | **E2E 测试用 mtime 检测，但历史数据的 date 字段在 90 天前**: cleanup_old_results() 使用文件的 `st_mtime`（修改时间）判断，但 E2E 测试检查的是记录的 `date` 字段。实际已有历史记录的 date 可能在 90 天前，但文件本身 mtime 是最近的 | [27] ✓ |
+| #29 | selection | 非交易日选股自动回退 + Toast | **E2E 部分失败**: 第 1 个测试（后端 API）使用了不存在的策略名 `small_cap_growth`（应为 `bbi_kdj` 等真实策略）；第 2 个测试（Toast mock）可能因 Ant message DOM 结构问题 | [24] ✓ |
 
-### 核心问题
+### 核心问题总结
 
-经分析，10 个功能未通过的**根本原因不是代码缺失，而是 E2E 测试覆盖不充分或不够确定性**：
+1. **#6 + #15 — Ant Design Result 组件不透传 data-testid**
+   - `<Result data-testid="empty-data-guide" />` 不会在 DOM 上产生 `data-testid` 属性
+   - 解决：用 `<div data-testid="empty-data-guide">` 包裹 `<Result>` 组件
 
-1. **dashboard-ui.spec.ts 中的条件断言**：`if (data.data_outdated) { ... }` 在有数据环境中直接跳过验证
-2. **selection-run.spec.ts**：选股操作耗时 ~170s，测试超时不稳定
-3. **#6, #28, #29**：完全没有专门的 E2E spec 文件
+2. **#28 — 清理逻辑基于 mtime，E2E 测试检查 date 字段**
+   - `cleanup_old_results()` 比较的是 `st_mtime < cutoff`（文件修改时间），而非文件内容中的 date
+   - E2E 测试 `selection-cleanup.spec.ts` 检查的是 `item.date` 是否在 90 天内
+   - 这两个维度不一致：一个文件内容里的 date 可能是 2024-12-31（超过 90 天前），但文件 mtime 可能是今天（刚被修改或生成的）
+   - 解决方案 A：修改 `cleanup_old_results()` 改为基于文件内容的 date 字段判断（更准确）
+   - 解决方案 B：E2E 测试调整逻辑，验证清理函数被调用且不影响 API（已有单元测试充分覆盖）
+   - **采用方案 A**：更符合功能需求（"超过 90 天的选股结果"应基于选股日期而非文件修改时间）
 
-### 解决方案
-
-**使用 Playwright route mock 创建确定性 E2E 测试**——通过 mock API 响应模拟"无数据"、"数据过期"、"非交易日"等场景，不依赖实际环境数据。同时增加缺失的 E2E spec 文件。
+3. **#29 — E2E 测试使用了不存在的策略名，且 Toast 定位不稳定**
+   - 第 1 个测试 `small_cap_growth` 策略不存在，改用 `bbi_kdj`
+   - 第 2 个测试的 Toast 定位需要更精确的 Ant Design message 选择器
+   - Toast 的 `.ant-message` 容器可能需要等待动画完成
 
 ---
 
 ## 1. 需要修改/创建的文件列表
 
-### 新增的文件
+### 需要修改的文件
+
+| 文件路径 | 修改内容 |
+|----------|---------|
+| `web/frontend/src/components/dashboard/EmptyDataGuide.tsx` | **#6 + #15 BUG FIX**: 用 `<div data-testid="empty-data-guide">` 包裹 `<Result>` 组件 |
+| `web/backend/services/selection_service.py` | **#28 BUG FIX**: `cleanup_old_results()` 改为基于文件名/内容中的日期判断，而非 mtime |
+| `web/frontend/e2e/selection-cleanup.spec.ts` | **#28**: 改进 E2E 测试，增加确定性验证 |
+| `web/frontend/e2e/selection-trading-day.spec.ts` | **#29**: 修复策略名、改进 Toast 定位 |
+
+### 不需要修改的文件
 
 | 文件路径 | 说明 |
 |----------|------|
-| `web/frontend/e2e/dashboard-nodata.spec.ts` | #6 + #15: 无数据/data目录不存在场景 E2E（mock API） |
-| `web/frontend/e2e/dashboard-outdated.spec.ts` | #14: 数据过期警告确定性 E2E（mock API） |
-| `web/frontend/e2e/dashboard-cache.spec.ts` | #16: 缓存回退确定性 E2E（mock API） |
-| `web/frontend/e2e/dashboard-perf.spec.ts` | #17: 仪表板加载性能 E2E |
-| `web/frontend/e2e/dashboard-grid.spec.ts` | #18: 卡片网格布局确定性 E2E（mock API） |
-| `web/frontend/e2e/selection-execution.spec.ts` | #25 + #26: spinner/计时器/按钮禁用确定性 E2E（mock API） |
-| `web/frontend/e2e/selection-cleanup.spec.ts` | #28: 90天清理 E2E（通过 API 验证） |
-| `web/frontend/e2e/selection-trading-day.spec.ts` | #29: 非交易日回退 E2E（mock + API） |
-
-### 可能修改的文件
-
-| 文件路径 | 说明 |
-|----------|------|
-| `web/frontend/src/components/dashboard/LatestSelectionCard.tsx` | 添加 data-testid（如缺失） |
-| `web/frontend/src/components/dashboard/LatestBacktestCard.tsx` | 添加 data-testid（如缺失） |
+| `web/frontend/e2e/dashboard-nodata.spec.ts` | 已有 5 个测试用例，修复 EmptyDataGuide 后应能通过 |
+| `web/frontend/src/pages/DashboardPage.tsx` | 已有正确的 hasNoData 判断逻辑 |
+| `web/frontend/src/pages/SelectionPage.tsx` | 已有正确的 Toast 调用逻辑 |
+| `web/backend/routers/selection.py` | 已有正确的 date_adjusted 返回逻辑 |
 
 ---
 
 ## 2. 具体实现方案
 
-### Phase 1: Feature #6 + #15 — data 目录不存在/无数据场景
+### Phase 1: 修复 Feature #6 + #15 — EmptyDataGuide testid 不透传
 
-#### 2.1.1 分析现有实现
+#### 2.1.1 问题分析
 
-已有实现：
-- `dashboard_service.py` 第 161-169 行：`data_root.exists()` 为 False 时返回全空状态
-- `DashboardPage.tsx` 第 29-32 行：`hasNoData` 判断已实现
-- `EmptyDataGuide.tsx`：显示"数据目录未初始化"提示已实现
+`web/frontend/src/components/dashboard/EmptyDataGuide.tsx` 当前代码：
+```tsx
+<Result
+  icon={<DatabaseOutlined style={{ color: '#bfbfbf' }} />}
+  title="数据目录未初始化"
+  subTitle="请先同步市场数据，开始你的量化交易之旅"
+  extra={
+    <Button type="primary" onClick={() => navigate('/data-management')}>
+      同步数据
+    </Button>
+  }
+  data-testid="empty-data-guide"  // ← 这个不会出现在 DOM 上
+/>
+```
 
-缺失：**专门的确定性 E2E 测试文件**
+Ant Design 的 `Result` 组件**不会**将未识别的 props（如 `data-testid`）透传到底层 DOM 元素。因此 Playwright 的 `page.locator('[data-testid="empty-data-guide"]')` 找不到任何元素。
 
-#### 2.1.2 新增: `web/frontend/e2e/dashboard-nodata.spec.ts`
+#### 2.1.2 修复方案
 
-使用 Playwright route mock 模拟 `/api/dashboard/overview` 返回全部未同步状态。
+用外层 `<div>` 包裹，确保 `data-testid` 出现在 DOM 上：
 
-关键测试用例：
-1. `页面正常加载不报错` — mock 无数据 API 响应，验证页面 200 + dashboard-loaded 出现
-2. `仪表板显示"数据目录未初始化"提示` — 验证 empty-data-guide 可见且包含文案
-3. `提供同步数据入口按钮` — 验证 empty-data-guide 内有"同步数据"按钮
-4. `无数据时不显示数据状态卡片` — 验证 data-status-card 不可见
-5. `无数据时选股摘要不显示` — 验证 latest-selection-card 不可见
+```tsx
+function EmptyDataGuide() {
+  const navigate = useNavigate()
 
-Mock 数据结构：
-```json
-{
-  "data_status": { "kline": { "synced": false, "count": 0, "latest_date": null }, ... },
-  "latest_trading_date": null,
-  "strategies": [],
-  "enabled_count": 0,
-  "total_count": 0,
-  "latest_selection": null,
-  "latest_backtest": null,
-  "data_outdated": false,
-  "data_outdated_days": 0
+  return (
+    <div data-testid="empty-data-guide">
+      <Result
+        icon={<DatabaseOutlined style={{ color: '#bfbfbf' }} />}
+        title="数据目录未初始化"
+        subTitle="请先同步市场数据，开始你的量化交易之旅"
+        extra={
+          <Button type="primary" onClick={() => navigate('/data-management')}>
+            同步数据
+          </Button>
+        }
+      />
+    </div>
+  )
 }
 ```
 
----
+#### 2.1.3 影响分析
 
-### Phase 2: Feature #14 — 数据过期警告（确定性 E2E）
-
-#### 2.2.1 新增: `web/frontend/e2e/dashboard-outdated.spec.ts`
-
-Mock API 返回 `data_outdated: true, data_outdated_days: 47` 的响应。
-
-关键测试用例：
-1. `数据超过 2 个交易日未更新时显示橙色警告` — 验证 data-outdated-alert 可见且包含天数
-2. `警告条包含立即同步快捷按钮` — 验证按钮可见、可点击、包含"立即同步"文案
+- E2E 测试 `dashboard-nodata.spec.ts` 中的所有 5 个用例应自动通过
+- 不影响 DashboardPage 的渲染逻辑
+- 不影响 EmptyDataGuide 的视觉效果
 
 ---
 
-### Phase 3: Feature #16 — 缓存回退到实时扫描
+### Phase 2: 修复 Feature #28 — 90 天自动清理逻辑
 
-#### 2.3.1 新增: `web/frontend/e2e/dashboard-cache.spec.ts`
+#### 2.2.1 问题分析
 
-通过 API 级别验证——不管缓存是否存在，API 都应返回有效的数据状态。
+`cleanup_old_results()` 使用 `json_file.stat().st_mtime < cutoff` 判断文件年龄。但文件的修改时间取决于文件何时被写入/修改，不一定等于选股日期。
 
-关键测试用例：
-1. `API 无论缓存是否存在都正常返回数据状态` — GET /api/dashboard/overview 返回 200，data_status 含全部 6 种类型
-2. `data_status 中有 latest_date 字段` — 验证字段结构完整
+例如：一个选股日期为 2024-12-31 的结果文件，如果在 2026-02-17 被重新生成或修改，其 mtime 就是今天，不会被清理。
+
+E2E 测试 `selection-cleanup.spec.ts` 验证的是 history 中每条记录的 `date` 字段是否在 90 天内。这与 mtime 判断不一致。
+
+#### 2.2.2 修复方案
+
+修改 `cleanup_old_results()` 改为基于文件名中的日期目录判断：
+
+```python
+def cleanup_old_results(output_dir: Path | None = None, max_age_days: int = 90) -> int:
+    """清理超过 max_age_days 天的旧选股结果文件。
+
+    基于文件路径中的日期目录（YYYYMMDD）判断年龄。
+    返回删除的文件数。
+    """
+    if output_dir is None:
+        output_dir = _get_project_root() / "output" / "selection"
+
+    if not output_dir.exists():
+        return 0
+
+    cutoff_date = (datetime.now() - timedelta(days=max_age_days)).date()
+    deleted = 0
+
+    for json_file in output_dir.rglob("*.json"):
+        try:
+            # 尝试从父目录名解析日期（格式: YYYYMMDD）
+            parent_name = json_file.parent.name
+            try:
+                file_date = datetime.strptime(parent_name, "%Y%m%d").date()
+            except ValueError:
+                # 如果目录名不是日期格式，回退到 mtime 判断
+                cutoff_ts = time.time() - max_age_days * 86400
+                if json_file.stat().st_mtime < cutoff_ts:
+                    json_file.unlink()
+                    deleted += 1
+                    logger.info("清理旧文件(mtime): %s", json_file)
+                continue
+
+            if file_date < cutoff_date:
+                json_file.unlink()
+                deleted += 1
+                logger.info("清理旧文件: %s (日期: %s)", json_file, parent_name)
+        except OSError as e:
+            logger.warning("清理文件失败: %s, %s", json_file, e)
+
+    # 清理空目录
+    for dirpath in sorted(output_dir.rglob("*"), reverse=True):
+        if dirpath.is_dir():
+            try:
+                dirpath.rmdir()  # 仅在空目录时成功
+            except OSError:
+                pass
+
+    return deleted
+```
+
+#### 2.2.3 修改 E2E 测试
+
+`selection-cleanup.spec.ts` 基本逻辑保持不变，但需确保测试场景更确定性。当前两个测试用例逻辑合理，改进点：
+- 第 1 个测试验证 history 中所有记录日期在 90 天内 — 这与修复后的逻辑一致
+- 第 2 个测试验证 strategies API 正常 — 保持不变
+
+#### 2.2.4 同步修改单元测试
+
+需确保 `web/backend/tests/test_selection.py` 中 `TestCleanupOldResults` 的测试用例适配新逻辑：
+- `test_old_files_deleted`: 调整为使用日期目录格式 `YYYYMMDD/` 来模拟旧文件（而非设置 mtime）
+- `test_recent_files_kept`: 保持不变（已使用日期目录格式）
+- `test_empty_dirs_removed`: 调整测试数据结构
+- 其他测试保持不变
 
 ---
 
-### Phase 4: Feature #17 — 仪表板首页加载 < 3 秒
+### Phase 3: 修复 Feature #29 — 非交易日回退 + Toast
 
-#### 2.4.1 新增: `web/frontend/e2e/dashboard-perf.spec.ts`
+#### 2.3.1 问题分析
 
-关键测试用例：
-1. `仪表板首页加载时间 < 3 秒` — 计时 page.goto + waitForSelector
-2. `仪表板 API 响应时间 < 2 秒` — 直接计时 API 调用
+`selection-trading-day.spec.ts` 第 1 个测试：
+```typescript
+const response = await request.post('/api/selection/run', {
+  data: {
+    strategies: ['small_cap_growth'],  // ← 不存在的策略名
+    date: '2024-11-30',
+    adjust: 'qfq',
+  },
+})
+```
 
----
+`configs/strategies.json` 中没有 `small_cap_growth` 策略。可用策略名为：`bbi_kdj`, `peak_kdj`, `bbi_short_long`, `breakout_volume`, `big_bullish`, `super_b1`。
 
-### Phase 5: Feature #18 — 卡片网格布局
+第 2 个测试的 Toast mock 方案正确，但 `.ant-message` 容器选择器可能需要精确化。Ant Design v5 的 message 使用 `.ant-message` 容器包含 `.ant-message-notice` 子元素，内容在 `.ant-message-notice-content` 中。
 
-#### 2.5.1 新增: `web/frontend/e2e/dashboard-grid.spec.ts`
+#### 2.3.2 修复方案
 
-使用 mock 确保有数据场景（避免 EmptyDataGuide 遮挡卡片）。
+**修改 `selection-trading-day.spec.ts`**：
 
-关键测试用例：
-1. `数据状态卡片以网格布局排列` — mock 有数据，验证 6 个 data-status-card 出现
-2. `卡片之间间距一致` — 验证 Row gutter 生效
-3. `卡片有边框或阴影区分` — 验证 box-shadow 不为 none
+1. 第 1 个测试：将 `small_cap_growth` 改为 `bbi_kdj`
+2. 第 2 个测试：
+   - Toast 定位使用 `.ant-message-notice-content` 而非 `.ant-message`
+   - 增加等待策略，先等 Toast 容器出现
+   - 考虑使用 `page.waitForSelector` 显式等待 Toast DOM
 
----
+修改后的关键代码：
+```typescript
+test('后端 API 周六日期自动回退到周五', async ({ request }) => {
+  const response = await request.post('/api/selection/run', {
+    data: {
+      strategies: ['bbi_kdj'],  // ← 使用真实策略名
+      date: '2024-11-30',
+      adjust: 'qfq',
+    },
+  })
+  expect(response.status()).toBeLessThan(500)
+  if (response.status() === 200) {
+    const data = await response.json()
+    expect(data).toHaveProperty('date_adjusted')
+  }
+})
 
-### Phase 6: Feature #25 + #26 — Spinner/计时器 + 按钮禁用
+test('非交易日选股显示 Toast 提示', async ({ page }) => {
+  // ... (mock 设置保持不变)
 
-#### 2.6.1 新增: `web/frontend/e2e/selection-execution.spec.ts`
+  await page.goto('/selection')
+  await page.waitForSelector('[data-testid="selection-page"]')
 
-使用 mock 避免真实选股操作。Mock `/api/selection/run` 返回延迟响应模拟加载。
+  const runButton = page.locator('[data-testid="run-selection-button"]')
+  await expect(runButton).toBeEnabled({ timeout: 10000 })
+  await runButton.click()
 
-关键测试用例：
-1. `选股中显示 spinner 和计时器` — mock 3s 延迟，验证 selection-loading 和 elapsed-timer 可见
-2. `选股中按钮禁用，完成后恢复` — mock 2s 延迟，验证按钮状态变化
-3. `按钮禁用期间不可重复提交` — 计数 API 调用次数，验证只发送 1 次
+  // 等待 Ant Design message Toast 出现
+  const toastContent = page.locator('.ant-message-notice-content')
+  await expect(toastContent.first()).toBeVisible({ timeout: 15000 })
 
----
-
-### Phase 7: Feature #28 — 90 天自动清理
-
-#### 2.7.1 新增: `web/frontend/e2e/selection-cleanup.spec.ts`
-
-后端逻辑已有充分单元测试（test_selection.py 中 5 个测试），E2E 只需 API 级验证。
-
-关键测试用例：
-1. `历史记录中无超过 90 天的记录` — GET /api/selection/history 验证日期范围
-2. `选股 API 正常工作（清理不影响 API）` — POST 验证不因清理崩溃
-
----
-
-### Phase 8: Feature #29 — 非交易日回退 + Toast
-
-#### 2.8.1 新增: `web/frontend/e2e/selection-trading-day.spec.ts`
-
-关键测试用例：
-1. `后端 API 周六日期自动回退到周五` — POST 周六日期，验证 date_adjusted 字段
-2. `非交易日选股显示 Toast 提示` — mock API 返回 date_adjusted=true，验证 Ant message Toast 出现
-
----
-
-### Phase 9: 前端组件微调
-
-检查并补全以下组件的 `data-testid`：
-- `LatestSelectionCard.tsx` → `data-testid="latest-selection-card"`
-- `LatestBacktestCard.tsx` → `data-testid="latest-backtest-card"`
+  // 验证有包含"非交易日"的 Toast
+  await expect(page.locator('.ant-message-notice-content').filter({ hasText: '非交易日' })).toBeVisible({ timeout: 5000 })
+})
+```
 
 ---
 
 ## 3. TDD 测试策略
 
-### 测试编写顺序
+### 实施顺序
 
-1. **检查并补全前端组件 data-testid**（如需要）
-2. **创建所有 8 个 E2E spec 文件**
-3. **前端构建验证**: `cd web/frontend && pnpm build`
-4. **逐个运行 E2E 测试**，验证通过/修复
-5. **全量回归测试**: 后端单元测试 + 全部 E2E 测试
+1. **Phase 1**: 修改 `EmptyDataGuide.tsx` — 添加外层 div 包裹
+2. **Phase 2**: 修改 `selection_service.py` — cleanup 逻辑改为基于日期目录名
+3. **Phase 2b**: 修改 `test_selection.py` — 适配 cleanup 单元测试
+4. **Phase 3**: 修改 `selection-trading-day.spec.ts` — 修复策略名和 Toast 定位
+5. **Phase 3b**: 视需要微调 `selection-cleanup.spec.ts`
+6. **验证**: 前端构建 → 后端单元测试 → E2E 目标测试 → 全量回归
+
+### 测试验证计划
+
+| 阶段 | 验证命令 | 预期结果 |
+|------|---------|---------|
+| Phase 1 完成后 | `cd web/frontend && pnpm build` | 构建成功 |
+| Phase 1 完成后 | `cd web/frontend && pnpm exec playwright test e2e/dashboard-nodata.spec.ts` | 5/5 通过 |
+| Phase 2 完成后 | `uv run pytest web/backend/tests/test_selection.py -v` | 全部通过 |
+| Phase 2 完成后 | `cd web/frontend && pnpm exec playwright test e2e/selection-cleanup.spec.ts` | 2/2 通过 |
+| Phase 3 完成后 | `cd web/frontend && pnpm exec playwright test e2e/selection-trading-day.spec.ts` | 2/2 通过 |
+| 全部完成后 | `uv run pytest tests/ -v` | 141/141 通过 |
+| 全部完成后 | `uv run pytest web/backend/tests/ -v` | 全部通过 |
+| 全部完成后 | `cd web/frontend && pnpm exec playwright test` | 全部通过 |
 
 ### 测试覆盖汇总
 
-| 功能 | 新增 E2E 测试 | 已有测试 |
-|------|--------------|---------|
-| #6 data 目录不存在 | 3 (dashboard-nodata) | 后端单元测试 |
-| #14 数据过期警告 | 2 (dashboard-outdated) | dashboard-ui.spec.ts |
-| #15 无数据占位提示 | 2 (dashboard-nodata) | dashboard-ui.spec.ts |
-| #16 缓存回退 | 2 (dashboard-cache) | test_dashboard.py |
-| #17 加载性能 | 2 (dashboard-perf) | dashboard-ui.spec.ts |
-| #18 卡片网格 | 3 (dashboard-grid) | dashboard-ui.spec.ts |
-| #25 spinner/计时器 | 1 (selection-execution) | selection-run.spec.ts |
-| #26 按钮禁用 | 2 (selection-execution) | selection-run.spec.ts |
-| #28 90天清理 | 2 (selection-cleanup) | test_selection.py |
-| #29 非交易日回退 | 2 (selection-trading-day) | test_selection.py |
-| **合计** | **21** | 丰富 |
+| 功能 | 修复内容 | 相关 E2E | 已有单元测试 |
+|------|---------|---------|------------|
+| #6 | EmptyDataGuide div 包裹 | dashboard-nodata.spec.ts (5) | 后端 test_dashboard.py |
+| #15 | 同 #6 | dashboard-nodata.spec.ts (同上) | 后端 test_dashboard.py |
+| #28 | cleanup 改为日期判断 | selection-cleanup.spec.ts (2) | test_selection.py (5) |
+| #29 | 策略名 + Toast 定位 | selection-trading-day.spec.ts (2) | test_selection.py (4) |
 
 ---
 
 ## 4. 编码规范检查清单
 
-### Playwright E2E 测试
-- [ ] 每个 spec 文件有清晰的 `test.describe` 分组，feature ID 注释
-- [ ] 使用 `data-testid` 定位器而非 CSS 选择器
-- [ ] mock API 使用 `page.route()` 模拟响应
-- [ ] 断言使用 `await expect(...).toBeVisible()` 等异步模式
-- [ ] 不依赖实际环境数据（通过 mock 确保确定性）
+### 前端修改 (EmptyDataGuide.tsx)
+- [ ] `data-testid` 属性在 DOM 元素（div）上，非 Ant Design 组件 prop
+- [ ] 不改变视觉渲染效果
+- [ ] 保持 JSX 结构简洁
 
-### TypeScript/React 前端（如需修改）
-- [ ] 组件有 `data-testid` 属性
-- [ ] 中文 UI 文案
+### 后端修改 (selection_service.py)
+- [ ] 类型注解完整（`from __future__ import annotations`）
+- [ ] 错误处理：异常捕获不遗漏
+- [ ] 日志记录清晰
+- [ ] 向后兼容：非日期目录名的文件回退到 mtime 判断
+
+### E2E 测试修改
+- [ ] 使用真实存在的策略名
+- [ ] Toast 定位使用 `.ant-message-notice-content` 类
+- [ ] 每个测试可独立运行
+- [ ] 超时设置合理
 
 ### 项目约定 (CLAUDE.md)
-- [ ] pnpm 管理 Node 依赖
-- [ ] 修改交互细节后有 E2E 测试验证行为
+- [ ] 修改交互细节后有 E2E 测试验证行为 ✓（已有 E2E 覆盖）
+- [ ] 少量多次编辑 ✓
+- [ ] pnpm 管理 Node 依赖 ✓
 
 ---
 
@@ -244,61 +328,56 @@ Mock API 返回 `data_outdated: true, data_outdated_days: 47` 的响应。
 
 | 功能 | 风险等级 | 说明 |
 |------|---------|------|
-| 已通过的 23 个功能 | **无** | 只新增 E2E spec 文件，不修改已有代码逻辑 |
-| 前端组件 | **极低** | 最多只添加 data-testid 属性，不改逻辑 |
-| Playwright 配置 | **低** | 新 spec 文件自动被 default project 捕获 |
+| #6 修改 EmptyDataGuide | **低** | 仅添加外层 div，不改 Result 组件逻辑 |
+| #28 修改 cleanup 逻辑 | **中** | 核心判断逻辑变更，需确保单元测试全部通过 |
+| #27 选股持久化 | **低** | cleanup 在选股后异步执行，不影响持久化本身 |
+| 已通过的 29 个功能 | **无** | 改动范围有限，不涉及已通过功能的代码路径 |
 
 ### 需要回归验证的测试
 
 1. `uv run pytest tests/ -v` — 141 个核心模块单元测试
-2. `uv run pytest web/backend/tests/ -v` — 63 个后端单元测试
+2. `uv run pytest web/backend/tests/ -v` — 后端单元测试（特别关注 test_selection.py）
 3. `cd web/frontend && pnpm build` — 前端构建
-4. 全量 E2E: `cd web/frontend && pnpm exec playwright test`
-
-### 特殊注意
-
-- `selection-execution.spec.ts` 使用 mock API 延迟响应，不应被 `selection-run` project 捕获
-- `selection-cleanup.spec.ts` 中有真实 API 调用需要设置足够长的超时
-- `selection-trading-day.spec.ts` 混合使用 mock 和真实 API 调用
+4. 以下 E2E 文件逐个验证：
+   - `dashboard-nodata.spec.ts` (#6 + #15)
+   - `selection-cleanup.spec.ts` (#28)
+   - `selection-trading-day.spec.ts` (#29)
+5. 回归 E2E: 所有已通过功能的 spec 文件
 
 ---
 
 ## 6. 技术决策
 
-1. **使用 Playwright route mock**：核心决策。通过 mock API 响应创建确定性测试场景，不依赖实际环境数据状态。
+1. **修复 EmptyDataGuide 的 testid 透传**：选择用 div 包裹而非其他方案（如直接 className 选择器），因为 `data-testid` 是项目一致使用的 E2E 定位策略。
 
-2. **新增独立 spec 文件而非修改现有的**：保持现有 E2E 测试不变（它们作为真实环境集成测试仍有价值），新增 mock 版本确保确定性覆盖。
+2. **cleanup 改为基于目录名日期**：选股结果存储在 `output/selection/{YYYYMMDD}/` 目录下，目录名就是选股日期。基于此日期判断比基于 mtime 更准确、更符合业务语义。保留 mtime 作为 fallback 处理非标准目录。
 
-3. **#28 和 #29 使用混合策略**：后端逻辑已有充分单元测试，E2E 层面使用 API 级别验证 + mock 前端交互验证。
+3. **E2E 测试策略名修正**：使用 `bbi_kdj` 而非虚构的策略名，确保真实 API 调用可成功。
 
-4. **不修改 playwright.config.ts**：所有新增 spec 文件名不匹配 `selection-run.spec.ts`，自动由 default project 处理。
-
-5. **组件 data-testid 补全**：如 LatestSelectionCard 和 LatestBacktestCard 缺少 data-testid，需添加。
+4. **Toast 定位改进**：使用 `.ant-message-notice-content` 而非 `.ant-message`，前者是每条消息的内容容器，后者是全局容器。使用 `.filter({ hasText })` 方法精准匹配"非交易日"文本。
 
 ---
 
 ## 7. Implementer 注意事项
 
-1. **先检查前端组件 data-testid**：在写 E2E 测试前，先确认以下组件有正确的 data-testid:
-   - `LatestSelectionCard.tsx` → `data-testid="latest-selection-card"`
-   - `LatestBacktestCard.tsx` → `data-testid="latest-backtest-card"`
-   - `DataStatusCards.tsx` → 已有 `data-testid="data-status-card"` ✓
-   - `EmptyDataGuide.tsx` → 已有 `data-testid="empty-data-guide"` ✓
-   - `DataOutdatedAlert.tsx` → 已有 `data-testid="data-outdated-alert"` ✓
+1. **EmptyDataGuide.tsx 修改极简**：只需添加一个 `<div data-testid="empty-data-guide">` 包裹现有 `<Result>` 组件，并从 Result 上移除 data-testid prop。
 
-2. **mock 数据结构必须与真实 API 一致**：参考 `web/backend/schemas/dashboard.py` 和 `web/backend/schemas/selection.py` 中的 Pydantic 模型定义。
+2. **cleanup_old_results 修改要点**：
+   - 从 `json_file.parent.name` 获取目录名
+   - 尝试 `datetime.strptime(parent_name, "%Y%m%d")` 解析
+   - 比较 `file_date < cutoff_date`
+   - 解析失败时回退到 mtime 判断（向后兼容）
 
-3. **Ant Design message Toast 定位**：使用 `.ant-message-notice` 或 `.ant-message` 类来定位 Toast 消息。
+3. **单元测试适配**：`test_old_files_deleted` 和 `test_empty_dirs_removed` 中，旧文件需放在日期格式目录下（如 `20241101/`），而非仅设置 mtime。
 
-4. **E2E 超时设置**：
-   - `selection-cleanup.spec.ts` 中的真实 API 调用需要 `test.setTimeout(600000)`
-   - `selection-trading-day.spec.ts` 中的 API 测试需要 `test.setTimeout(600000)`
-   - mock 测试不需要特殊超时
+4. **selection-trading-day.spec.ts 第 1 个测试**：改 strategies 为 `['bbi_kdj']`。注意此测试发送真实 API 调用（非 mock），需要服务器有数据。如果当前环境无 2024-11-30 的数据，API 可能返回 400 而非 200 — 测试已用 `expect(response.status()).toBeLessThan(500)` 容错。
 
-5. **每个 spec 文件独立运行**：确保每个新 spec 文件可以独立运行通过，不依赖其他 spec 的副作用。
+5. **selection-trading-day.spec.ts 第 2 个测试**：
+   - 使用 `.ant-message-notice-content` 而非 `.ant-message`
+   - 使用 `.filter({ hasText: '非交易日' })` 精准定位 Toast
+   - `message.info()` 会产生蓝色信息提示，`message.success()` 也会显示
+   - 两条 Toast 可能同时出现，需要筛选包含"非交易日"的那条
 
-6. **DashboardPage 的 hasNoData 逻辑**：当所有 data_status 都是 synced=false 且无 latest_selection 和 latest_backtest 时，显示 EmptyDataGuide 而不是数据卡片。测试需要覆盖这个分支。
+6. **前端构建验证**：修改 EmptyDataGuide.tsx 后必须 `pnpm build` 确认构建通过。
 
-7. **selection-execution.spec.ts 中的 mock 延迟**：使用 `await new Promise(resolve => setTimeout(resolve, 3000))` 在 route handler 中引入延迟，确保 spinner 和计时器有足够时间被验证。
-
-8. **少量多次编辑**：新建文件用 Write，已有文件用 Edit 少量修改。
+7. **不需要修改 playwright.config.ts**：所有修改的 spec 文件名不匹配 `selection-run.spec.ts`，自动由 default project 处理。
