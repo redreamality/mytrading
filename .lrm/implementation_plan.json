@@ -1,0 +1,78 @@
+{
+  "plan_name": "Feature #1 E2E 验证 + Feature #10 Dashboard Overview API",
+  "target_features": [1, 10],
+  "steps": [
+    {
+      "step": 1,
+      "description": "创建后端路由/模型/服务层包初始化文件",
+      "files": [
+        "web/backend/routers/__init__.py",
+        "web/backend/schemas/__init__.py",
+        "web/backend/services/__init__.py"
+      ]
+    },
+    {
+      "step": 2,
+      "description": "创建 Dashboard Pydantic 响应模型（DataTypeStatus, StrategyInfo, DashboardOverviewResponse 等）",
+      "files": ["web/backend/schemas/dashboard.py"]
+    },
+    {
+      "step": 3,
+      "description": "实现 Dashboard 数据聚合服务（读取 data_status.json 缓存、strategies.json、output/ 目录）",
+      "files": ["web/backend/services/dashboard_service.py"]
+    },
+    {
+      "step": 4,
+      "description": "创建 Dashboard API 路由（GET /api/dashboard/overview）",
+      "files": ["web/backend/routers/dashboard.py"]
+    },
+    {
+      "step": 5,
+      "description": "在 FastAPI 应用工厂中注册 dashboard router",
+      "files": ["web/backend/main.py"]
+    },
+    {
+      "step": 6,
+      "description": "编写 Dashboard API 后端单元/集成测试（8 个测试用例）",
+      "files": ["web/backend/tests/test_dashboard.py"]
+    },
+    {
+      "step": 7,
+      "description": "运行后端测试验证 API 逻辑正确",
+      "files": []
+    },
+    {
+      "step": 8,
+      "description": "更新 Playwright 配置添加 webServer 自动启动 FastAPI",
+      "files": ["web/frontend/playwright.config.ts"]
+    },
+    {
+      "step": 9,
+      "description": "创建 Feature #1 的 Playwright E2E 测试（根路径 200、健康检查、SPA 路由）",
+      "files": ["web/frontend/e2e/web-server.spec.ts"]
+    },
+    {
+      "step": 10,
+      "description": "创建 Feature #10 的 Playwright E2E 测试（API 返回 200、字段验证、策略数一致）",
+      "files": ["web/frontend/e2e/dashboard-api.spec.ts"]
+    },
+    {
+      "step": 11,
+      "description": "安装 Playwright 浏览器、构建前端、运行 E2E 测试",
+      "files": []
+    },
+    {
+      "step": 12,
+      "description": "回归验证：核心测试 141 个 + 后端测试 24+ 个 + 构建验证",
+      "files": []
+    }
+  ],
+  "test_strategy": "TDD 模式：先写后端单元测试（pytest + httpx AsyncClient），再写 E2E 测试（Playwright webServer 自动启停 FastAPI）。测试覆盖：API 200 状态码、响应字段完整性、策略数一致性、空数据默认值。",
+  "tech_decisions": [
+    "Dashboard 服务层直接读文件（JSON parse）而非导入 mytrading 核心模块，避免循环依赖",
+    "使用 Playwright webServer 配置自动管理 FastAPI 生命周期（启动/关闭），简化 E2E 测试",
+    "data_status 缓存不存在时返回空状态（synced=false），不做实时扫描（留给 Feature #16）",
+    "latest_selection 和 latest_backtest 通过文件修改时间（mtime）排序获取最新",
+    "项目根目录通过 Path(__file__) 向上推导，与现有 config.py 风格一致"
+  ]
+}
