@@ -2,6 +2,8 @@ import type {
   StrategyOption,
   SelectionRunRequest,
   SelectionRunResponse,
+  SelectionHistoryItem,
+  SelectionDetailResponse,
 } from '../types/selection'
 
 export async function fetchStrategies(): Promise<StrategyOption[]> {
@@ -23,6 +25,22 @@ export async function runSelection(
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}))
     throw new Error(errorData.detail || `选股执行失败: ${response.status}`)
+  }
+  return response.json()
+}
+
+export async function fetchHistory(): Promise<SelectionHistoryItem[]> {
+  const response = await fetch('/api/selection/history')
+  if (!response.ok) {
+    throw new Error(`获取选股历史失败: ${response.status}`)
+  }
+  return response.json()
+}
+
+export async function fetchDetail(itemId: string): Promise<SelectionDetailResponse> {
+  const response = await fetch(`/api/selection/${itemId}`)
+  if (!response.ok) {
+    throw new Error(`获取选股详情失败: ${response.status}`)
   }
   return response.json()
 }

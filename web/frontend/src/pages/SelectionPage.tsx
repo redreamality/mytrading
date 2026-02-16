@@ -1,10 +1,12 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import {
   Typography, Card, Checkbox, Select, Button, Space, Row, Col,
-  Alert, Spin, message,
+  Alert, Spin, message, DatePicker,
 } from 'antd'
+import dayjs from 'dayjs'
 import type { StrategyOption, SelectionRunResponse } from '../types/selection'
 import { fetchStrategies, runSelection } from '../api/selection'
+import { fetchDashboardOverview } from '../api/dashboard'
 
 function SelectionPage() {
   // 策略列表
@@ -14,12 +16,31 @@ function SelectionPage() {
 
   // 参数
   const [adjust, setAdjust] = useState<string>('qfq')
-  const [date] = useState<string>('today')
+  const [date, setDate] = useState<string>('')
+  const [dateLoading, setDateLoading] = useState(true)
 
   // 执行状态
   const [loading, setLoading] = useState(false)
   const [results, setResults] = useState<SelectionRunResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  // Feature #25: spinner + 计时器
+  const [elapsedSeconds, setElapsedSeconds] = useState(0)
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  const startTimer = useCallback(() => {
+    setElapsedSeconds(0)
+    timerRef.current = setInterval(() => {
+      setElapsedSeconds(prev => prev + 1)
+    }, 1000)
+  }, [])
+
+  const stopTimer = useCallback(() => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current)
+      timerRef.current = null
+    }
+  }, [])
 
   // 加载策略列表
   useEffect(() => {
@@ -33,6 +54,25 @@ function SelectionPage() {
       .finally(() => setStrategiesLoading(false))
   }, [])
 
+  // Feature #21: 加载最近交易日作为日期默认值
+  useEffect(() => {
+    fetchDashboardOverview()
+      .then(overview => {
+        if (overview.latest_trading_date) {
+          setDate(overview.latest_trading_date)
+        } else {
+          setDate('today')
+        }
+      })
+      .catch(() => setDate('today'))
+      .finally(() => setDateLoading(false))
+  }, [])
+
+  // Feature #25: timer cleanup
+  useEffect(() => {
+    return () => stopTimer()
+  }, [stopTimer])
+
   // 策略勾选变更
   const handleStrategyChange = (name: string, checked: boolean) => {
     setSelectedStrategies(prev =>
@@ -45,6 +85,7 @@ function SelectionPage() {
     setLoading(true)
     setError(null)
     setResults(null)
+    startTimer()
     try {
       const resp = await runSelection({
         strategies: selectedStrategies,
@@ -52,11 +93,16 @@ function SelectionPage() {
         adjust,
       })
       setResults(resp)
+      // Feature #29: 非交易日回退 Toast 提示
+      if (resp.date_adjusted && resp.original_date && resp.adjusted_date) {
+        message.info(`日期 ${resp.original_date} 为非交易日，已自动调整为 ${resp.adjusted_date}`)
+      }
       message.success('选股完成！')
     } catch (err: any) {
       setError(err.message)
       message.error('选股执行失败')
     } finally {
+      stopTimer()
       setLoading(false)
     }
   }
@@ -95,7 +141,7 @@ function SelectionPage() {
         )}
       </Card>
 
-      {/* Feature #22: 复权方式下拉框 */}
+      {/* Feature #22: 复权方式下拉框 + Feature #21: 日期选择器 */}
       <Card title="参数设置" style={{ marginBottom: 16 }}>
         <Row gutter={16}>
           <Col span={12}>
@@ -112,6 +158,22 @@ function SelectionPage() {
               ]}
             />
           </Col>
+          <Col span={12}>
+            <Typography.Text>选股日期</Typography.Text>
+            <div data-testid="date-picker" style={{ marginTop: 8 }}>
+              {dateLoading ? (
+                <Spin size="small" />
+              ) : (
+                <DatePicker
+                  value={date && date !== 'today' ? dayjs(date) : undefined}
+                  onChange={(d) => setDate(d ? d.format('YYYY-MM-DD') : 'today')}
+                  style={{ width: '100%' }}
+                  placeholder="选择日期"
+                  allowClear={false}
+                />
+              )}
+            </div>
+          </Col>
         </Row>
       </Card>
 
@@ -127,6 +189,18 @@ function SelectionPage() {
       >
         开始选股
       </Button>
+
+      {/* Feature #25: spinner + 计时器 */}
+      {loading && (
+        <Card data-testid="selection-loading" style={{ marginBottom: 16, textAlign: 'center' }}>
+          <Spin size="large" />
+          <div style={{ marginTop: 12 }}>
+            <Typography.Text data-testid="elapsed-timer">
+              已耗时 {elapsedSeconds} 秒
+            </Typography.Text>
+          </div>
+        </Card>
+      )}
 
       {/* 错误提示 */}
       {error && (

@@ -6,9 +6,13 @@ from __future__ import annotations
 
 import json
 import logging
+import time
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from web.backend.schemas.selection import (
+    SelectionDetailResponse,
+    SelectionHistoryItem,
     SelectionRunRequest,
     SelectionResultItem,
     StockPick,
@@ -40,7 +44,75 @@ def get_strategy_options() -> list[StrategyOption]:
     ]
 
 
-def run_selection(request: SelectionRunRequest) -> list[SelectionResultItem]:
+def _adjust_to_trading_day(date_str: str) -> tuple[str, str | None]:
+    """将非交易日回退到最近的交易日（周末 → 周五）。
+
+    返回 (调整后日期, 原始日期如果发生了调整否则 None)。
+    """
+    if date_str.lower() == "today":
+        return date_str, None
+
+    # 尝试解析日期
+    for fmt in ("%Y-%m-%d", "%Y%m%d"):
+        try:
+            dt = datetime.strptime(date_str, fmt)
+            break
+        except ValueError:
+            continue
+    else:
+        # 无法解析，原样返回
+        return date_str, None
+
+    weekday = dt.weekday()  # 0=Monday ... 6=Sunday
+    if weekday == 5:  # 周六 → 回退 1 天
+        adjusted = dt - timedelta(days=1)
+    elif weekday == 6:  # 周日 → 回退 2 天
+        adjusted = dt - timedelta(days=2)
+    else:
+        return date_str, None
+
+    # 保持原始格式
+    adjusted_str = adjusted.strftime(fmt)
+    return adjusted_str, date_str
+
+
+def cleanup_old_results(output_dir: Path | None = None, max_age_days: int = 90) -> int:
+    """清理超过 max_age_days 天的旧选股结果文件。
+
+    返回删除的文件数。
+    """
+    if output_dir is None:
+        output_dir = _get_project_root() / "output" / "selection"
+
+    if not output_dir.exists():
+        return 0
+
+    cutoff = time.time() - max_age_days * 86400
+    deleted = 0
+
+    for json_file in output_dir.rglob("*.json"):
+        try:
+            if json_file.stat().st_mtime < cutoff:
+                json_file.unlink()
+                deleted += 1
+                logger.info("清理旧文件: %s", json_file)
+        except OSError as e:
+            logger.warning("清理文件失败: %s, %s", json_file, e)
+
+    # 清理空目录
+    for dirpath in sorted(output_dir.rglob("*"), reverse=True):
+        if dirpath.is_dir():
+            try:
+                dirpath.rmdir()  # 仅在空目录时成功
+            except OSError:
+                pass
+
+    return deleted
+
+
+def run_selection(
+    request: SelectionRunRequest,
+) -> tuple[list[SelectionResultItem], bool, str | None, str | None]:
     """执行选股，复用 src/mytrading/cli/select.py 核心函数。
 
     核心函数 run_selection() 已处理：
@@ -49,11 +121,17 @@ def run_selection(request: SelectionRunRequest) -> list[SelectionResultItem]:
     - 策略实例化（带 configs/strategies.json 参数）
     - ThreadPoolExecutor 并行执行
     - 结果保存到 output/selection/{YYYYMMDD}/ (#27)
+
+    返回 (items, date_adjusted, original_date, adjusted_date)。
     """
     project_root = _get_project_root()
 
     from mytrading.market_data.paths import MarketDataPaths
     from mytrading.cli.select import run_selection as core_run_selection
+
+    # Feature #29: 非交易日回退
+    adjusted_date_str, original_date = _adjust_to_trading_day(request.date)
+    date_adjusted = original_date is not None
 
     data_root = project_root / "data"
     paths = MarketDataPaths(data_root)
@@ -62,7 +140,7 @@ def run_selection(request: SelectionRunRequest) -> list[SelectionResultItem]:
     results = core_run_selection(
         paths=paths,
         strategies=request.strategies,
-        select_date=request.date,
+        select_date=adjusted_date_str,
         adjust=request.adjust,
         output_dir=output_dir,
         config_path=project_root / "configs" / "strategies.json",
@@ -80,4 +158,78 @@ def run_selection(request: SelectionRunRequest) -> list[SelectionResultItem]:
                 elapsed_seconds=round(r.elapsed_seconds, 2),
             )
         )
+
+    # Feature #28: 90 天自动清理
+    try:
+        deleted = cleanup_old_results(output_dir)
+        if deleted > 0:
+            logger.info("自动清理了 %d 个旧选股结果文件", deleted)
+    except Exception:
+        logger.exception("自动清理旧文件时出错")
+
+    return items, date_adjusted, original_date, adjusted_date_str if date_adjusted else None
+
+
+def get_selection_history() -> list[SelectionHistoryItem]:
+    """扫描 output/selection/ 获取选股历史列表。"""
+    output_dir = _get_project_root() / "output" / "selection"
+    if not output_dir.exists():
+        return []
+
+    items: list[SelectionHistoryItem] = []
+    for json_file in output_dir.rglob("*.json"):
+        if json_file.name == "summary.json":
+            continue
+        try:
+            data = json.loads(json_file.read_text(encoding="utf-8"))
+            # id 格式: {date_dir}/{strategy} (去掉 .json)
+            rel = json_file.relative_to(output_dir)
+            item_id = str(rel.with_suffix("")).replace("\\", "/")
+            # 从路径提取 date_dir
+            date_dir = rel.parts[0] if len(rel.parts) > 1 else ""
+            strategy = json_file.stem
+
+            stock_count = len(data.get("picks", []))
+            elapsed = data.get("elapsed_seconds")
+            created_at = datetime.fromtimestamp(
+                json_file.stat().st_mtime
+            ).strftime("%Y-%m-%d %H:%M:%S")
+
+            items.append(
+                SelectionHistoryItem(
+                    id=item_id,
+                    strategy=strategy,
+                    date=data.get("date", date_dir),
+                    stock_count=stock_count,
+                    elapsed_seconds=elapsed,
+                    created_at=created_at,
+                )
+            )
+        except (json.JSONDecodeError, OSError) as e:
+            logger.warning("读取选股历史文件失败: %s, %s", json_file, e)
+
+    # 按日期降序排列
+    items.sort(key=lambda x: x.date, reverse=True)
     return items
+
+
+def get_selection_detail(item_id: str) -> SelectionDetailResponse | None:
+    """读取某次选股的完整详细结果。"""
+    output_dir = _get_project_root() / "output" / "selection"
+    json_path = output_dir / f"{item_id}.json"
+
+    if not json_path.exists():
+        return None
+
+    try:
+        data = json.loads(json_path.read_text(encoding="utf-8"))
+        return SelectionDetailResponse(
+            strategy=data.get("strategy", ""),
+            date=data.get("date", ""),
+            picks=data.get("picks", []),
+            total_stocks=data.get("total_stocks", 0),
+            elapsed_seconds=data.get("elapsed_seconds", 0.0),
+        )
+    except (json.JSONDecodeError, OSError) as e:
+        logger.warning("读取选股详情失败: %s, %s", json_path, e)
+        return None

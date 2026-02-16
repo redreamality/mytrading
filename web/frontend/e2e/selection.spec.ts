@@ -161,6 +161,90 @@ test.describe('Feature #24: POST /api/selection/run', () => {
   })
 })
 
+test.describe('Feature #21: 日期选择器默认最近交易日', () => {
+  test('日期选择器存在且有默认值', async ({ page }) => {
+    await page.goto('/selection')
+    const datePicker = page.locator('[data-testid="date-picker"]')
+    await expect(datePicker).toBeVisible()
+
+    // 等待 DatePicker 加载完成（dateLoading=false 后才渲染 DatePicker）
+    const input = datePicker.locator('input')
+    await expect(input).toBeVisible({ timeout: 10000 })
+
+    // 默认值应为 API 返回的 latest_trading_date（非空）
+    const value = await input.inputValue()
+    expect(value).toBeTruthy()
+    // 格式应为 YYYY-MM-DD
+    expect(value).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+
+  test('日期选择器默认值与 API 的 latest_trading_date 一致', async ({ page, request }) => {
+    const apiResp = await request.get('/api/dashboard/overview')
+    const overview = await apiResp.json()
+    const expectedDate = overview.latest_trading_date
+
+    if (expectedDate) {
+      await page.goto('/selection')
+      const datePicker = page.locator('[data-testid="date-picker"]')
+      const input = datePicker.locator('input')
+      await expect(input).toBeVisible({ timeout: 10000 })
+      const value = await input.inputValue()
+      expect(value).toBe(expectedDate)
+    }
+  })
+})
+
+test.describe('Feature #25: Spinner + 计时器', () => {
+  test.setTimeout(600000)
+
+  test('选股中显示 spinner 和计时器', async ({ page }) => {
+    await page.goto('/selection')
+
+    // 等待策略列表加载
+    const selector = page.locator('[data-testid="strategy-selector"]')
+    await expect(selector).toBeVisible()
+
+    // 确保有策略被选中
+    const button = page.locator('[data-testid="run-selection-button"]')
+    await expect(button).toBeEnabled({ timeout: 10000 })
+
+    // 点击开始选股
+    await button.click()
+
+    // 验证 loading 卡片和 spinner 出现
+    const loadingCard = page.locator('[data-testid="selection-loading"]')
+    await expect(loadingCard).toBeVisible({ timeout: 5000 })
+
+    // 验证计时器显示
+    const timer = page.locator('[data-testid="elapsed-timer"]')
+    await expect(timer).toBeVisible()
+    await expect(timer).toContainText('已耗时')
+  })
+})
+
+test.describe('Feature #26: 执行期间按钮禁用', () => {
+  test.setTimeout(600000)
+
+  test('选股执行期间按钮禁用，完成后恢复', async ({ page }) => {
+    await page.goto('/selection')
+
+    const selector = page.locator('[data-testid="strategy-selector"]')
+    await expect(selector).toBeVisible()
+
+    const button = page.locator('[data-testid="run-selection-button"]')
+    await expect(button).toBeEnabled({ timeout: 10000 })
+
+    // 点击开始选股
+    await button.click()
+
+    // 验证按钮立即禁用
+    await expect(button).toBeDisabled()
+
+    // 等待选股完成（最长 10 分钟）
+    await expect(button).toBeEnabled({ timeout: 600000 })
+  })
+})
+
 test.describe('Feature #27: 选股结果持久化', () => {
   // 选股 API 加载 5000+ 只股票数据需要较长时间（可能需要等待并行请求完成）
   test.setTimeout(600000)

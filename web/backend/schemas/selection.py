@@ -38,3 +38,25 @@ class SelectionResultItem(BaseModel):
 class SelectionRunResponse(BaseModel):
     """POST /api/selection/run 响应。"""
     results: list[SelectionResultItem]
+    date_adjusted: bool = False
+    original_date: str | None = None
+    adjusted_date: str | None = None
+
+
+class SelectionHistoryItem(BaseModel):
+    """选股历史列表项。"""
+    id: str
+    strategy: str
+    date: str
+    stock_count: int
+    elapsed_seconds: float | None = None
+    created_at: str | None = None
+
+
+class SelectionDetailResponse(BaseModel):
+    """选股详情响应。"""
+    strategy: str
+    date: str
+    picks: list[str]
+    total_stocks: int
+    elapsed_seconds: float

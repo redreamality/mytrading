@@ -27,4 +27,24 @@ export interface SelectionRunRequest {
 
 export interface SelectionRunResponse {
   results: SelectionResultItem[]
+  date_adjusted: boolean
+  original_date: string | null
+  adjusted_date: string | null
+}
+
+export interface SelectionHistoryItem {
+  id: string
+  strategy: string
+  date: string
+  stock_count: number
+  elapsed_seconds: number | null
+  created_at: string | null
+}
+
+export interface SelectionDetailResponse {
+  strategy: string
+  date: string
+  picks: string[]
+  total_stocks: number
+  elapsed_seconds: number
 }

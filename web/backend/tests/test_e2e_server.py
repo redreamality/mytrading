@@ -95,3 +95,50 @@ class TestServerE2E:
         assert f"http://127.0.0.1:{port}" in combined
         # Step 3: 输出包含关闭方式（CLI print "Ctrl+C" 或 uvicorn 的 "CTRL+C"）
         assert "Ctrl+C" in combined or "CTRL+C" in combined
+
+    def test_graceful_shutdown_no_traceback(self):
+        """Feature #5: Ctrl+C 优雅关闭，无 Traceback 输出且端口释放。
+
+        Windows 上使用 CTRL_BREAK_EVENT / terminate，
+        Unix 上使用 SIGINT。
+        """
+        port = _find_free_port()
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "mytrading", "web", "--port", str(port), "--no-open"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env=self._unbuffered_env(),
+        )
+        try:
+            assert _wait_for_server("127.0.0.1", port), \
+                f"Server did not start on port {port} within timeout"
+
+            # 发送终止信号
+            if sys.platform == "win32":
+                proc.terminate()
+            else:
+                import signal
+                proc.send_signal(signal.SIGINT)
+
+            stdout, stderr = proc.communicate(timeout=15)
+            combined = stdout + stderr
+
+            # 验证无 Traceback 输出
+            assert "Traceback" not in combined, \
+                f"关闭时出现 Traceback:\n{combined}"
+
+            # 验证端口释放
+            time.sleep(0.5)
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                try:
+                    s.bind(("127.0.0.1", port))
+                    port_free = True
+                except OSError:
+                    port_free = False
+            assert port_free, f"端口 {port} 未释放"
+
+        except Exception:
+            proc.terminate()
+            proc.wait(timeout=10)
+            raise

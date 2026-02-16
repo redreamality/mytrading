@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import os
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from unittest.mock import patch
@@ -11,6 +13,10 @@ import httpx
 from httpx import ASGITransport
 
 from web.backend.main import create_app
+from web.backend.services.selection_service import (
+    _adjust_to_trading_day,
+    cleanup_old_results,
+)
 
 
 @pytest.fixture
@@ -141,3 +147,183 @@ class TestRunSelection:
         )
         assert resp.status_code == 400
         assert "策略不存在" in resp.json()["detail"]
+
+    @pytest.mark.asyncio
+    @patch("mytrading.cli.select.run_selection")
+    async def test_run_returns_date_adjusted_fields(self, mock_run, client):
+        """响应包含日期调整字段。"""
+
+        @dataclass
+        class MockResult:
+            strategy: str = "bbi_kdj"
+            date: str = "2026-02-13"
+            picks: list = field(default_factory=lambda: ["000001"])
+            total_stocks: int = 5000
+            elapsed_seconds: float = 1.0
+
+        mock_run.return_value = [MockResult()]
+
+        # 周六 2026-02-14 应回退到周五 2026-02-13
+        resp = await client.post(
+            "/api/selection/run",
+            json={"strategies": ["bbi_kdj"], "date": "2026-02-14", "adjust": "qfq"},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["date_adjusted"] is True
+        assert data["original_date"] == "2026-02-14"
+        assert data["adjusted_date"] == "2026-02-13"
+
+
+class TestAdjustToTradingDay:
+    """Feature #29: 非交易日回退到最近交易日。"""
+
+    def test_saturday_to_friday(self):
+        """周六 → 回退到周五。"""
+        adjusted, original = _adjust_to_trading_day("2026-02-14")  # Saturday
+        assert adjusted == "2026-02-13"
+        assert original == "2026-02-14"
+
+    def test_sunday_to_friday(self):
+        """周日 → 回退到周五。"""
+        adjusted, original = _adjust_to_trading_day("2026-02-15")  # Sunday
+        assert adjusted == "2026-02-13"
+        assert original == "2026-02-15"
+
+    def test_weekday_no_change(self):
+        """工作日不变。"""
+        adjusted, original = _adjust_to_trading_day("2026-02-13")  # Friday
+        assert adjusted == "2026-02-13"
+        assert original is None
+
+    def test_today_no_change(self):
+        """'today' 不变。"""
+        adjusted, original = _adjust_to_trading_day("today")
+        assert adjusted == "today"
+        assert original is None
+
+    def test_yyyymmdd_format(self):
+        """YYYYMMDD 格式周六也正确回退。"""
+        adjusted, original = _adjust_to_trading_day("20260214")  # Saturday
+        assert adjusted == "20260213"
+        assert original == "20260214"
+
+
+class TestCleanupOldResults:
+    """Feature #28: 90 天自动清理旧选股结果。"""
+
+    def test_old_files_deleted(self, tmp_path):
+        """超过 90 天的文件应被删除。"""
+        output_dir = tmp_path / "selection"
+        date_dir = output_dir / "20250101"
+        date_dir.mkdir(parents=True)
+        old_file = date_dir / "bbi_kdj.json"
+        old_file.write_text('{"picks": []}', encoding="utf-8")
+        # 设置 mtime 为 100 天前
+        old_time = time.time() - 100 * 86400
+        os.utime(old_file, (old_time, old_time))
+
+        deleted = cleanup_old_results(output_dir)
+        assert deleted == 1
+        assert not old_file.exists()
+
+    def test_recent_files_kept(self, tmp_path):
+        """未超过 90 天的文件应保留。"""
+        output_dir = tmp_path / "selection"
+        date_dir = output_dir / "20260201"
+        date_dir.mkdir(parents=True)
+        recent_file = date_dir / "bbi_kdj.json"
+        recent_file.write_text('{"picks": []}', encoding="utf-8")
+
+        deleted = cleanup_old_results(output_dir)
+        assert deleted == 0
+        assert recent_file.exists()
+
+    def test_empty_dirs_removed(self, tmp_path):
+        """清理后的空目录应被移除。"""
+        output_dir = tmp_path / "selection"
+        date_dir = output_dir / "20250101"
+        date_dir.mkdir(parents=True)
+        old_file = date_dir / "test.json"
+        old_file.write_text('{}', encoding="utf-8")
+        old_time = time.time() - 100 * 86400
+        os.utime(old_file, (old_time, old_time))
+
+        cleanup_old_results(output_dir)
+        assert not date_dir.exists()
+
+    def test_no_files_no_error(self, tmp_path):
+        """空目录不报错。"""
+        output_dir = tmp_path / "selection"
+        output_dir.mkdir(parents=True)
+        deleted = cleanup_old_results(output_dir)
+        assert deleted == 0
+
+    def test_nonexistent_dir_no_error(self, tmp_path):
+        """不存在的目录不报错。"""
+        output_dir = tmp_path / "nonexistent"
+        deleted = cleanup_old_results(output_dir)
+        assert deleted == 0
+
+
+class TestGetSelectionHistory:
+    """Feature #32: GET /api/selection/history 选股历史列表。"""
+
+    @pytest.mark.asyncio
+    async def test_returns_200(self, client):
+        resp = await client.get("/api/selection/history")
+        assert resp.status_code == 200
+
+    @pytest.mark.asyncio
+    async def test_returns_list(self, client):
+        resp = await client.get("/api/selection/history")
+        data = resp.json()
+        assert isinstance(data, list)
+
+    @pytest.mark.asyncio
+    async def test_history_item_fields(self, client):
+        """如有记录，每条应包含必要字段。"""
+        resp = await client.get("/api/selection/history")
+        data = resp.json()
+        if len(data) > 0:
+            item = data[0]
+            assert "id" in item
+            assert "strategy" in item
+            assert "date" in item
+            assert "stock_count" in item
+
+    @pytest.mark.asyncio
+    async def test_sorted_descending(self, client):
+        """历史记录按日期降序排列。"""
+        resp = await client.get("/api/selection/history")
+        data = resp.json()
+        if len(data) >= 2:
+            dates = [item["date"] for item in data]
+            assert dates == sorted(dates, reverse=True)
+
+
+class TestGetSelectionDetail:
+    """Feature #33: GET /api/selection/{item_id} 选股详情。"""
+
+    @pytest.mark.asyncio
+    async def test_nonexistent_returns_404(self, client):
+        """不存在的记录返回 404。"""
+        resp = await client.get("/api/selection/99999999/nonexistent")
+        assert resp.status_code == 404
+
+    @pytest.mark.asyncio
+    async def test_existing_returns_200_with_fields(self, client):
+        """如有可用记录，返回 200 并包含必要字段。"""
+        # 先获取历史列表
+        history_resp = await client.get("/api/selection/history")
+        history = history_resp.json()
+        if len(history) > 0:
+            item_id = history[0]["id"]
+            resp = await client.get(f"/api/selection/{item_id}")
+            assert resp.status_code == 200
+            data = resp.json()
+            assert "strategy" in data
+            assert "date" in data
+            assert "picks" in data
+            assert "total_stocks" in data
+            assert "elapsed_seconds" in data
