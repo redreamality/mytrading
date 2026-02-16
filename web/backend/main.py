@@ -100,6 +100,10 @@ def create_app() -> FastAPI:
     from web.backend.routers.selection import router as selection_router
     app.include_router(selection_router)
 
+    # Feature 31: Data sync status API
+    from web.backend.routers.data import router as data_router
+    app.include_router(data_router)
+
     # ----------------------------------------------------------
     # Feature 7: Static file serving (production mode)
     # ----------------------------------------------------------

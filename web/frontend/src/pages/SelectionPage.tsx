@@ -7,6 +7,8 @@ import dayjs from 'dayjs'
 import type { StrategyOption, SelectionRunResponse } from '../types/selection'
 import { fetchStrategies, runSelection } from '../api/selection'
 import { fetchDashboardOverview } from '../api/dashboard'
+import { fetchSyncStatus } from '../api/data'
+import { useNavigate } from 'react-router-dom'
 
 function SelectionPage() {
   // 策略列表
@@ -18,6 +20,14 @@ function SelectionPage() {
   const [adjust, setAdjust] = useState<string>('qfq')
   const [date, setDate] = useState<string>('')
   const [dateLoading, setDateLoading] = useState(true)
+
+  // Feature #30: 数据状态
+  const [hasData, setHasData] = useState<boolean | null>(null) // null=加载中
+  const navigate = useNavigate()
+
+  // Feature #31: 同步状态
+  const [isSyncing, setIsSyncing] = useState(false)
+  const [syncMessage, setSyncMessage] = useState('')
 
   // 执行状态
   const [loading, setLoading] = useState(false)
@@ -55,6 +65,7 @@ function SelectionPage() {
   }, [])
 
   // Feature #21: 加载最近交易日作为日期默认值
+  // Feature #30: 检查是否有已同步数据
   useEffect(() => {
     fetchDashboardOverview()
       .then(overview => {
@@ -63,9 +74,29 @@ function SelectionPage() {
         } else {
           setDate('today')
         }
+        // Feature #30: 检查是否有已同步数据
+        const anySynced = Object.values(overview.data_status).some(
+          (s: any) => s.synced
+        )
+        setHasData(anySynced)
       })
-      .catch(() => setDate('today'))
+      .catch(() => {
+        setDate('today')
+        setHasData(false) // 获取失败视为无数据
+      })
       .finally(() => setDateLoading(false))
+  }, [])
+
+  // Feature #31: 加载同步状态
+  useEffect(() => {
+    fetchSyncStatus()
+      .then(status => {
+        setIsSyncing(status.is_syncing)
+        setSyncMessage(status.message)
+      })
+      .catch(() => {
+        // 忽略错误，默认不是同步中
+      })
   }, [])
 
   // Feature #25: timer cleanup
@@ -107,12 +138,41 @@ function SelectionPage() {
     }
   }
 
-  // Feature #23: 未选中任何策略时按钮 disabled
-  const isRunDisabled = selectedStrategies.length === 0 || loading
+  // Feature #23 + #31: 按钮禁用条件扩展
+  const isRunDisabled = selectedStrategies.length === 0 || loading || isSyncing
 
   return (
     <div data-testid="selection-page">
       <Typography.Title level={3}>选股</Typography.Title>
+
+      {/* Feature #30: 无数据时显示提示 */}
+      {hasData === false && (
+        <Alert
+          message="请先在数据管理页面同步数据"
+          description={
+            <span>
+              选股功能需要市场数据支持。请先
+              <a onClick={() => navigate('/data-management')}>前往数据管理页面</a>
+              同步最新的 A 股数据。
+            </span>
+          }
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          data-testid="no-data-alert"
+        />
+      )}
+
+      {/* Feature #31: 同步进行中提示 */}
+      {isSyncing && (
+        <Alert
+          message={syncMessage || '数据同步中，请等待同步完成后再执行选股'}
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          data-testid="sync-in-progress-alert"
+        />
+      )}
 
       {/* Feature #20: 策略多选列表 */}
       <Card

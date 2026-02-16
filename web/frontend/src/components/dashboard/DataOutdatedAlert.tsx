@@ -22,7 +22,11 @@ function DataOutdatedAlert({ outdated, days }: DataOutdatedAlertProps) {
           立即同步
         </Button>
       }
-      style={{ marginBottom: 24 }}
+      style={{
+        marginBottom: 24,
+        backgroundColor: '#fff7e6',  // Ant Design orange-1 橙色浅底
+        borderColor: '#ffa940',       // Ant Design orange-5 橙色边框
+      }}
       data-testid="data-outdated-alert"
     />
   )
