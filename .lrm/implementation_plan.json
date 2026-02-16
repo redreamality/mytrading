@@ -1,72 +1,79 @@
 {
-  "plan_name": "选股模块增强 + 历史记录 API + 优雅关闭 (#5, #21, #25, #26, #28, #29, #32, #33)",
-  "target_features": [5, 21, 25, 26, 28, 29, 32, 33],
+  "plan_name": "收尾补全最后三个缺失功能 (#19, #30, #31)",
+  "target_features": [19, 30, 31],
   "steps": [
     {
       "step": 1,
-      "description": "后端 Schema 扩展：新增 SelectionHistoryItem、SelectionDetailResponse 模型，扩展 SelectionRunResponse 新增 date_adjusted/original_date/adjusted_date 字段",
-      "files": ["web/backend/schemas/selection.py"]
+      "description": "创建数据同步状态 Pydantic 响应模型 SyncStatusResponse（is_syncing + message）",
+      "files": ["web/backend/schemas/data.py"]
     },
     {
       "step": 2,
-      "description": "后端服务扩展：新增 _adjust_to_trading_day() 非交易日回退 (#29)、cleanup_old_results() 90天清理 (#28)、get_selection_history() (#32)、get_selection_detail() (#33)，修改 run_selection() 集成日期回退和清理",
-      "files": ["web/backend/services/selection_service.py"]
+      "description": "创建数据同步状态管理服务：文件锁检测 (data/meta/.sync_lock) + 进程内标志双机制判断同步状态",
+      "files": ["web/backend/services/data_service.py"]
     },
     {
       "step": 3,
-      "description": "后端路由扩展：新增 GET /api/selection/history 和 GET /api/selection/{item_id:path} 路由（注意路由顺序：/history 必须在 /{item_id:path} 之前）",
-      "files": ["web/backend/routers/selection.py"]
+      "description": "创建数据同步状态 API 路由：GET /api/data/sync-status",
+      "files": ["web/backend/routers/data.py"]
     },
     {
       "step": 4,
-      "description": "后端单元测试：新增 TestCleanupOldResults (#28)、TestAdjustToTradingDay (#29)、TestGetSelectionHistory (#32)、TestGetSelectionDetail (#33) 共 4 个测试类",
-      "files": ["web/backend/tests/test_selection.py"]
+      "description": "注册数据同步路由到 FastAPI 应用（在 selection_router 之后）",
+      "files": ["web/backend/main.py"]
     },
     {
       "step": 5,
-      "description": "后端回归验证：运行 uv run pytest web/backend/tests/ -v 和 uv run pytest tests/ -v",
-      "files": []
+      "description": "创建后端单元测试：TestSyncStatus（默认非同步、标志为 True、锁文件存在、无锁无标志）共 4 个测试",
+      "files": ["web/backend/tests/test_data.py"]
     },
     {
       "step": 6,
-      "description": "前端类型和 API 扩展：新增 SelectionHistoryItem、SelectionDetailResponse 类型定义，新增 fetchHistory()、fetchDetail() API 函数",
-      "files": ["web/frontend/src/types/selection.ts", "web/frontend/src/api/selection.ts"]
+      "description": "运行后端测试验证：uv run pytest web/backend/tests/ -v",
+      "files": []
     },
     {
       "step": 7,
-      "description": "前端 SelectionPage 增强：添加 DatePicker 日期选择器 (#21)、Spin + 计时器 (#25)、非交易日回退 Toast (#29)。确认按钮禁用逻辑已覆盖 (#26)。使用 useRef 管理 timer，useEffect cleanup 防止泄漏",
-      "files": ["web/frontend/src/pages/SelectionPage.tsx"]
+      "description": "修改 DataOutdatedAlert 组件橙色样式：backgroundColor=#fff7e6 (orange-1) + borderColor=#ffa940 (orange-5)",
+      "files": ["web/frontend/src/components/dashboard/DataOutdatedAlert.tsx"]
     },
     {
       "step": 8,
+      "description": "创建前端数据同步 API 客户端：fetchSyncStatus() 调用 GET /api/data/sync-status",
+      "files": ["web/frontend/src/api/data.ts"]
+    },
+    {
+      "step": 9,
+      "description": "修改 SelectionPage：(1) 新增 hasData 状态检查无数据时显示提示 (#30)；(2) 新增 isSyncing 同步状态检查禁用按钮 + 警告 (#31)；(3) 新增 useNavigate 用于跳转链接",
+      "files": ["web/frontend/src/pages/SelectionPage.tsx"]
+    },
+    {
+      "step": 10,
       "description": "前端构建验证：cd web/frontend && pnpm build",
       "files": []
     },
     {
-      "step": 9,
-      "description": "Ctrl+C 优雅关闭 (#5)：检查 src/mytrading/cli/web.py 确认 uvicorn 信号处理，编写 E2E/单元测试验证 SIGINT 关闭无 Traceback",
-      "files": ["src/mytrading/cli/web.py"]
-    },
-    {
-      "step": 10,
-      "description": "E2E 测试编写：修改 selection.spec.ts 新增 #21/#25/#26/#29 测试，新建 selection-history.spec.ts (#32/#33)，修改 web-server.spec.ts (#5)",
-      "files": ["web/frontend/e2e/selection.spec.ts", "web/frontend/e2e/selection-history.spec.ts", "web/frontend/e2e/web-server.spec.ts"]
-    },
-    {
       "step": 11,
-      "description": "全量回归验证：后端全量测试 + 前端 E2E 全量测试 + 前端构建验证",
+      "description": "创建橙色样式 E2E 测试：验证 #fff7e6 背景色 + 按钮可点击",
+      "files": ["web/frontend/e2e/dashboard-style.spec.ts"]
+    },
+    {
+      "step": 12,
+      "description": "创建选股页面数据检查 E2E 测试：验证无数据提示 (#30) + 同步状态 API 格式 + 同步中提示 (#31)",
+      "files": ["web/frontend/e2e/selection-nodata.spec.ts"]
+    },
+    {
+      "step": 13,
+      "description": "全量回归测试：后端 tests/ + web/backend/tests/ + 前端 build + E2E 全量",
       "files": []
     }
   ],
-  "test_strategy": "后端 TDD：先写单元测试（TestCleanupOldResults 用 tmp_path 模拟旧文件、TestAdjustToTradingDay 验证周六→周五/周日→周五/工作日不变、TestGetSelectionHistory 验证 API 200 和列表排序、TestGetSelectionDetail 验证 404 和 200）。E2E 测试：selection.spec.ts 新增日期选择器默认值、spinner+计时器、按钮禁用验证；selection-history.spec.ts 验证历史列表和详情 API；web-server.spec.ts 验证 SIGINT 优雅关闭。选股相关 E2E 使用条件断言兼容无数据环境，超时设置 600s。",
+  "test_strategy": "后端 TDD：先写 test_data.py 单元测试（4 个用例覆盖同步状态的各种场景：默认非同步、进程内标志、文件锁存在、双无），再实现服务和路由。E2E 测试：dashboard-style.spec.ts 验证橙色背景色 rgb(255,247,230) 和按钮可点击（条件断言，仅在 data_outdated=true 时验证）；selection-nodata.spec.ts 验证无数据提示和同步状态 API 格式（条件断言，根据实际环境数据状态做不同验证）。新测试文件不含选股执行操作，无需特殊超时。",
   "tech_decisions": [
-    "非交易日回退仅处理周末（周六→周五、周日→周五），不考虑法定节假日（需交易日历数据源）",
-    "90天清理在选股完成后触发，无需定时任务或额外基础设施",
-    "历史记录 API 扫描文件系统，个人工具场景不引入数据库",
-    "item_id 使用 {date_dir}/{strategy} 格式，利用文件路径作为自然 ID",
-    "DatePicker 使用 Ant Design 5 内置 dayjs 支持",
-    "路由顺序关键：/{item_id:path} 贪婪匹配必须放在所有固定路径之后",
-    "SelectionRunResponse 新增字段有默认值，向后兼容",
-    "Feature #5 在 Windows 上 SIGINT 行为不同，可能需后端单元测试兜底"
+    "橙色使用 Ant Design 官方色板 #fff7e6 (orange-1) + #ffa940 (orange-5)，保持设计一致性",
+    "同步状态双机制检测：文件锁 (data/meta/.sync_lock) + 进程内标志，不修改核心 scheduler.py 降低回归风险",
+    "#30 复用已有 dashboard overview API 检查数据状态，不新增 API",
+    "无数据判断：任何一种数据类型 synced=true 即视为有数据",
+    "E2E 使用条件断言（if/else）根据实际环境数据状态做不同验证，兼容有数据和无数据环境"
   ]
 }
