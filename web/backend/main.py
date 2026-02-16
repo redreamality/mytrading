@@ -153,12 +153,11 @@ def _mount_static_files(app: FastAPI) -> None:
     # SPA fallback: serve index.html for all non-API routes
     @app.get("/{full_path:path}")
     async def spa_fallback(full_path: str):
+        from starlette.responses import FileResponse
+
         index_file = dist_dir / "index.html"
         if index_file.exists():
-            return JSONResponse(
-                content={"detail": "SPA served"},
-                status_code=200,
-            )
+            return FileResponse(str(index_file), media_type="text/html")
         return JSONResponse(
             content={"detail": "Frontend not built"},
             status_code=404,
