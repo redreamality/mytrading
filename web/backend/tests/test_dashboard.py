@@ -1,7 +1,8 @@
-"""Tests for GET /api/dashboard/overview (Feature #10)."""
+"""Tests for GET /api/dashboard/overview (Feature #10, #14, #16)."""
 from __future__ import annotations
 
 import json
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -106,3 +107,88 @@ class TestDashboardOverview:
             assert "strategy_name" in data["latest_backtest"]
             assert "total_return" in data["latest_backtest"]
             assert "date_range" in data["latest_backtest"]
+
+
+class TestDataStatusScan:
+    """Feature #16: data_status.json 缓存不存在时回退到实时扫描。"""
+
+    @pytest.mark.asyncio
+    async def test_scan_data_status_when_cache_missing(self, client):
+        """有数据但无缓存时，API 仍正常返回数据状态。"""
+        resp = await client.get("/api/dashboard/overview")
+        assert resp.status_code == 200
+        data = resp.json()
+        # 无论缓存是否存在，都应有 data_status
+        assert "data_status" in data
+        for key in ("kline", "weekly", "index"):
+            assert key in data["data_status"]
+
+    def test_scan_creates_cache_file(self, tmp_path):
+        """扫描后应生成 data_status.json 文件。"""
+        from web.backend.services.dashboard_service import (
+            _scan_data_status, _write_data_status_cache,
+        )
+
+        # 创建模拟数据目录
+        kline_dir = tmp_path / "kline" / "cn-equity" / "day" / "qfq"
+        kline_dir.mkdir(parents=True)
+        (kline_dir / "000001.csv").write_text(
+            "date,open,high,low,close,volume\n2024-01-15,10,11,9,10.5,1000",
+        )
+
+        status = _scan_data_status(tmp_path)
+        _write_data_status_cache(tmp_path, status)
+
+        cache_path = tmp_path / "meta" / "data_status.json"
+        assert cache_path.exists()
+
+        cache = json.loads(cache_path.read_text())
+        assert cache["kline"]["synced"] is True
+        assert cache["kline"]["count"] == 1
+
+    def test_scan_empty_directory(self, tmp_path):
+        """data/ 存在但无子目录时，所有数据类型为未同步。"""
+        from web.backend.services.dashboard_service import _scan_data_status
+
+        status = _scan_data_status(tmp_path)
+        for data_type_status in status.values():
+            assert data_type_status.synced is False
+            assert data_type_status.count == 0
+
+
+class TestDataOutdated:
+    """Feature #14: 数据过期检测。"""
+
+    @pytest.mark.asyncio
+    async def test_response_has_outdated_fields(self, client):
+        """响应包含 data_outdated 和 data_outdated_days 字段。"""
+        resp = await client.get("/api/dashboard/overview")
+        data = resp.json()
+        assert "data_outdated" in data
+        assert "data_outdated_days" in data
+        assert isinstance(data["data_outdated"], bool)
+        assert isinstance(data["data_outdated_days"], int)
+
+    def test_check_data_outdated_recent(self):
+        """近期数据不应标记为过期。"""
+        from web.backend.services.dashboard_service import _check_data_outdated
+
+        today_str = date.today().strftime("%Y-%m-%d")
+        outdated, days = _check_data_outdated(today_str)
+        assert outdated is False
+        assert days == 0
+
+    def test_check_data_outdated_old(self):
+        """旧数据应标记为过期。"""
+        from web.backend.services.dashboard_service import _check_data_outdated
+
+        outdated, days = _check_data_outdated("2020-01-01")
+        assert outdated is True
+        assert days > 3
+
+    def test_check_data_outdated_none(self):
+        """latest_trading_date 为 None 时不标记过期。"""
+        from web.backend.services.dashboard_service import _check_data_outdated
+
+        outdated, days = _check_data_outdated(None)
+        assert outdated is False

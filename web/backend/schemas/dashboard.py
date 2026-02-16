@@ -41,3 +41,6 @@ class DashboardOverviewResponse(BaseModel):
     total_count: int
     latest_selection: LatestSelectionSummary | None = None
     latest_backtest: LatestBacktestSummary | None = None
+    # Feature #14: 数据过期标志
+    data_outdated: bool = False
+    data_outdated_days: int = 0
