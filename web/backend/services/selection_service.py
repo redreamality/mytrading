@@ -79,6 +79,8 @@ def _adjust_to_trading_day(date_str: str) -> tuple[str, str | None]:
 def cleanup_old_results(output_dir: Path | None = None, max_age_days: int = 90) -> int:
     """清理超过 max_age_days 天的旧选股结果文件。
 
+    基于文件路径中的日期目录（YYYYMMDD）判断年龄。
+    如果目录名非日期格式，回退到 mtime 判断。
     返回删除的文件数。
     """
     if output_dir is None:
@@ -87,15 +89,28 @@ def cleanup_old_results(output_dir: Path | None = None, max_age_days: int = 90) 
     if not output_dir.exists():
         return 0
 
-    cutoff = time.time() - max_age_days * 86400
+    cutoff_date = (datetime.now() - timedelta(days=max_age_days)).date()
     deleted = 0
 
     for json_file in output_dir.rglob("*.json"):
         try:
-            if json_file.stat().st_mtime < cutoff:
+            # 尝试从父目录名解析日期（格式: YYYYMMDD）
+            parent_name = json_file.parent.name
+            try:
+                file_date = datetime.strptime(parent_name, "%Y%m%d").date()
+            except ValueError:
+                # 目录名非日期格式，回退到 mtime 判断
+                cutoff_ts = time.time() - max_age_days * 86400
+                if json_file.stat().st_mtime < cutoff_ts:
+                    json_file.unlink()
+                    deleted += 1
+                    logger.info("清理旧文件(mtime): %s", json_file)
+                continue
+
+            if file_date < cutoff_date:
                 json_file.unlink()
                 deleted += 1
-                logger.info("清理旧文件: %s", json_file)
+                logger.info("清理旧文件: %s (日期: %s)", json_file, parent_name)
         except OSError as e:
             logger.warning("清理文件失败: %s, %s", json_file, e)
 

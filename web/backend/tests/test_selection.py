@@ -2,8 +2,6 @@
 from __future__ import annotations
 
 import json
-import os
-import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from unittest.mock import patch
@@ -213,15 +211,13 @@ class TestCleanupOldResults:
     """Feature #28: 90 天自动清理旧选股结果。"""
 
     def test_old_files_deleted(self, tmp_path):
-        """超过 90 天的文件应被删除。"""
+        """超过 90 天的文件应被删除（基于日期目录名判断）。"""
         output_dir = tmp_path / "selection"
+        # 20250101 距今远超 90 天，应被清理
         date_dir = output_dir / "20250101"
         date_dir.mkdir(parents=True)
         old_file = date_dir / "bbi_kdj.json"
         old_file.write_text('{"picks": []}', encoding="utf-8")
-        # 设置 mtime 为 100 天前
-        old_time = time.time() - 100 * 86400
-        os.utime(old_file, (old_time, old_time))
 
         deleted = cleanup_old_results(output_dir)
         assert deleted == 1
@@ -242,12 +238,11 @@ class TestCleanupOldResults:
     def test_empty_dirs_removed(self, tmp_path):
         """清理后的空目录应被移除。"""
         output_dir = tmp_path / "selection"
+        # 20250101 距今远超 90 天，文件被清理后目录应被移除
         date_dir = output_dir / "20250101"
         date_dir.mkdir(parents=True)
         old_file = date_dir / "test.json"
         old_file.write_text('{}', encoding="utf-8")
-        old_time = time.time() - 100 * 86400
-        os.utime(old_file, (old_time, old_time))
 
         cleanup_old_results(output_dir)
         assert not date_dir.exists()

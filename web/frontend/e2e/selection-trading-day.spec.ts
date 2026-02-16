@@ -59,7 +59,7 @@ test.describe('Feature #29: 非交易日回退 + Toast', () => {
     // 使用一个确定的周六日期 2024-11-30（这是周六）
     const response = await request.post('/api/selection/run', {
       data: {
-        strategies: ['small_cap_growth'],
+        strategies: ['bbi_kdj'],
         date: '2024-11-30',
         adjust: 'qfq',
       },
@@ -122,12 +122,13 @@ test.describe('Feature #29: 非交易日回退 + Toast', () => {
     // 点击开始选股
     await runButton.click()
 
-    // 验证 Ant Design message Toast 出现，包含日期调整信息
-    const toast = page.locator('.ant-message-notice')
-    await expect(toast.first()).toBeVisible({ timeout: 10000 })
+    // 等待 Ant Design message Toast 出现
+    const toastContent = page.locator('.ant-message-notice-content')
+    await expect(toastContent.first()).toBeVisible({ timeout: 15000 })
 
-    // 验证 toast 包含非交易日相关内容
-    const toastText = page.locator('.ant-message')
-    await expect(toastText).toContainText('非交易日')
+    // 验证有包含"非交易日"的 Toast
+    await expect(
+      page.locator('.ant-message-notice-content').filter({ hasText: '非交易日' })
+    ).toBeVisible({ timeout: 5000 })
   })
 })

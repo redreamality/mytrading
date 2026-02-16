@@ -6,17 +6,18 @@ function EmptyDataGuide() {
   const navigate = useNavigate()
 
   return (
-    <Result
-      icon={<DatabaseOutlined style={{ color: '#bfbfbf' }} />}
-      title="数据目录未初始化"
-      subTitle="请先同步市场数据，开始你的量化交易之旅"
-      extra={
-        <Button type="primary" onClick={() => navigate('/data-management')}>
-          同步数据
-        </Button>
-      }
-      data-testid="empty-data-guide"
-    />
+    <div data-testid="empty-data-guide">
+      <Result
+        icon={<DatabaseOutlined style={{ color: '#bfbfbf' }} />}
+        title="数据目录未初始化"
+        subTitle="请先同步市场数据，开始你的量化交易之旅"
+        extra={
+          <Button type="primary" onClick={() => navigate('/data-management')}>
+            同步数据
+          </Button>
+        }
+      />
+    </div>
   )
 }
 
