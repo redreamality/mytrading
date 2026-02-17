@@ -1,506 +1,450 @@
-# 实施计划：选股结果展示 + K 线 API + 统一错误处理
+# 实施计划：选股结果 K 线图展示 (#36, #37, #38, #41, #42, #43)
 
-## 0. 背景
+## 一、功能概述
 
-### 当前状态
-- 已通过：33/107 功能 (30.8%)
-- 本轮目标功能：#34, #35, #39, #40, #105, #106, #107（共 7 个功能）
-- 预计完成后：40/107 功能 (37.4%)
+本轮实现选股结果模块的 K 线图展示功能，完成 selection-result 模块最后 6 个未通过功能。
+完成后，选股模块将 100% 通过（22/22 features），项目进度从 40/107 (37.4%) 提升到 46/107 (43.0%)。
 
-### 功能选择理由
-1. **#34（选股结果按策略分组展示）** — 关键依赖节点，解锁 #35→#36→#37→#38→#41→#42→#43 和 #99
-2. **#35（股票信息展示）** — 紧随 #34，是结果展示的核心
-3. **#39（K 线 API）** — 独立后端 API，被后续 K 线图功能 #36→#37→#38 依赖
-4. **#40（无信号提示）** — 简单且依赖 #34，边际成本低
-5. **#105/#106/#107（统一错误处理）** — 基础设施，影响所有 API 和前端健壮性
+### 目标功能
 
-## 1. 功能 #34 — 选股结果按策略分组展示
+| ID | 描述 | 类型 | 依赖 |
+|----|------|------|------|
+| #36 | 点击股票展开 K 线详情面板，K 线数据通过 GET /api/kline/{code} 按需加载 | functional | #34 ✓ |
+| #37 | K 线图主图显示蜡烛图 + 叠加指标，副图显示对应策略的技术指标 | functional | #36 |
+| #38 | K 线图上选股信号位置有红色竖线 + 向上箭头标注 | functional | #37 |
+| #41 | K 线数据加载失败时详情面板显示「数据加载失败，点击重试」 | functional | #36 |
+| #42 | 股票历史数据不足 60 天时显示实际可用天数的数据 | functional | #36 |
+| #43 | K 线图布局：主图区域 + 副图区域，区域间分隔清晰 | style | #37 |
 
-### 描述
-选股结果按策略分组展示，每组显示策略名称和选出股票数量。
+### 前提条件（已满足）
 
-### 当前状态
-SelectionPage.tsx 已有基础的结果展示（每个策略一个 Card，显示 `从 X 只股票中选出 Y 只`），但需要：
-- 分组标题中策略名称更明确
-- 明确的股票数量汇总统计（Badge 形式）
+- ✅ #34: 选股结果按策略分组展示 — 已实现 `SelectionResults` 组件
+- ✅ #35: 股票信息列表展示（代码、名称、收盘价、涨跌幅） — 表格已实现
+- ✅ #39: GET /api/kline/{code} K 线 API — 后端已实现，含技术指标和信号日期
+- ✅ #40: 无选股信号提示 — 已实现
 
-### 实现方案
-修改 `web/frontend/src/pages/SelectionPage.tsx` 中结果展示区域：
+## 二、需要修改/创建的文件
 
-1. **分组容器**：每个策略结果用 `Card` 包裹，`title` 显示策略中文名称
-2. **分组标题**：`{策略名称}` + `<Badge count={N} />` 显示选出股票数量
-3. **汇总统计**：在结果区域顶部添加统计行 `共 N 个策略，选出 M 只股票`
-4. **data-testid**：
-   - `result-strategy-name-{name}` — 策略名称
-   - `result-stock-count-{name}` — 股票数量
+### 新建文件
 
-### 修改文件
-- `web/frontend/src/pages/SelectionPage.tsx` — 增强结果展示区域
-
-### E2E 测试
-新增 `web/frontend/e2e/selection-result.spec.ts`：
-- 验证结果区域存在 `[data-testid="selection-results"]`
-- 验证每个策略结果卡片显示策略名称
-- 验证显示选出股票数量
-- 验证多策略时有多个分组
-
-## 2. 功能 #35 — 股票信息展示
-
-### 描述
-选股结果中每只股票显示代码、名称、当日收盘价、涨跌幅。
-
-### 当前状态
-- 后端 `StockPick` schema 已有 `code`, `name`, `close`, `change_pct` 字段
-- 但 `selection_service.py` 中创建 StockPick 时只传了 `code`，其余为默认空值
-- 前端目前只显示股票代码（`Typography.Text code` 标签）
-
-### 实现方案
-
-#### 后端修改
-修改 `web/backend/services/selection_service.py` 的 `run_selection()` 函数：
-
-新增函数 `_enrich_stock_picks(picks: list[str], date_str: str, adjust: str) -> list[StockPick]`：
-- 从 `data/kline/cn-equity/day/{adjust}/{code}.csv` 读取 K 线数据
-- 取选股日期对应行（或最近行）的 `close` 价格
-- 计算涨跌幅：`change_pct = (close - prev_close) / prev_close * 100`
-- 股票名称：暂返回空字符串（后续迭代从 mktcap 快照获取）
-- 异常处理：单只股票数据读取失败时 fallback 到仅有 code 的 StockPick
-
-在 `run_selection()` 中调用：
-```python
-# 替换原来的简单 StockPick(code=code) 创建
-stocks = _enrich_stock_picks(r.picks, adjusted_date_str, request.adjust)
-```
-
-#### 前端修改
-修改 `web/frontend/src/pages/SelectionPage.tsx`：
-- 每只股票改为 Ant Design `<Table>` 行展示
-- 列：代码 | 名称 | 收盘价 | 涨跌幅
-- 涨跌幅用红色（> 0）/ 绿色（< 0）着色
-- 如果 name 为空，显示 "—"
-- data-testid：`stock-code`, `stock-name`, `stock-close`, `stock-change`
+| 文件路径 | 用途 |
+|----------|------|
+| `web/frontend/src/components/selection/KlineChart.tsx` | ECharts K 线图组件（主图蜡烛图+叠加指标+副图技术指标） |
+| `web/frontend/src/components/selection/StockKlinePanel.tsx` | 股票 K 线详情面板（展开/收起，加载状态，错误重试） |
+| `web/frontend/src/types/kline.ts` | K 线相关 TypeScript 类型定义 |
+| `web/frontend/src/api/kline.ts` | K 线 API 调用函数 |
+| `web/frontend/e2e/selection-kline.spec.ts` | K 线展示 E2E 测试 |
 
 ### 修改文件
-- `web/backend/services/selection_service.py` — 添加 `_enrich_stock_picks()` 函数
-- `web/frontend/src/pages/SelectionPage.tsx` — 表格展示股票信息
-- `web/backend/tests/test_selection.py` — 添加单元测试
 
-### E2E 测试
-在 `web/frontend/e2e/selection-result.spec.ts` 中添加：
-- 验证股票行包含 6 位代码
-- 验证显示收盘价数字
-- 验证显示涨跌幅百分比
+| 文件路径 | 修改内容 |
+|----------|----------|
+| `web/frontend/src/pages/SelectionPage.tsx` | 在结果表格中添加行点击展开逻辑，传递策略名到面板 |
+| `web/frontend/package.json` | 添加 `echarts` 和 `echarts-for-react` 依赖 |
 
-## 3. 功能 #39 — GET /api/kline/{code} K 线 API
+## 三、具体实现方案
 
-### 描述
-GET /api/kline/{code} 接受 strategy 查询参数，后端计算并返回技术指标数据。
+### Step 1: 安装 ECharts 依赖
 
-### 实现方案
-
-#### 新建文件
-
-**`web/backend/schemas/kline.py`**：
-```python
-from pydantic import BaseModel
-
-class KlineBar(BaseModel):
-    date: str
-    open: float
-    high: float
-    low: float
-    close: float
-    volume: int
-
-class IndicatorSeries(BaseModel):
-    name: str  # e.g. "BBI", "K", "D", "J", "DIF"
-    values: list[float | None]
-
-class KlineResponse(BaseModel):
-    code: str
-    kline_data: list[KlineBar]
-    indicators: list[IndicatorSeries]
-    signal_date: str | None = None
+```bash
+cd web/frontend && pnpm add echarts echarts-for-react
 ```
 
-**`web/backend/services/kline_service.py`**：
-```python
-def get_kline_with_indicators(
-    code: str,
-    strategy: str | None = None,
-    days: int = 60,
-) -> KlineResponse
+需求规格说明中指定使用 ECharts 5.x（按需引入: candlestick/line/bar），结合 `echarts-for-react` 提供简便的 React 集成。
+
+### Step 2: 创建 TypeScript 类型 (`types/kline.ts`)
+
+```typescript
+// 与后端 KlineResponse 对应
+export interface KlineBar {
+  date: string
+  open: number
+  high: number
+  low: number
+  close: number
+  volume: number
+}
+
+export interface IndicatorSeries {
+  name: string
+  values: (number | null)[]
+}
+
+export interface KlineResponse {
+  code: string
+  kline_data: KlineBar[]
+  indicators: IndicatorSeries[]
+  signal_date: string | null
+}
 ```
 
-逻辑：
-1. 从 `data/kline/cn-equity/day/qfq/{code}.csv` 读取 K 线数据
-2. 加载额外预热数据（指标计算需要历史窗口），如 BBI 需要 60+60=120 天
-3. 计算指标后截取最近 `days` 天返回
-4. 策略到指标映射：
-   - `bbi_kdj` → BBI, K, D, J, DIF
-   - `peak_kdj` → K, D, J, DIF
-   - `bbi_short_long` → BBI, DIF
-   - `breakout_volume` → K, D, J, DIF
-   - `big_bullish` → 知行线 ZXDQ, ZXCQ
-   - `super_b1` → BBI, K, D, J
-   - 无策略 → 空 indicators
-5. signal_date：如果指定了策略，用策略实例在数据末尾检测信号日期
+### Step 3: 创建 K 线 API 调用函数 (`api/kline.ts`)
 
-使用已有指标函数：
-- `mytrading.indicators.compute_bbi(df)` → BBI 列
-- `mytrading.indicators.compute_kdj(df)` → K, D, J 列
-- `mytrading.indicators.compute_dif(df)` → DIF 列
-- `mytrading.indicators.compute_zx_lines(df)` → ZXDQ, ZXCQ 等
+```typescript
+import type { KlineResponse } from '../types/kline'
 
-**`web/backend/routers/kline.py`**：
-```python
-router = APIRouter(prefix="/api/kline", tags=["kline"])
-
-@router.get("/{code}")
-async def get_kline(
-    code: str,
-    strategy: str | None = Query(None),
-    days: int = Query(60, ge=1, le=365),
-) -> KlineResponse:
-    ...
+export async function fetchKline(
+  code: string,
+  strategy?: string,
+  days?: number,
+): Promise<KlineResponse> {
+  const params = new URLSearchParams()
+  if (strategy) params.set('strategy', strategy)
+  if (days) params.set('days', String(days))
+  const qs = params.toString()
+  const url = `/api/kline/${code}${qs ? '?' + qs : ''}`
+  const resp = await fetch(url)
+  if (!resp.ok) {
+    const body = await resp.json().catch(() => ({}))
+    throw new Error(body.message || `K 线数据加载失败 (${resp.status})`)
+  }
+  return resp.json()
+}
 ```
 
-#### 注册路由
-在 `web/backend/main.py` 的 `create_app()` 中添加：
-```python
-from web.backend.routers.kline import router as kline_router
-app.include_router(kline_router)
+### Step 4: 创建 KlineChart 组件 (`components/selection/KlineChart.tsx`)
+
+**核心功能：**
+- 使用 ECharts `candlestick` 系列绘制主图蜡烛图
+- 主图叠加指标线（BBI、ZXDQ、ZXDKX 等价格类指标）
+- 副图独立 grid 展示振荡类指标（KDJ、DIF）
+- 信号日期标注红色竖线 + 向上箭头（markLine + markPoint）
+
+**ECharts 配置架构：**
+```
+option = {
+  tooltip: { trigger: 'axis' },   // hover 查看数值 (#37 Step 4)
+  axisPointer: { link: [{xAxisIndex: 'all'}] },  // 主副图 hover 联动
+  grid: [
+    { /* 主图区域 - 占上方 65% 高度 */ top: '5%', height: '55%' },
+    { /* 副图区域 - 占下方 30% 高度 */ top: '68%', height: '25%' },
+  ],
+  xAxis: [
+    { gridIndex: 0, data: dates, show: false },  // 主图隐藏X轴
+    { gridIndex: 1, data: dates },                // 副图显示X轴
+  ],
+  yAxis: [
+    { gridIndex: 0, scale: true },   // 主图 Y 轴（价格）
+    { gridIndex: 1, scale: true },   // 副图 Y 轴（指标值）
+  ],
+  series: [
+    { type: 'candlestick', xAxisIndex: 0, yAxisIndex: 0, data: ohlc,
+      markLine: { /* 信号红色竖线 #38 */ },
+      markPoint: { /* 信号向上箭头 #38 */ },
+    },
+    // 主图叠加指标线 (BBI, ZXDQ, ZXDKX)
+    { type: 'line', xAxisIndex: 0, yAxisIndex: 0, name: 'BBI', data: bbi_values },
+    // 副图指标线 (K, D, J, DIF)
+    { type: 'line', xAxisIndex: 1, yAxisIndex: 1, name: 'K', data: k_values },
+    { type: 'line', xAxisIndex: 1, yAxisIndex: 1, name: 'D', data: d_values },
+    { type: 'line', xAxisIndex: 1, yAxisIndex: 1, name: 'J', data: j_values },
+  ],
+  dataZoom: [{ type: 'inside', xAxisIndex: [0, 1] }],  // 缩放
+}
 ```
 
-### 修改文件
-- **新建** `web/backend/schemas/kline.py`
-- **新建** `web/backend/services/kline_service.py`
-- **新建** `web/backend/routers/kline.py`
-- `web/backend/main.py` — 注册路由
-- **新建** `web/backend/tests/test_kline.py` — 单元测试
+**指标分类逻辑：**
+- **主图叠加指标**（价格相关）：BBI, ZXDQ, ZXDKX — 与蜡烛图同轴
+- **副图指标**（振荡器）：K, D, J, DIF — 独立 grid
 
-### 单元测试
-- Mock K 线 CSV 数据（使用 tmp_path fixture 创建临时 CSV）
-- 测试1：无 strategy 参数时返回 kline_data，indicators 为空
-- 测试2：strategy=bbi_kdj 时返回 BBI, K, D, J, DIF 共 5 组 indicators
-- 测试3：code 不存在时返回 404 NOT_FOUND
-- 测试4：indicators 数据长度与 kline_data 长度一致
-- 测试5：signal_date 字段格式正确
-
-### E2E 测试
-新建 `web/frontend/e2e/kline-api.spec.ts`：
-- 使用 API 直接测试（无需前端渲染）
-- 验证 GET /api/kline/000001 返回 200 和 kline_data 字段
-- 验证 GET /api/kline/000001?strategy=bbi_kdj 返回 indicators 字段含 BBI, K, D, J, DIF
-- 验证不存在的代码返回 404
-- 验证 indicators 长度与 kline_data 长度一致
-
-## 4. 功能 #40 — 无选股信号提示
-
-### 描述
-所有策略均未选出股票时显示「今日无选股信号」提示。
-
-### 实现方案
-修改 `web/frontend/src/pages/SelectionPage.tsx` 结果展示区域：
-- 检查 `results.results` 中所有策略的 `stocks.length` 之和是否为 0
-- 如果是，显示 `<Alert message="今日无选股信号" type="info" data-testid="no-signal-message" />`
-- 如果不是，正常展示分组结果
-
-### 修改文件
-- `web/frontend/src/pages/SelectionPage.tsx` — 添加空结果判断
-
-### E2E 测试
-在 `web/frontend/e2e/selection-result.spec.ts` 中添加：
-- 使用 Playwright route 拦截 Mock API 返回所有策略选出 0 只股票
-- 验证显示 `[data-testid="no-signal-message"]` 包含 "今日无选股信号"
-
-## 5. 功能 #105 — 统一 API 错误响应格式
-
-### 描述
-所有 API 错误响应使用统一 JSON 格式 `{code, message, detail}`。
-
-### 实现方案
-
-**新建 `web/backend/exceptions.py`**：
-```python
-from __future__ import annotations
-
-class AppError(Exception):
-    """应用异常基类"""
-    def __init__(self, code: str, message: str, status_code: int = 400, detail: str | None = None):
-        self.code = code
-        self.message = message
-        self.status_code = status_code
-        self.detail = detail
-        super().__init__(message)
-
-class NotFoundError(AppError):
-    def __init__(self, message: str = "资源未找到", detail: str | None = None):
-        super().__init__("NOT_FOUND", message, 404, detail)
-
-class ValidationError(AppError):
-    def __init__(self, message: str = "参数校验失败", detail: str | None = None):
-        super().__init__("VALIDATION_ERROR", message, 422, detail)
-
-class ConflictError(AppError):
-    def __init__(self, code: str = "CONFLICT", message: str = "资源冲突", detail: str | None = None):
-        super().__init__(code, message, 409, detail)
-
-class InternalError(AppError):
-    def __init__(self, message: str = "服务器内部错误", detail: str | None = None):
-        super().__init__("INTERNAL_ERROR", message, 500, detail)
+**信号标注 (#38)：**
+```javascript
+// 在 candlestick series 中添加 markLine 和 markPoint
+markLine: {
+  data: signal_date ? [{ xAxis: signalDateStr }] : [],
+  lineStyle: { color: 'red', type: 'solid', width: 2 },
+  symbol: 'none',
+  label: { show: true, formatter: '选股信号', position: 'end' },
+},
+markPoint: {
+  data: signal_date ? [{
+    coord: [signalDateStr, signalLowPrice * 0.98],
+    symbol: 'arrow',
+    symbolSize: 15,
+    symbolRotate: 0,
+    itemStyle: { color: 'red' },
+    label: { show: false },
+  }] : [],
+}
 ```
 
-**修改 `web/backend/main.py`** — 注册全局异常处理器：
-```python
-from web.backend.exceptions import AppError
+**组件 Props：**
+```typescript
+interface KlineChartProps {
+  data: KlineResponse
+  height?: number  // 默认 500px
+}
+```
 
-@app.exception_handler(AppError)
-async def app_error_handler(request: Request, exc: AppError):
-    return JSONResponse(
-        status_code=exc.status_code,
-        content={"code": exc.code, "message": exc.message, "detail": exc.detail},
+**data-testid 规划：**
+- `data-testid="kline-chart"` — 图表容器（包含 canvas）
+- `data-testid="kline-main-chart"` — 主图区域 div 包裹
+- `data-testid="kline-sub-chart"` — 副图区域 div 包裹
+
+### Step 5: 创建 StockKlinePanel 组件 (`components/selection/StockKlinePanel.tsx`)
+
+**核心功能：**
+- 接收 `code`, `strategy` props
+- 首次展开时调用 `fetchKline(code, strategy, 60)` 加载数据
+- 显示加载中 Spin 状态
+- 加载失败显示「数据加载失败，点击重试」(#41)
+- 成功渲染 KlineChart
+- 数据不足 60 天时直接显示实际数据 (#42，API 端已处理)
+
+```typescript
+interface StockKlinePanelProps {
+  code: string
+  strategy: string
+  visible: boolean
+}
+
+function StockKlinePanel({ code, strategy, visible }: StockKlinePanelProps) {
+  const [loading, setLoading] = useState(false)
+  const [data, setData] = useState<KlineResponse | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const loadedRef = useRef(false)
+
+  const loadData = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const resp = await fetchKline(code, strategy, 60)
+      setData(resp)
+      loadedRef.current = true
+    } catch (err: any) {
+      setError(err.message || '数据加载失败')
+    } finally {
+      setLoading(false)
+    }
+  }, [code, strategy])
+
+  useEffect(() => {
+    if (visible && !loadedRef.current) {
+      loadData()
+    }
+  }, [visible, loadData])
+
+  if (!visible) return null
+
+  // 加载中
+  if (loading) {
+    return (
+      <div data-testid="kline-loading" style={{ textAlign: 'center', padding: 24 }}>
+        <Spin tip="K 线数据加载中..." />
+      </div>
     )
+  }
 
-@app.exception_handler(FileNotFoundError)
-async def file_not_found_handler(request: Request, exc: FileNotFoundError):
-    return JSONResponse(
-        status_code=404,
-        content={"code": "NOT_FOUND", "message": "数据文件未找到", "detail": str(exc)},
+  // 错误 + 重试 (#41)
+  if (error) {
+    return (
+      <div data-testid="kline-error" style={{ textAlign: 'center', padding: 24 }}>
+        <Result
+          status="error"
+          title="数据加载失败"
+          subTitle={error}
+          extra={
+            <Button data-testid="kline-retry-button" onClick={loadData}>
+              点击重试
+            </Button>
+          }
+        />
+      </div>
     )
+  }
 
-@app.exception_handler(ValueError)
-async def value_error_handler(request: Request, exc: ValueError):
-    return JSONResponse(
-        status_code=422,
-        content={"code": "VALIDATION_ERROR", "message": "参数校验失败", "detail": str(exc)},
+  // 成功渲染
+  if (data) {
+    return (
+      <div data-testid="kline-detail-panel">
+        <KlineChart data={data} />
+      </div>
     )
+  }
 
-@app.exception_handler(RuntimeError)
-async def runtime_error_handler(request: Request, exc: RuntimeError):
-    logger.exception("Runtime error")
-    return JSONResponse(
-        status_code=500,
-        content={"code": "RUNTIME_ERROR", "message": "运行时错误", "detail": str(exc)},
-    )
-
-@app.exception_handler(Exception)
-async def generic_error_handler(request: Request, exc: Exception):
-    logger.exception("Unhandled error: %s", exc)
-    return JSONResponse(
-        status_code=500,
-        content={"code": "INTERNAL_ERROR", "message": "服务器内部错误", "detail": None},
-    )
+  return null
+}
 ```
 
-**重构现有路由**：
-- `selection.py`：将 `try/except` 替换为让异常自然冒泡到全局处理器
-- `dashboard.py`：同上
-- 保留业务级异常（如 `ConflictError("SYNC_IN_PROGRESS", "数据同步中")`）
+**data-testid 规划：**
+- `data-testid="kline-loading"` — 加载状态
+- `data-testid="kline-error"` — 错误状态
+- `data-testid="kline-retry-button"` — 重试按钮
+- `data-testid="kline-detail-panel"` — 详情面板容器
 
-### 修改文件
-- **新建** `web/backend/exceptions.py`
-- `web/backend/main.py` — 注册全局异常处理器
-- `web/backend/routers/selection.py` — 简化错误处理
-- `web/backend/routers/dashboard.py` — 简化错误处理
+### Step 6: 修改 SelectionPage.tsx 添加展开逻辑
 
-### 单元测试
-在 `web/backend/tests/test_error_handling.py` 中：
-- 验证 AppError 返回 `{code, message, detail}` 格式
-- 验证各种 HTTP 状态码映射
+**修改 `SelectionResults` 子组件：**
 
-## 6. 功能 #106 — HTTP 状态码映射
+在每个策略结果卡片的 Table 中：
+1. 添加 `expandable` 配置
+2. 行点击时展开/收起 K 线详情面板 (#36)
+3. 传递当前策略名给 `StockKlinePanel`
 
-### 描述
-FileNotFoundError→404、ValueError→422、RuntimeError→500。
+关键代码变更：
 
-### 实现方案
-已在 #105 中完整覆盖，通过全局异常处理器实现。
+```tsx
+// 在 SelectionResults 组件内添加状态
+const [expandedRows, setExpandedRows] = useState<Record<string, string[]>>({})
 
-### 修改文件
-（同 #105）
+const handleRowExpand = (strategy: string, code: string) => {
+  setExpandedRows(prev => {
+    const current = prev[strategy] || []
+    const isExpanded = current.includes(code)
+    return {
+      ...prev,
+      [strategy]: isExpanded
+        ? current.filter(c => c !== code)
+        : [...current, code],
+    }
+  })
+}
 
-### E2E 测试
-在 `web/frontend/e2e/error-handling.spec.ts` 中：
-- 测试 GET /api/kline/nonexistent_code 返回 404 + `{code: "NOT_FOUND", ...}`
-- 测试不合法参数返回 422 + `{code: "VALIDATION_ERROR", ...}`
+// Table 组件修改
+<Table<StockPick>
+  columns={stockColumns}
+  dataSource={r.stocks}
+  rowKey="code"
+  pagination={false}
+  size="small"
+  expandable={{
+    expandedRowKeys: expandedRows[r.strategy] || [],
+    onExpand: (expanded, record) => handleRowExpand(r.strategy, record.code),
+    expandedRowRender: (record) => (
+      <StockKlinePanel
+        code={record.code}
+        strategy={r.strategy}
+        visible={true}
+      />
+    ),
+  }}
+  onRow={(record) => ({
+    onClick: () => handleRowExpand(r.strategy, record.code),
+    style: { cursor: 'pointer' },
+    'data-testid': `stock-row-${record.code}`,
+  })}
+/>
+```
 
-## 7. 功能 #107 — React Error Boundary
+### Step 7: 创建 E2E 测试 (`e2e/selection-kline.spec.ts`)
 
-### 描述
-React Error Boundary 捕获组件渲染错误，显示「页面渲染异常，请刷新重试」+ 刷新按钮。
+**测试策略：**
+- 所有 K 线 UI 测试使用 `page.route()` Mock API 返回，不依赖真实数据
+- Mock 选股结果 API 返回 + Mock K 线 API 返回
+- 先 Mock 后操作页面
 
-### 当前状态
-`ErrorBoundary.tsx` **已完整实现**，包含：
-- `getDerivedStateFromError` + `componentDidCatch`
-- `<Result status="error" title="页面渲染异常" subTitle="请刷新重试">`
-- "刷新" 按钮 → `window.location.reload()`
-- 已在 `App.tsx` 中包裹所有路由
+**Mock 数据：**
 
-只需添加 E2E 测试验证。
+```typescript
+// 生成 N 根 Mock K 线数据
+function generateMockKline(days: number) {
+  const bars = []
+  let base = 15.0
+  for (let i = 0; i < days; i++) {
+    const d = new Date(2026, 0, 2 + i)
+    const dateStr = d.toISOString().slice(0, 10)
+    const open = base + (Math.random() - 0.5)
+    const close = base + (Math.random() - 0.5)
+    bars.push({
+      date: dateStr,
+      open: +open.toFixed(2),
+      high: +(Math.max(open, close) + Math.random() * 0.5).toFixed(2),
+      low: +(Math.min(open, close) - Math.random() * 0.5).toFixed(2),
+      close: +close.toFixed(2),
+      volume: Math.floor(100000 + Math.random() * 50000),
+    })
+    base = close
+  }
+  return bars
+}
+```
 
-### E2E 测试
-新建 `web/frontend/e2e/error-boundary.spec.ts`：
-- 访问一个正常页面
-- 使用 `page.evaluate()` 注入一个会导致渲染错误的状态
-- 验证显示 "页面渲染异常" 文本
-- 验证显示 "请刷新重试" 文本
-- 验证 "刷新" 按钮可点击
+**测试用例明细：**
 
-替代方案：在前端临时添加一个 `/__test-error` 路由，渲染一个必然抛错的组件，用于 E2E 测试。
+| # | 描述 | 覆盖 | 验证方式 |
+|---|------|------|----------|
+| 1 | 点击股票行展开 K 线面板 | #36 | `kline-detail-panel` 可见 |
+| 2 | 展开时发送正确的 K 线 API 请求 | #36 | 拦截 `/api/kline/000001?strategy=bbi_kdj&days=60` |
+| 3 | 再次点击收起面板 | #36 | `kline-detail-panel` 不可见 |
+| 4 | 图表 canvas 元素渲染成功 | #37 | `canvas` 元素存在且有宽高 |
+| 5 | 主图与副图区域垂直分布 | #43 | `kline-main-chart` 和 `kline-sub-chart` 都可见 |
+| 6 | API 返回 500 时显示错误信息和重试按钮 | #41 | `kline-error` 可见，`kline-retry-button` 可点击 |
+| 7 | 点击重试后重新请求 | #41 | 拦截第二次 API 请求 |
+| 8 | 数据不足 60 天时正常渲染 | #42 | Mock 返回 20 根 K 线，canvas 正常渲染 |
+| 9 | 信号日期非空时图表包含信号标注 | #38 | `signal_date` 传入 KlineChart，canvas 渲染 |
+| 10 | 不同策略请求对应策略参数 | #37 | Mock peak_kdj 策略，验证 API 参数含 strategy=peak_kdj |
 
-### 修改文件
-- **新建** `web/frontend/e2e/error-boundary.spec.ts`
-- 可选：`web/frontend/src/App.tsx` 添加测试专用错误路由（仅 dev 模式）
+## 四、TDD 测试策略
 
----
+### 测试顺序
 
-## 实施顺序
+1. **先写 E2E 测试** — `selection-kline.spec.ts`，Mock 所有 API
+2. **然后实现组件** — 从底层到顶层：
+   - `types/kline.ts` → `api/kline.ts`（类型+API层）
+   - `KlineChart.tsx`（图表核心）
+   - `StockKlinePanel.tsx`（加载/错误/展示状态管理）
+   - `SelectionPage.tsx` 修改（表格展开集成）
+3. **最后验证所有测试通过**
 
-### Phase 1: 后端基础设施（#105, #106）
-1. 新建 `web/backend/exceptions.py` — 统一异常类
-2. 修改 `web/backend/main.py` — 注册全局异常处理器
-3. 重构 `web/backend/routers/selection.py` — 简化错误处理
-4. 重构 `web/backend/routers/dashboard.py` — 简化错误处理
-5. 新建 `web/backend/tests/test_error_handling.py` — 错误处理单元测试
+### 不需要新的后端测试
 
-### Phase 2: K 线 API（#39）
-6. 新建 `web/backend/schemas/kline.py` — 数据模型
-7. 新建 `web/backend/services/kline_service.py` — K 线数据服务
-8. 新建 `web/backend/routers/kline.py` — K 线路由
-9. 注册路由到 `web/backend/main.py`
-10. 新建 `web/backend/tests/test_kline.py` — 单元测试
+后端 K 线 API 已在 Iteration 11 中完全测试通过（8 E2E + 12 单元测试），本轮只涉及前端 UI 实现。
 
-### Phase 3: 选股结果展示后端（#35）
-11. 修改 `web/backend/services/selection_service.py` — 添加 `_enrich_stock_picks()`
-12. 添加单元测试到 `web/backend/tests/test_selection.py`
+## 五、编码规范检查清单
 
-### Phase 4: 前端增强（#34, #35, #40）
-13. 修改 `web/frontend/src/pages/SelectionPage.tsx` — 分组 + 表格 + 无信号提示
+- [ ] 使用 TypeScript 严格模式，所有组件有完整类型标注
+- [ ] 遵循现有项目的 Ant Design + React Hooks 模式
+- [ ] data-testid 命名遵循 `kebab-case`，与现有测试风格一致
+- [ ] ECharts 按需导入，避免打包过大（使用 `echarts/core` + 按需注册组件）
+- [ ] 中文 UI 文本与现有页面风格一致
+- [ ] 组件文件行数合理（KlineChart 可能到 ~250 行由于图表配置，其余 < 150 行）
+- [ ] API 调用遵循现有 `api/` 目录的 fetch 模式
+- [ ] E2E 测试 Mock 策略与现有 `selection-result.spec.ts` 一致
+- [ ] 修改交互细节后必须有对应 E2E 测试验证行为（CLAUDE.md 要求）
 
-### Phase 5: E2E 测试（#34, #35, #39, #40, #105, #106, #107）
-14. 新建 `web/frontend/e2e/selection-result.spec.ts`
-15. 新建 `web/frontend/e2e/kline-api.spec.ts`
-16. 新建 `web/frontend/e2e/error-handling.spec.ts`
-17. 新建 `web/frontend/e2e/error-boundary.spec.ts`
+## 六、i18n
 
-### Phase 6: 回归验证
-18. 运行全部后端单元测试：`uv run pytest tests/ -v && uv run pytest web/backend/tests/ -v`
-19. 前端构建：`cd web/frontend && pnpm install && pnpm build`
-20. 运行全部 E2E 测试：`cd web/frontend && pnpm exec playwright test`
+项目当前未使用 i18n 框架，所有 UI 文本为硬编码中文。本轮新增文本：
+- "K 线数据加载中..."
+- "数据加载失败"
+- "点击重试"
+- "选股信号"
 
----
-
-## 编码规范检查清单
-
-- [ ] 使用 `from __future__ import annotations` 在所有新 Python 文件
-- [ ] Python 函数签名使用完整类型注解
-- [ ] 使用 `@dataclass` 或 `BaseModel` 定义数据结构
-- [ ] 日志使用 `logging.getLogger(__name__)`
-- [ ] Python 命名：模块/函数 snake_case，类 PascalCase
-- [ ] TypeScript 使用严格类型，避免 `any`
-- [ ] React 组件添加 `data-testid` 属性用于 E2E 测试
-- [ ] API 错误消息使用中文
-- [ ] 每个新文件不超过 300 行
-- [ ] 修改交互细节后必须加对应 e2e 测试验证行为（CLAUDE.md 约定）
-- [ ] 前端使用 Ant Design 组件保持一致性
-- [ ] Node 包管理使用 pnpm（CLAUDE.md 约定）
-- [ ] Python 包管理使用 uv（CLAUDE.md 约定）
-
----
-
-## 回归风险评估
+## 七、回归风险评估
 
 ### 可能受影响的已有功能
-1. **#20-#29 选股模块** — `selection_service.py` 和 `SelectionPage.tsx` 被修改
-   - 风险：`_enrich_stock_picks` 中文件读取失败可能影响选股正常流程
-   - 缓解：异常处理确保 fallback 到仅显示代码
-2. **#10-#13 仪表板 API** — `dashboard.py` 路由重构错误处理
-   - 风险：全局异常处理器可能改变现有错误响应格式
-   - 缓解：全局处理器只处理未被路由内部 try/except 捕获的异常
-3. **#1-#9 Web 服务基础** — `main.py` 添加异常处理器
-   - 风险：中间件/处理器顺序变更
-   - 缓解：异常处理器不影响中间件链
+
+| 功能 | 风险 | 说明 |
+|------|------|------|
+| #34 选股结果分组展示 | 中 | 修改 `SelectionResults` 组件添加展开逻辑 |
+| #35 股票信息表格展示 | 中 | Table 添加 `expandable` 和 `onRow` 配置 |
+| #40 无信号提示 | 低 | 不涉及修改该逻辑分支 |
+| 前端构建 (build) | 低 | 新增 echarts 依赖，需确认 bundle size 合理 |
 
 ### 需要回归验证的测试
-- `web/frontend/e2e/selection.spec.ts` — 选股核心流程（10 tests）
-- `web/frontend/e2e/dashboard-api.spec.ts` — 仪表板 API（5 tests）
-- `web/frontend/e2e/web-server.spec.ts` — 服务器启动（3 tests）
-- `web/backend/tests/test_selection.py` — 选股单元测试
-- `web/backend/tests/test_dashboard.py` — 仪表板单元测试
 
----
+1. `e2e/selection-result.spec.ts` — 全部 8 个测试（#34, #35, #40 核心验证）
+2. `e2e/selection.spec.ts` — 选股核心流程测试
+3. `pnpm build` — 前端构建成功
+4. `uv run pytest web/backend/tests/test_kline.py` — K 线 API 后端测试
 
-## 自审报告
+## 八、技术决策
 
-### 完整性：是否完全按计划实现？
+1. **ECharts 封装方式**：使用 `echarts-for-react` 而非直接操作 DOM
+   - 理由：React 生命周期管理更简洁，自动处理 resize 和 dispose
+   - 替代方案：直接 `ref + echarts.init()`，但需手动管理生命周期
 
-**✅ 是，全部 7 个功能均已按计划实现。**
+2. **指标分类策略**：BBI/ZXDQ/ZXDKX 归主图，KDJ/DIF 归副图
+   - 理由：价格类指标（BBI 是均线指标，值与价格同量级）适合叠加主图；振荡类指标（KDJ 范围 0-100，DIF 范围小）需要独立坐标轴
+   - 这与经典股票分析软件的布局一致
 
-| 功能 | 计划内容 | 实现状态 |
-|------|---------|---------|
-| #34 选股结果按策略分组展示 | Card 包裹 + Badge 数量 + 汇总统计 | ✅ 完整实现，含 data-testid |
-| #35 股票信息展示 | 后端 _enrich_stock_picks + 前端 Table | ✅ 完整实现，含涨跌幅着色 |
-| #39 K 线 API | GET /api/kline/{code} + 技术指标计算 | ✅ 完整实现，含 6 种策略指标映射 |
-| #40 无选股信号提示 | 空结果显示 Alert | ✅ 完整实现 |
-| #105 统一 API 错误格式 | AppError 层级 + 全局异常处理器 | ✅ 完整实现 |
-| #106 HTTP 状态码映射 | FileNotFoundError→404, ValueError→422 等 | ✅ 完整实现 |
-| #107 React Error Boundary | E2E 测试 + /__test-error 路由 | ✅ 完整实现 |
+3. **展开方式**：使用 Ant Design Table 的 `expandable` 属性
+   - 理由：与现有 Table 组件无缝集成，展开/收起动画原生支持
+   - 替代方案：自定义 modal/drawer，但会增加组件复杂度
 
-**偏差记录：**
-- 计划中提到重构 `dashboard.py` 的错误处理，实际未修改 `dashboard.py`，因为它没有 try/except 结构，已天然兼容全局处理器。
-- 额外添加了 `KeyError` → 422 全局异常处理器（计划未明确要求），因为策略名不存在抛出 KeyError 属于客户端校验失败。
-- `/__test-error` 路由改为始终注册（非仅 DEV 模式），因为 E2E 测试通过生产构建运行。
+4. **K 线数据缓存**：不在前端做额外缓存
+   - 理由：用户通常只查看几只股票，且数据量小（60 根 K 线 ≈ 5KB），重复加载成本低
+   - `StockKlinePanel` 通过 `loadedRef` 避免重复请求同一展开项
 
-### 质量：代码是否是最佳方案？
-
-**✅ 整体质量良好。**
-
-- **异常处理架构**：AppError 层级设计简洁，全局处理器与路由层显式捕获互补，覆盖了 Starlette 中间件的边界情况。
-- **K 线服务**：120 天预热窗口确保指标计算稳定，`_safe_float()` 处理 NaN/Inf 序列化问题。
-- **股票信息填充**：逐只读取 CSV 并 fallback 到仅 code 的策略，容错性好。
-- **前端组件拆分**：将 `SelectionResults` 提取为独立子组件，使用 `useMemo` 缓存计算。
-
-**可改进点：**
-- `_enrich_stock_picks` 逐只读取 CSV 文件，大量股票时性能可能不佳；后续可考虑批量读取。
-- K 线服务中策略到指标的映射硬编码在 dict 中，后续可从策略配置文件动态加载。
-
-### YAGNI：是否有过度工程？
-
-**✅ 无过度工程。**
-
-- 异常类只定义了 4 个子类（NotFound, Validation, Conflict, Internal），刚好覆盖现有需求。
-- K 线 API 接口参数简洁（code, strategy, days），没有额外的分页、过滤等未来可能需要的功能。
-- 前端只修改了 SelectionPage.tsx，没有引入额外的状态管理或组件库。
-
-### 测试：测试是否验证了行为？
-
-**✅ 测试覆盖充分。**
-
-| 测试类型 | 新增数量 | 覆盖内容 |
-|---------|---------|---------|
-| 后端单元测试 | 16 个 | AppError 格式、HTTP 状态码映射、K 线 API 基础/策略/验证、股票信息填充 |
-| E2E 测试 | 25 个 | 选股结果展示(11)、K 线 API(8)、错误处理(3)、Error Boundary(3) |
-
-- 核心模块 141 个测试全部通过
-- 后端 web 91 个测试全部通过
-- 前端构建成功（tsc + vite build）
-- E2E 25 个新增测试单独运行全部通过
-- 全量 E2E 83-84/88 通过，1-2 个为并行竞态导致的 flaky 失败（已增加等待时间缓解）
-- 测试验证了行为而非实现细节（如验证 HTTP 响应格式而非内部函数调用）
-
-### 规范：是否满足项目编码约定？
-
-**✅ 满足。**
-
-- [x] 所有新 Python 文件使用 `from __future__ import annotations`
-- [x] Python 函数签名使用完整类型注解
-- [x] 使用 `BaseModel` 定义数据结构（kline.py schemas）
-- [x] 日志使用 `logging.getLogger(__name__)`
-- [x] Python 命名：snake_case 函数、PascalCase 类
-- [x] React 组件添加 `data-testid` 属性
-- [x] API 错误消息使用中文
-- [x] 前端使用 Ant Design 组件（Table, Badge, Alert, Card）
-- [x] 修改交互细节后加了对应 E2E 测试（CLAUDE.md 约定）
-- [x] Node 使用 pnpm，Python 使用 uv（CLAUDE.md 约定）
-- [x] commit message 遵循 conventional commits 格式
+5. **Canvas 测试策略**：E2E 测试主要验证组件渲染和 API 调用，不深度测试 canvas 像素
+   - 理由：ECharts canvas 内容测试不稳定且脆弱，通过 data-testid 容器验证渲染即可

@@ -1,100 +1,54 @@
 {
-  "plan_name": "选股结果展示 + K 线 API + 统一错误处理 — 冲刺 40/107 (37.4%)",
-  "target_features": [34, 35, 39, 40, 105, 106, 107],
+  "plan_name": "选股结果 K 线图展示 — 冲刺 46/107 (43.0%)",
+  "target_features": [36, 37, 38, 41, 42, 43],
   "steps": [
     {
       "step": 1,
-      "description": "新建统一异常类 exceptions.py（#105 基础设施）",
-      "files": ["web/backend/exceptions.py"]
+      "description": "安装 ECharts 依赖（echarts + echarts-for-react）",
+      "files": ["web/frontend/package.json"]
     },
     {
       "step": 2,
-      "description": "注册全局异常处理器到 main.py（#105, #106）",
-      "files": ["web/backend/main.py"]
+      "description": "创建 K 线 TypeScript 类型定义（KlineBar, IndicatorSeries, KlineResponse）",
+      "files": ["web/frontend/src/types/kline.ts"]
     },
     {
       "step": 3,
-      "description": "重构选股路由错误处理，使用全局异常处理器（#105）",
-      "files": ["web/backend/routers/selection.py"]
+      "description": "创建 K 线 API 调用函数（fetchKline）",
+      "files": ["web/frontend/src/api/kline.ts"]
     },
     {
       "step": 4,
-      "description": "重构仪表板路由错误处理（#105）",
-      "files": ["web/backend/routers/dashboard.py"]
+      "description": "创建 KlineChart 组件：ECharts 蜡烛图主图 + 叠加指标 + 副图技术指标 + 信号标注",
+      "files": ["web/frontend/src/components/selection/KlineChart.tsx"]
     },
     {
       "step": 5,
-      "description": "新建错误处理单元测试（#105, #106）",
-      "files": ["web/backend/tests/test_error_handling.py"]
+      "description": "创建 StockKlinePanel 组件：K 线详情面板（加载状态、错误重试、数据展示）",
+      "files": ["web/frontend/src/components/selection/StockKlinePanel.tsx"]
     },
     {
       "step": 6,
-      "description": "新建 K 线数据模型 schemas/kline.py（#39）",
-      "files": ["web/backend/schemas/kline.py"]
-    },
-    {
-      "step": 7,
-      "description": "新建 K 线数据服务 kline_service.py，计算策略对应技术指标（#39）",
-      "files": ["web/backend/services/kline_service.py"]
-    },
-    {
-      "step": 8,
-      "description": "新建 K 线路由 routers/kline.py 并注册到 main.py（#39）",
-      "files": ["web/backend/routers/kline.py", "web/backend/main.py"]
-    },
-    {
-      "step": 9,
-      "description": "新建 K 线 API 单元测试（#39）",
-      "files": ["web/backend/tests/test_kline.py"]
-    },
-    {
-      "step": 10,
-      "description": "修改 selection_service.py 添加 _enrich_stock_picks() 丰富股票数据（#35）",
-      "files": ["web/backend/services/selection_service.py"]
-    },
-    {
-      "step": 11,
-      "description": "添加 _enrich_stock_picks 单元测试（#35）",
-      "files": ["web/backend/tests/test_selection.py"]
-    },
-    {
-      "step": 12,
-      "description": "修改 SelectionPage.tsx：策略分组展示 + 表格股票详情 + 无信号提示（#34, #35, #40）",
+      "description": "修改 SelectionPage.tsx：Table 添加 expandable 展开逻辑，行点击展开/收起 K 线面板",
       "files": ["web/frontend/src/pages/SelectionPage.tsx"]
     },
     {
-      "step": 13,
-      "description": "新建选股结果 E2E 测试 selection-result.spec.ts（#34, #35, #40）",
-      "files": ["web/frontend/e2e/selection-result.spec.ts"]
+      "step": 7,
+      "description": "创建 E2E 测试：10 个测试用例覆盖展开/收起、图表渲染、错误重试、少数据、信号标注",
+      "files": ["web/frontend/e2e/selection-kline.spec.ts"]
     },
     {
-      "step": 14,
-      "description": "新建 K 线 API E2E 测试 kline-api.spec.ts（#39）",
-      "files": ["web/frontend/e2e/kline-api.spec.ts"]
-    },
-    {
-      "step": 15,
-      "description": "新建错误处理 E2E 测试 error-handling.spec.ts（#105, #106）",
-      "files": ["web/frontend/e2e/error-handling.spec.ts"]
-    },
-    {
-      "step": 16,
-      "description": "新建 Error Boundary E2E 测试 error-boundary.spec.ts（#107）",
-      "files": ["web/frontend/e2e/error-boundary.spec.ts"]
-    },
-    {
-      "step": 17,
-      "description": "全量回归验证：后端单元测试 + 前端构建 + E2E 测试",
+      "step": 8,
+      "description": "回归验证：运行 selection-result.spec.ts、selection.spec.ts、pnpm build、后端 kline 测试",
       "files": []
     }
   ],
-  "test_strategy": "TDD 策略：先写后端单元测试验证 API 响应格式，再写 E2E 测试验证前端交互。K 线 API 使用 Mock CSV 数据。选股结果展示使用 Playwright route 拦截 Mock API。Error Boundary 使用测试专用路由触发渲染错误。全量回归确保已通过 33 功能不受影响。",
+  "test_strategy": "纯前端 E2E 测试，所有 API 通过 page.route() Mock。10 个测试用例覆盖 6 个功能点：展开/收起交互(#36)、图表渲染(#37)、信号标注(#38)、错误重试(#41)、少量数据(#42)、主副图布局(#43)。后端 K 线 API 已有完整测试覆盖，无需新增。",
   "tech_decisions": [
-    "统一异常处理：使用 FastAPI exception_handler 注册全局处理器，而非在每个路由内 try/except",
-    "K 线 API 指标计算：复用 mytrading.indicators 已有函数（compute_bbi/compute_kdj/compute_dif），不重新实现",
-    "策略到指标映射：在 kline_service.py 中维护 STRATEGY_INDICATOR_MAP 字典，便于扩展",
-    "股票数据丰富化：在 selection_service.py 服务层加载 K 线 CSV 获取收盘价和涨跌幅，单只股票失败时 fallback",
-    "前端结果展示：使用 Ant Design Table 组件替代简单的 Typography.Text，支持列排序和着色",
-    "Error Boundary 测试：添加仅开发模式可用的 /__test-error 路由触发渲染错误"
+    "使用 echarts-for-react 封装 ECharts，简化 React 生命周期管理",
+    "指标分类：BBI/ZXDQ/ZXDKX 归主图叠加，KDJ/DIF 归副图独立 grid",
+    "使用 Ant Design Table expandable 属性实现行展开，与现有 UI 组件一致",
+    "不做前端 K 线数据缓存，通过 loadedRef 避免重复请求",
+    "E2E 验证以 data-testid 容器为主，不测试 canvas 像素内容"
   ]
 }

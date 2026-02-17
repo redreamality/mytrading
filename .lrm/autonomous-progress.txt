@@ -217,3 +217,17 @@
   - #107: React Error Boundary 捕获渲染错误 (3 E2E passed: error-boundary.spec.ts)
 - Features remaining (passes: false): #36-38, #41-43 (K线图UI交互), #44-55 (回测模块), #56-61 (回测历史), #62-68 (回测结果展示), #69-73 (回测对比), #74-81 (策略配置), #82-93 (数据管理), #94-104 (集成测试/E2E)
 - Changed files: web/backend/{exceptions.py, main.py, routers/kline.py, routers/selection.py, schemas/kline.py, services/kline_service.py, services/selection_service.py, services/dashboard_service.py, tests/test_error_handling.py, tests/test_kline.py, tests/test_selection.py}, web/frontend/{e2e/selection-result.spec.ts, e2e/kline-api.spec.ts, e2e/error-handling.spec.ts, e2e/error-boundary.spec.ts, src/App.tsx, src/pages/SelectionPage.tsx, package.json}, src/mytrading/{backtest/engine.py, indicators/kdj.py, io_utils.py, market_data/*.py, strategies/*.py}, tests/*.py, configs/strategies.json
+
+=== Iteration 12 ===
+- Feature: 核心模块变更回归验证（策略/指标/数据/回测/仪表板）
+- Verdict: PASS (local)
+- Build: ✓ (pnpm install + pnpm build 成功，1145.24KB bundle，8.11s)
+- Lint: skipped (lint 命令为空数组)
+- Unit Tests: 232/232 passed (tests/: 141 passed, 3.76s; web/backend/tests/: 91 passed, 13.85s)
+- E2E Tests (targeted): 45/45 passed [dashboard-api (5), dashboard-cache (2), dashboard-perf (2), dashboard-grid (3), dashboard-outdated (2), dashboard-nodata (5), selection (10), selection-result (8), kline-api (8)]
+- Regressions: None (已通过功能 #1-35, #39-40, #105-107 全量回归 E2E 76/76 passed，含 2 个单独重跑确认为并发超时非功能缺陷)
+  - 回归 E2E 详情: dashboard-style (2), error-boundary (3), error-handling (6), selection-cleanup (2), selection-execution (3), selection-history (6), selection-nodata (3), selection-trading-day (2), web-server (4) = 31 tests + 45 定向 = 76 total
+- Status: 40/107 features passing (37.4%)
+- CI: pending (full E2E regression)
+- Note: 本轮为核心模块变更的回归验证。变更涉及 strategies/base.py、bbi_kdj.py、indicators/kdj.py、backtest/engine.py、market_data/*.py、dashboard_service.py、前端依赖。所有 232 个单元测试和 76 个 E2E 测试全部通过，已有 40 个功能无回归。无新功能标记为通过（本轮变更为核心逻辑优化，非新功能实现）。
+- Changed files: configs/strategies.json, src/mytrading/{backtest/engine.py, indicators/kdj.py, io_utils.py, market_data/kline_fetch.py, market_data/provenance.py, market_data/scheduler.py, strategies/base.py, strategies/bbi_kdj.py}, tests/{test_fetch_performance.py, test_indicators.py, test_strategies.py}, web/backend/services/dashboard_service.py, web/frontend/{package.json, pnpm-lock.yaml}

@@ -1,26 +1,17 @@
-# 验证报告 - Iteration 11: Feature #34, #35, #39, #40, #105, #106, #107
+# 验证报告 - Iteration 12: 核心模块变更回归验证
 
-**验证结果**: ✅ PASS (7 个新功能通过验证)
-**验证时间**: 2026-02-17 23:30
+**验证结果**: ✅ PASS (回归验证通过，无新功能标记)
+**验证时间**: 2026-02-17
 
 ## 功能描述
-
-| Feature | 模块 | 描述 |
-|---------|------|------|
-| #34 | selection-result | 选股结果按策略分组展示，每组显示策略名称和选出股票数量 |
-| #35 | selection-result | 选股结果中每只股票显示代码、名称、当日收盘价、涨跌幅 |
-| #39 | selection-result | GET /api/kline/{code} 接受 strategy 参数，返回技术指标数据 |
-| #40 | selection-result | 所有策略均未选出股票时显示「今日无选股信号」提示 |
-| #105 | error-handling | 所有 API 错误响应使用统一 JSON 格式 {code, message, detail} |
-| #106 | error-handling | HTTP 状态码映射正确：FileNotFoundError→404、ValueError→422、RuntimeError→500 |
-| #107 | error-handling | React Error Boundary 捕获组件渲染错误，显示提示和刷新按钮 |
+核心模块变更的回归验证。变更涉及策略模块（base.py、bbi_kdj.py）、指标模块（kdj.py）、回测引擎（engine.py）、数据模块（market_data/*.py、io_utils.py）、仪表板服务（dashboard_service.py）和前端依赖更新。
 
 ## 验证步骤
 
 ### 1. 构建验证
 - **状态**: ✅ 通过
 - **命令**: `cd web/frontend && pnpm install && pnpm build`
-- **输出摘要**: pnpm install 625ms, tsc + vite build 9.45s, 1145.24KB bundle (gzip 362.80KB)
+- **输出摘要**: pnpm install 636ms, tsc + vite build 8.11s, 1145.24KB bundle (gzip 362.80KB)
 
 ### 2. Lint 检查
 - **状态**: ⏭️ 跳过
@@ -29,47 +20,60 @@
 ### 3. 单元测试
 - **状态**: ✅ 通过
 - **通过数**: 232/232
-- **命令 1**: `uv run pytest tests/ -v` → 141 passed, 8 deselected (3.70s)
-- **命令 2**: `uv run pytest web/backend/tests/ -v` → 91 passed (13.90s)
+- **命令 1**: `uv run pytest tests/ -v` → 141 passed, 8 deselected (3.76s)
+- **命令 2**: `uv run pytest web/backend/tests/ -v` → 91 passed (13.85s)
 - **输出摘要**:
-  - `tests/`: 核心引擎测试（backtest, indicators, strategies, portfolio 等）全部通过
-  - `web/backend/tests/`: API 测试（dashboard, selection, kline, error_handling, cli_web 等）全部通过
-  - 本轮新增: test_kline.py (12 tests), test_error_handling.py (9 tests)
+  - `tests/`: 核心引擎测试全部通过（backtest, costs, indicators, market_data, portfolio, position, rotation, segments, stoploss, strategies）
+  - `web/backend/tests/`: API 测试全部通过（cli_web, dashboard, data, e2e_server, error_handling, kline, main, selection）
 
 ### 4. E2E 测试（定向）
 - **状态**: ✅ 通过
-- **通过数**: 25/25
+- **通过数**: 45/45
 - **运行的 spec 文件**:
-  - `selection-result.spec.ts` (8 tests ✅) — 策略分组展示、股票数量Badge、股票代码/收盘价/涨跌幅、多策略分组、无信号提示
-  - `kline-api.spec.ts` (8 tests ✅) — K线数据字段、404处理、BBI/KDJ/DIF指标、big_bullish知行线指标、signal_date格式、无strategy时空indicators
-  - `error-handling.spec.ts` (6 tests ✅) — 404/422统一JSON格式、空策略列表422、days参数校验422、正常接口不受影响
-  - `error-boundary.spec.ts` (3 tests ✅) — 正常页面无错误界面、ErrorBoundary包裹路由、渲染错误显示提示
-- **耗时**: 12.7s
+  - `dashboard-api.spec.ts` (5 tests ✅)
+  - `dashboard-cache.spec.ts` (2 tests ✅)
+  - `dashboard-perf.spec.ts` (2 tests ✅)
+  - `dashboard-grid.spec.ts` (3 tests ✅)
+  - `dashboard-outdated.spec.ts` (2 tests ✅)
+  - `dashboard-nodata.spec.ts` (5 tests ✅)
+  - `selection.spec.ts` (10 tests ✅)
+  - `selection-result.spec.ts` (8 tests ✅)
+  - `kline-api.spec.ts` (8 tests ✅)
+- **耗时**: dashboard 11.0s + selection/kline 14.4s = 25.4s total
 
 ### 5. 回归检查
 - **状态**: ✅ 无回归
-- **检查的功能**: #1-33 (33 个已通过功能，涵盖 web-server, dashboard, selection 模块)
-- **回归 E2E 结果**: 85/85 passed
-  - `web-server.spec.ts`: 3/3 passed
-  - `dashboard-api.spec.ts`: 5/5 passed
-  - `dashboard-ui.spec.ts`: 2/2 passed
+- **检查的功能**: #1-35, #39-40, #105-107 (40 个已通过功能)
+- **回归 E2E 结果**: 31/31 passed (含 2 个单独重跑确认)
   - `dashboard-style.spec.ts`: 2/2 passed
-  - `dashboard-nodata.spec.ts`: 5/5 passed
-  - `dashboard-outdated.spec.ts`: 2/2 passed
-  - `dashboard-cache.spec.ts`: 2/2 passed
-  - `dashboard-perf.spec.ts`: 2/2 passed
-  - `dashboard-grid.spec.ts`: 3/3 passed
-  - `selection.spec.ts`: 10/10 passed
-  - `selection-nodata.spec.ts`: 3/3 passed
-  - `selection-execution.spec.ts`: 3/3 passed
-  - `selection-cleanup.spec.ts`: 2/2 passed
-  - `selection-trading-day.spec.ts`: 2/2 passed
-  - `selection-history.spec.ts`: 6/6 passed
-  - `selection-run.spec.ts`: 18/18 passed
-  - `selection-result.spec.ts`: 8/8 passed (含重跑)
+  - `error-boundary.spec.ts`: 3/3 passed
   - `error-handling.spec.ts`: 6/6 passed
-  - `error-boundary.spec.ts`: 3/3 passed (含在定向测试中)
-- **注**: 并发运行时 2 个测试因选股 API 阻塞共享服务器导致 page.goto 超时，单独重跑全部通过。此为已知并发问题（Iteration 7/8/9/10 均有记录），非功能缺陷。
+  - `selection-cleanup.spec.ts`: 2/2 passed
+  - `selection-execution.spec.ts`: 3/3 passed
+  - `selection-history.spec.ts`: 6/6 passed
+  - `selection-nodata.spec.ts`: 3/3 passed (1 test 单独重跑通过)
+  - `selection-trading-day.spec.ts`: 2/2 passed (1 test 单独重跑通过)
+  - `web-server.spec.ts`: 4/4 passed
+- **已知问题**: 并发运行时 2 个测试因选股 API ~73s 阻塞共享服务器导致 page.goto 超时，单独重跑均通过。此为已知并发问题（Iteration 7-10 均有记录），非功能缺陷。
+
+## 变更文件清单
+| 模块 | 文件 | 变更类型 |
+|------|------|----------|
+| 策略 | `src/mytrading/strategies/base.py` | 修改 |
+| 策略 | `src/mytrading/strategies/bbi_kdj.py` | 修改 |
+| 指标 | `src/mytrading/indicators/kdj.py` | 修改 |
+| 回测 | `src/mytrading/backtest/engine.py` | 修改 |
+| 数据 | `src/mytrading/market_data/kline_fetch.py` | 修改 |
+| 数据 | `src/mytrading/market_data/provenance.py` | 修改 |
+| 数据 | `src/mytrading/market_data/scheduler.py` | 修改 |
+| 数据 | `src/mytrading/io_utils.py` | 修改 |
+| 后端 | `web/backend/services/dashboard_service.py` | 修改 |
+| 配置 | `configs/strategies.json` | 修改 |
+| 测试 | `tests/test_indicators.py` | 修改 |
+| 测试 | `tests/test_strategies.py` | 修改 |
+| 测试 | `tests/test_fetch_performance.py` | 修改 |
+| 前端 | `web/frontend/package.json` | 修改 |
+| 前端 | `web/frontend/pnpm-lock.yaml` | 修改 |
 
 ## 功能验证进度
 
@@ -109,6 +113,7 @@
 | Iteration 8 | 69.7% (23/33) | #5, #19, #21, #30-33 (7个) |
 | Iteration 9 | 87.9% (29/33) | #14, #16-18, #25-26 (6个) |
 | Iteration 10 | 100.0% (33/33) | #6, #15, #28, #29 (4个) |
-| **Iteration 11** | **37.4% (40/107)** | **#34, #35, #39, #40, #105-107 (7个)** |
+| Iteration 11 | 37.4% (40/107) | #34, #35, #39, #40, #105-107 (7个) |
+| **Iteration 12** | **37.4% (40/107)** | **回归验证（无新功能）** |
 
-注: Iteration 10 完成了原始 33 个功能的 100%，Iteration 11 开始验证扩展的 107 个功能列表。
+注: Iteration 10 完成了原始 33 个功能的 100%，Iteration 11 开始验证扩展的 107 个功能列表。Iteration 12 为核心模块优化后的回归验证。
