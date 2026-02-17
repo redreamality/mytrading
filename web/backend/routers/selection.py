@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 
+from web.backend.exceptions import NotFoundError, ValidationError
 from web.backend.schemas.selection import (
     SelectionDetailResponse,
     SelectionHistoryItem,
@@ -42,21 +43,18 @@ async def run_selection_api(request: SelectionRunRequest) -> SelectionRunRespons
     Feature #28: 90 天自动清理
     Feature #29: 非交易日自动回退
     """
+    # FileNotFoundError / ValueError 等由全局处理器统一捕获（Feature #105/106）
+    # KeyError 需要在路由层转为 ValidationError（Starlette 中间件限制）
     try:
         items, date_adjusted, original_date, adjusted_date = run_selection(request)
-        return SelectionRunResponse(
-            results=items,
-            date_adjusted=date_adjusted,
-            original_date=original_date,
-            adjusted_date=adjusted_date,
-        )
-    except FileNotFoundError as e:
-        raise HTTPException(status_code=400, detail=f"数据文件未找到: {e}")
     except KeyError as e:
-        raise HTTPException(status_code=400, detail=f"策略不存在: {e}")
-    except Exception as e:
-        logger.exception("选股执行失败")
-        raise HTTPException(status_code=500, detail=f"选股执行失败: {e}")
+        raise ValidationError(message="策略不存在", detail=str(e))
+    return SelectionRunResponse(
+        results=items,
+        date_adjusted=date_adjusted,
+        original_date=original_date,
+        adjusted_date=adjusted_date,
+    )
 
 
 @router.get("/history", response_model=list[SelectionHistoryItem])
@@ -76,5 +74,5 @@ async def get_selection_detail_api(item_id: str) -> SelectionDetailResponse:
     """
     result = get_selection_detail(item_id)
     if result is None:
-        raise HTTPException(status_code=404, detail=f"选股记录不存在: {item_id}")
+        raise NotFoundError(message="选股记录不存在", detail=item_id)
     return result

@@ -13,6 +13,7 @@ from httpx import ASGITransport
 from web.backend.main import create_app
 from web.backend.services.selection_service import (
     _adjust_to_trading_day,
+    _enrich_stock_picks,
     cleanup_old_results,
 )
 
@@ -124,27 +125,30 @@ class TestRunSelection:
 
     @pytest.mark.asyncio
     @patch("mytrading.cli.select.run_selection")
-    async def test_file_not_found_returns_400(self, mock_run, client):
-        """数据文件不存在时返回 400。"""
+    async def test_file_not_found_returns_404(self, mock_run, client):
+        """数据文件不存在时返回 404（全局异常处理 Feature #106）。"""
         mock_run.side_effect = FileNotFoundError("kline data not found")
         resp = await client.post(
             "/api/selection/run",
             json={"strategies": ["bbi_kdj"]},
         )
-        assert resp.status_code == 400
-        assert "数据文件未找到" in resp.json()["detail"]
+        assert resp.status_code == 404
+        data = resp.json()
+        assert data["code"] == "NOT_FOUND"
 
     @pytest.mark.asyncio
     @patch("mytrading.cli.select.run_selection")
-    async def test_invalid_strategy_returns_400(self, mock_run, client):
-        """策略不存在时返回 400。"""
+    async def test_invalid_strategy_returns_422(self, mock_run, client):
+        """策略不存在时返回 422（Feature #105 统一错误格式）。"""
         mock_run.side_effect = KeyError("nonexistent_strategy")
         resp = await client.post(
             "/api/selection/run",
             json={"strategies": ["nonexistent_strategy"]},
         )
-        assert resp.status_code == 400
-        assert "策略不存在" in resp.json()["detail"]
+        assert resp.status_code == 422
+        data = resp.json()
+        assert data["code"] == "VALIDATION_ERROR"
+        assert "策略不存在" in data["message"]
 
     @pytest.mark.asyncio
     @patch("mytrading.cli.select.run_selection")
@@ -322,3 +326,40 @@ class TestGetSelectionDetail:
             assert "picks" in data
             assert "total_stocks" in data
             assert "elapsed_seconds" in data
+
+
+class TestEnrichStockPicks:
+    """Feature #35: _enrich_stock_picks 填充股票信息。"""
+
+    def test_enriches_existing_stock(self):
+        """已有 K 线数据的股票应填充 close 和 change_pct。"""
+        result = _enrich_stock_picks(["000001"], "today", "qfq")
+        assert len(result) == 1
+        pick = result[0]
+        assert pick.code == "000001"
+        assert pick.close is not None
+        assert pick.change_pct is not None
+
+    def test_fallback_for_missing_stock(self):
+        """不存在的股票代码应回退到仅有 code。"""
+        result = _enrich_stock_picks(["999999"], "today", "qfq")
+        assert len(result) == 1
+        pick = result[0]
+        assert pick.code == "999999"
+        assert pick.close is None
+        assert pick.change_pct is None
+
+    def test_multiple_stocks(self):
+        """多只股票同时填充。"""
+        result = _enrich_stock_picks(["000001", "999999"], "today", "qfq")
+        assert len(result) == 2
+        assert result[0].code == "000001"
+        assert result[1].code == "999999"
+        # 000001 有数据，999999 无数据
+        assert result[0].close is not None
+        assert result[1].close is None
+
+    def test_empty_picks(self):
+        """空列表返回空列表。"""
+        result = _enrich_stock_picks([], "today", "qfq")
+        assert result == []

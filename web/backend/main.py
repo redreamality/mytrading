@@ -5,6 +5,8 @@ Features covered:
 - Feature 7: Static file serving in production mode
 - Feature 8: GZipMiddleware for response compression
 - Feature 9: Request logging middleware (path, method, duration, status)
+- Feature 105: 统一 API 错误响应格式
+- Feature 106: HTTP 状态码映射
 """
 from __future__ import annotations
 
@@ -17,6 +19,8 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
+
+from web.backend.exceptions import AppError
 
 logger = logging.getLogger("mytrading.web")
 
@@ -85,6 +89,11 @@ def create_app() -> FastAPI:
     app.add_middleware(RequestLoggingMiddleware)
 
     # ----------------------------------------------------------
+    # Feature 105/106: 全局异常处理器
+    # ----------------------------------------------------------
+    _register_error_handlers(app)
+
+    # ----------------------------------------------------------
     # API routes
     # ----------------------------------------------------------
 
@@ -104,6 +113,10 @@ def create_app() -> FastAPI:
     from web.backend.routers.data import router as data_router
     app.include_router(data_router)
 
+    # Feature 39: K 线 API
+    from web.backend.routers.kline import router as kline_router
+    app.include_router(kline_router)
+
     # ----------------------------------------------------------
     # Feature 7: Static file serving (production mode)
     # ----------------------------------------------------------
@@ -113,6 +126,58 @@ def create_app() -> FastAPI:
     _register_root_fallback(app)
 
     return app
+
+
+def _register_error_handlers(app: FastAPI) -> None:
+    """注册全局异常处理器。
+
+    Feature #105: 统一 API 错误响应格式 {code, message, detail}
+    Feature #106: HTTP 状态码映射
+    """
+
+    @app.exception_handler(AppError)
+    async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"code": exc.code, "message": exc.message, "detail": exc.detail},
+        )
+
+    @app.exception_handler(FileNotFoundError)
+    async def file_not_found_handler(request: Request, exc: FileNotFoundError) -> JSONResponse:
+        return JSONResponse(
+            status_code=404,
+            content={"code": "NOT_FOUND", "message": "数据文件未找到", "detail": str(exc)},
+        )
+
+    @app.exception_handler(KeyError)
+    async def key_error_handler(request: Request, exc: KeyError) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content={"code": "VALIDATION_ERROR", "message": f"策略不存在: {exc}", "detail": str(exc)},
+        )
+
+    @app.exception_handler(ValueError)
+    async def value_error_handler(request: Request, exc: ValueError) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content={"code": "VALIDATION_ERROR", "message": "参数校验失败", "detail": str(exc)},
+        )
+
+    @app.exception_handler(RuntimeError)
+    async def runtime_error_handler(request: Request, exc: RuntimeError) -> JSONResponse:
+        logger.exception("Runtime error")
+        return JSONResponse(
+            status_code=500,
+            content={"code": "RUNTIME_ERROR", "message": "运行时错误", "detail": str(exc)},
+        )
+
+    @app.exception_handler(Exception)
+    async def generic_error_handler(request: Request, exc: Exception) -> JSONResponse:
+        logger.exception("Unhandled error: %s", exc)
+        return JSONResponse(
+            status_code=500,
+            content={"code": "INTERNAL_ERROR", "message": "服务器内部错误", "detail": None},
+        )
 
 
 def _register_root_fallback(app: FastAPI) -> None:

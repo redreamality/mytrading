@@ -1,10 +1,11 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import {
   Typography, Card, Checkbox, Select, Button, Space, Row, Col,
-  Alert, Spin, message, DatePicker,
+  Alert, Spin, message, DatePicker, Badge, Table,
 } from 'antd'
+import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
-import type { StrategyOption, SelectionRunResponse } from '../types/selection'
+import type { StrategyOption, SelectionRunResponse, StockPick } from '../types/selection'
 import { fetchStrategies, runSelection } from '../api/selection'
 import { fetchDashboardOverview } from '../api/dashboard'
 import { fetchSyncStatus } from '../api/data'
@@ -274,35 +275,126 @@ function SelectionPage() {
         />
       )}
 
-      {/* 结果展示 */}
-      {results && (
-        <Card title="选股结果" data-testid="selection-results">
-          {results.results.map(r => (
-            <Card
-              key={r.strategy}
-              type="inner"
-              title={`${r.strategy} — ${r.date}`}
-              extra={`耗时 ${r.elapsed_seconds}s`}
-              style={{ marginBottom: 8 }}
-              data-testid={`result-card-${r.strategy}`}
-            >
-              <Typography.Text>
-                从 {r.total_stocks} 只股票中选出 {r.stocks.length} 只
-              </Typography.Text>
-              {r.stocks.length > 0 && (
-                <div style={{ marginTop: 8 }}>
-                  {r.stocks.map(s => (
-                    <Typography.Text key={s.code} code style={{ marginRight: 8 }}>
-                      {s.code}
-                    </Typography.Text>
-                  ))}
-                </div>
-              )}
-            </Card>
-          ))}
-        </Card>
-      )}
+      {/* Feature #34/#35/#40: 结果展示 */}
+      {results && <SelectionResults results={results} />}
     </div>
+  )
+}
+
+// ---------------------------------------------------------------
+// Feature #35: 股票信息表格列定义
+// ---------------------------------------------------------------
+const stockColumns: ColumnsType<StockPick> = [
+  {
+    title: '代码',
+    dataIndex: 'code',
+    key: 'code',
+    render: (code: string) => (
+      <span data-testid="stock-code">{code}</span>
+    ),
+  },
+  {
+    title: '名称',
+    dataIndex: 'name',
+    key: 'name',
+    render: (name: string) => (
+      <span data-testid="stock-name">{name || '—'}</span>
+    ),
+  },
+  {
+    title: '收盘价',
+    dataIndex: 'close',
+    key: 'close',
+    render: (close: number | null) => (
+      <span data-testid="stock-close">
+        {close != null ? close.toFixed(2) : '—'}
+      </span>
+    ),
+  },
+  {
+    title: '涨跌幅',
+    dataIndex: 'change_pct',
+    key: 'change_pct',
+    render: (pct: number | null) => {
+      if (pct == null) return <span data-testid="stock-change">—</span>
+      const color = pct > 0 ? 'red' : pct < 0 ? 'green' : undefined
+      return (
+        <span data-testid="stock-change" style={{ color }}>
+          {pct > 0 ? '+' : ''}{pct.toFixed(2)}%
+        </span>
+      )
+    },
+  },
+]
+
+// ---------------------------------------------------------------
+// Feature #34/#40: 选股结果展示子组件
+// ---------------------------------------------------------------
+function SelectionResults({ results }: { results: SelectionRunResponse }) {
+  // Feature #40: 检查是否所有策略都无选出股票
+  const totalSelected = useMemo(
+    () => results.results.reduce((sum, r) => sum + r.stocks.length, 0),
+    [results],
+  )
+
+  if (totalSelected === 0) {
+    return (
+      <Alert
+        message="今日无选股信号"
+        type="info"
+        showIcon
+        data-testid="no-signal-message"
+        style={{ marginBottom: 16 }}
+      />
+    )
+  }
+
+  return (
+    <Card
+      title="选股结果"
+      data-testid="selection-results"
+      extra={
+        <Typography.Text type="secondary">
+          共 {results.results.length} 个策略，选出 {totalSelected} 只股票
+        </Typography.Text>
+      }
+    >
+      {results.results.map(r => (
+        <Card
+          key={r.strategy}
+          type="inner"
+          title={
+            <span>
+              <span data-testid={`result-strategy-name-${r.strategy}`}>
+                {r.strategy}
+              </span>
+              {' '}
+              <Badge
+                count={r.stocks.length}
+                showZero
+                style={{ backgroundColor: r.stocks.length > 0 ? '#1890ff' : '#d9d9d9' }}
+                data-testid={`result-stock-count-${r.strategy}`}
+              />
+            </span>
+          }
+          extra={`${r.date} · 耗时 ${r.elapsed_seconds}s · 从 ${r.total_stocks} 只中选出`}
+          style={{ marginBottom: 8 }}
+          data-testid={`result-card-${r.strategy}`}
+        >
+          {r.stocks.length > 0 ? (
+            <Table<StockPick>
+              columns={stockColumns}
+              dataSource={r.stocks}
+              rowKey="code"
+              pagination={false}
+              size="small"
+            />
+          ) : (
+            <Typography.Text type="secondary">该策略未选出股票</Typography.Text>
+          )}
+        </Card>
+      ))}
+    </Card>
   )
 }
 

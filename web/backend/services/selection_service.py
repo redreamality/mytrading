@@ -1,6 +1,8 @@
 """选股业务逻辑服务。
 
 复用 CLI 核心函数 mytrading.cli.select.run_selection() 执行选股。
+
+Feature #35: _enrich_stock_picks() 为选股结果填充股票信息。
 """
 from __future__ import annotations
 
@@ -9,6 +11,8 @@ import logging
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
+
+import pandas as pd
 
 from web.backend.schemas.selection import (
     SelectionDetailResponse,
@@ -74,6 +78,73 @@ def _adjust_to_trading_day(date_str: str) -> tuple[str, str | None]:
     # 保持原始格式
     adjusted_str = adjusted.strftime(fmt)
     return adjusted_str, date_str
+
+
+def _enrich_stock_picks(
+    picks: list[str],
+    date_str: str,
+    adjust: str = "qfq",
+) -> list[StockPick]:
+    """为选股结果填充股票信息（收盘价、涨跌幅）。
+
+    Feature #35: 每只股票显示代码、名称、当日收盘价、涨跌幅。
+
+    Parameters
+    ----------
+    picks : list[str]
+        股票代码列表
+    date_str : str
+        选股日期（可能是 'today' 或日期字符串）
+    adjust : str
+        复权方式
+
+    Returns
+    -------
+    list[StockPick]
+        填充了信息的 StockPick 列表
+    """
+    project_root = _get_project_root()
+    enriched: list[StockPick] = []
+
+    for code in picks:
+        try:
+            csv_path = (
+                project_root / "data" / "kline" / "cn-equity" / "day" / adjust / f"{code}.csv"
+            )
+            if not csv_path.exists():
+                enriched.append(StockPick(code=code))
+                continue
+
+            df = pd.read_csv(csv_path)
+            if df.empty or len(df) < 2:
+                enriched.append(StockPick(code=code))
+                continue
+
+            # 取最后一行作为选股日数据
+            last_row = df.iloc[-1]
+            prev_row = df.iloc[-2]
+
+            close_val = float(last_row["close"])
+            prev_close = float(prev_row["close"])
+
+            # 计算涨跌幅
+            change_pct: float | None = None
+            if prev_close != 0:
+                change_pct = round((close_val - prev_close) / prev_close * 100, 2)
+
+            enriched.append(
+                StockPick(
+                    code=code,
+                    name="",  # 后续迭代从 mktcap 快照获取
+                    close=round(close_val, 2),
+                    change_pct=change_pct,
+                )
+            )
+        except Exception:
+            logger.warning("填充股票信息失败: %s", code, exc_info=True)
+            enriched.append(StockPick(code=code))
+
+    return enriched
 
 
 def cleanup_old_results(output_dir: Path | None = None, max_age_days: int = 90) -> int:
@@ -163,7 +234,8 @@ def run_selection(
 
     items: list[SelectionResultItem] = []
     for r in results:
-        stocks = [StockPick(code=code) for code in r.picks]
+        # Feature #35: 填充股票收盘价和涨跌幅
+        stocks = _enrich_stock_picks(r.picks, adjusted_date_str, request.adjust)
         items.append(
             SelectionResultItem(
                 strategy=r.strategy,

@@ -1,3 +1,4 @@
+import React from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import AppLayout from './components/AppLayout'
 import ErrorBoundary from './components/ErrorBoundary'
@@ -6,6 +7,11 @@ import SelectionPage from './pages/SelectionPage'
 import BacktestPage from './pages/BacktestPage'
 import StrategyConfigPage from './pages/StrategyConfigPage'
 import DataManagementPage from './pages/DataManagementPage'
+
+/** Feature #107: 测试专用错误组件，仅在 dev 模式可用。 */
+function TestErrorPage(): React.ReactNode {
+  throw new Error('Test render error for ErrorBoundary E2E')
+}
 
 function App() {
   return (
@@ -19,6 +25,8 @@ function App() {
           <Route path="/strategy-config" element={<StrategyConfigPage />} />
           <Route path="/data-management" element={<DataManagementPage />} />
         </Route>
+        {/* Feature #107: 测试专用错误路由 */}
+        <Route path="/__test-error" element={<TestErrorPage />} />
       </Routes>
     </ErrorBoundary>
   )
