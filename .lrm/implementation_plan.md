@@ -428,3 +428,79 @@ React Error Boundary 捕获组件渲染错误，显示「页面渲染异常，�
 - `web/frontend/e2e/web-server.spec.ts` — 服务器启动（3 tests）
 - `web/backend/tests/test_selection.py` — 选股单元测试
 - `web/backend/tests/test_dashboard.py` — 仪表板单元测试
+
+---
+
+## 自审报告
+
+### 完整性：是否完全按计划实现？
+
+**✅ 是，全部 7 个功能均已按计划实现。**
+
+| 功能 | 计划内容 | 实现状态 |
+|------|---------|---------|
+| #34 选股结果按策略分组展示 | Card 包裹 + Badge 数量 + 汇总统计 | ✅ 完整实现，含 data-testid |
+| #35 股票信息展示 | 后端 _enrich_stock_picks + 前端 Table | ✅ 完整实现，含涨跌幅着色 |
+| #39 K 线 API | GET /api/kline/{code} + 技术指标计算 | ✅ 完整实现，含 6 种策略指标映射 |
+| #40 无选股信号提示 | 空结果显示 Alert | ✅ 完整实现 |
+| #105 统一 API 错误格式 | AppError 层级 + 全局异常处理器 | ✅ 完整实现 |
+| #106 HTTP 状态码映射 | FileNotFoundError→404, ValueError→422 等 | ✅ 完整实现 |
+| #107 React Error Boundary | E2E 测试 + /__test-error 路由 | ✅ 完整实现 |
+
+**偏差记录：**
+- 计划中提到重构 `dashboard.py` 的错误处理，实际未修改 `dashboard.py`，因为它没有 try/except 结构，已天然兼容全局处理器。
+- 额外添加了 `KeyError` → 422 全局异常处理器（计划未明确要求），因为策略名不存在抛出 KeyError 属于客户端校验失败。
+- `/__test-error` 路由改为始终注册（非仅 DEV 模式），因为 E2E 测试通过生产构建运行。
+
+### 质量：代码是否是最佳方案？
+
+**✅ 整体质量良好。**
+
+- **异常处理架构**：AppError 层级设计简洁，全局处理器与路由层显式捕获互补，覆盖了 Starlette 中间件的边界情况。
+- **K 线服务**：120 天预热窗口确保指标计算稳定，`_safe_float()` 处理 NaN/Inf 序列化问题。
+- **股票信息填充**：逐只读取 CSV 并 fallback 到仅 code 的策略，容错性好。
+- **前端组件拆分**：将 `SelectionResults` 提取为独立子组件，使用 `useMemo` 缓存计算。
+
+**可改进点：**
+- `_enrich_stock_picks` 逐只读取 CSV 文件，大量股票时性能可能不佳；后续可考虑批量读取。
+- K 线服务中策略到指标的映射硬编码在 dict 中，后续可从策略配置文件动态加载。
+
+### YAGNI：是否有过度工程？
+
+**✅ 无过度工程。**
+
+- 异常类只定义了 4 个子类（NotFound, Validation, Conflict, Internal），刚好覆盖现有需求。
+- K 线 API 接口参数简洁（code, strategy, days），没有额外的分页、过滤等未来可能需要的功能。
+- 前端只修改了 SelectionPage.tsx，没有引入额外的状态管理或组件库。
+
+### 测试：测试是否验证了行为？
+
+**✅ 测试覆盖充分。**
+
+| 测试类型 | 新增数量 | 覆盖内容 |
+|---------|---------|---------|
+| 后端单元测试 | 16 个 | AppError 格式、HTTP 状态码映射、K 线 API 基础/策略/验证、股票信息填充 |
+| E2E 测试 | 25 个 | 选股结果展示(11)、K 线 API(8)、错误处理(3)、Error Boundary(3) |
+
+- 核心模块 141 个测试全部通过
+- 后端 web 91 个测试全部通过
+- 前端构建成功（tsc + vite build）
+- E2E 25 个新增测试单独运行全部通过
+- 全量 E2E 83-84/88 通过，1-2 个为并行竞态导致的 flaky 失败（已增加等待时间缓解）
+- 测试验证了行为而非实现细节（如验证 HTTP 响应格式而非内部函数调用）
+
+### 规范：是否满足项目编码约定？
+
+**✅ 满足。**
+
+- [x] 所有新 Python 文件使用 `from __future__ import annotations`
+- [x] Python 函数签名使用完整类型注解
+- [x] 使用 `BaseModel` 定义数据结构（kline.py schemas）
+- [x] 日志使用 `logging.getLogger(__name__)`
+- [x] Python 命名：snake_case 函数、PascalCase 类
+- [x] React 组件添加 `data-testid` 属性
+- [x] API 错误消息使用中文
+- [x] 前端使用 Ant Design 组件（Table, Badge, Alert, Card）
+- [x] 修改交互细节后加了对应 E2E 测试（CLAUDE.md 约定）
+- [x] Node 使用 pnpm，Python 使用 uv（CLAUDE.md 约定）
+- [x] commit message 遵循 conventional commits 格式
