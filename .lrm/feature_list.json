@@ -492,5 +492,1129 @@
     ],
     "passes": true,
     "depends_on": [27]
+  },
+  {
+    "id": 34,
+    "module": "selection-result",
+    "prd_id": "FR-04",
+    "category": "functional",
+    "description": "选股结果按策略分组展示，每组显示策略名称和选出股票数量",
+    "steps": [
+      "Step 1: 执行选股（选择多个策略如 bbi_kdj 和 peak_kdj）",
+      "Step 2: 验证结果页面按策略分组展示",
+      "Step 3: 验证每组标题包含策略名称",
+      "Step 4: 验证每组显示该策略选出的股票数量汇总统计"
+    ],
+    "passes": true,
+    "depends_on": [24]
+  },
+  {
+    "id": 35,
+    "module": "selection-result",
+    "prd_id": "FR-04",
+    "category": "functional",
+    "description": "选股结果中每只股票显示代码、名称、当日收盘价、涨跌幅",
+    "steps": [
+      "Step 1: 查看选股结果列表",
+      "Step 2: 验证每只股票显示 6 位股票代码",
+      "Step 3: 验证显示股票名称",
+      "Step 4: 验证显示当日收盘价",
+      "Step 5: 验证显示涨跌幅百分比"
+    ],
+    "passes": true,
+    "depends_on": [34]
+  },
+  {
+    "id": 36,
+    "module": "selection-result",
+    "prd_id": "FR-04",
+    "category": "functional",
+    "description": "点击股票展开 K 线详情面板，K 线数据通过 GET /api/kline/{code} 按需加载",
+    "steps": [
+      "Step 1: 在选股结果中点击一只股票",
+      "Step 2: 验证发送 GET /api/kline/{code}?strategy=xxx&days=60 请求",
+      "Step 3: 验证详情面板展开并显示加载中状态",
+      "Step 4: 验证 K 线数据加载完成后渲染蜡烛图",
+      "Step 5: 再次点击验证面板收起"
+    ],
+    "passes": false,
+    "depends_on": [34]
+  },
+  {
+    "id": 37,
+    "module": "selection-result",
+    "prd_id": "FR-04",
+    "category": "functional",
+    "description": "K 线图主图显示蜡烛图 + 叠加指标，副图显示对应策略的技术指标",
+    "steps": [
+      "Step 1: 展开 bbi_kdj 策略选出的股票 K 线详情",
+      "Step 2: 验证主图区域显示蜡烛图 + BBI 线叠加",
+      "Step 3: 验证副图区域显示 KDJ 三线 + DIF 线",
+      "Step 4: 验证图表支持 hover 查看具体数值"
+    ],
+    "passes": false,
+    "depends_on": [36]
+  },
+  {
+    "id": 38,
+    "module": "selection-result",
+    "prd_id": "FR-04",
+    "category": "functional",
+    "description": "K 线图上选股信号位置有红色竖线 + 向上箭头标注",
+    "steps": [
+      "Step 1: 展开选股结果中某只股票的 K 线详情",
+      "Step 2: 验证选股信号日期位置有红色竖线标注",
+      "Step 3: 验证信号位置有向上箭头图标",
+      "Step 4: 验证 hover 信号标注时显示信号日期信息"
+    ],
+    "passes": false,
+    "depends_on": [37]
+  },
+  {
+    "id": 39,
+    "module": "selection-result",
+    "prd_id": "FR-04",
+    "category": "functional",
+    "description": "GET /api/kline/{code} 接受 strategy 查询参数，后端计算并返回技术指标数据",
+    "steps": [
+      "Step 1: 调用 GET /api/kline/000001?strategy=bbi_kdj&days=60",
+      "Step 2: 验证响应包含 kline_data 字段（K 线数据列表）",
+      "Step 3: 验证响应包含 indicators 字段，含 BBI、KDJ、DIF 数据序列",
+      "Step 4: 验证响应包含 signal_date 字段",
+      "Step 5: 验证指标数据长度与 K 线数据一致"
+    ],
+    "passes": true,
+    "depends_on": [1]
+  },
+  {
+    "id": 40,
+    "module": "selection-result",
+    "prd_id": "FR-04",
+    "category": "functional",
+    "description": "所有策略均未选出股票时显示「今日无选股信号」提示",
+    "steps": [
+      "Step 1: 执行选股，模拟所有策略均未选出股票",
+      "Step 2: 验证结果页面显示「今日无选股信号」",
+      "Step 3: 验证无空白页面或 JS 报错"
+    ],
+    "passes": true,
+    "depends_on": [34]
+  },
+  {
+    "id": 41,
+    "module": "selection-result",
+    "prd_id": "FR-04",
+    "category": "functional",
+    "description": "K 线数据加载失败时详情面板显示「数据加载失败，点击重试」",
+    "steps": [
+      "Step 1: 模拟 GET /api/kline/{code} 返回 500 错误",
+      "Step 2: 验证详情面板显示「数据加载失败，点击重试」",
+      "Step 3: 点击重试按钮验证重新发送请求"
+    ],
+    "passes": false,
+    "depends_on": [36]
+  },
+  {
+    "id": 42,
+    "module": "selection-result",
+    "prd_id": "FR-04",
+    "category": "functional",
+    "description": "股票历史数据不足 60 天时显示实际可用天数的数据",
+    "steps": [
+      "Step 1: 请求一只上市不足 60 天的股票 K 线",
+      "Step 2: 验证 K 线图显示实际可用天数",
+      "Step 3: 验证无补零或报错"
+    ],
+    "passes": false,
+    "depends_on": [36]
+  },
+  {
+    "id": 43,
+    "module": "selection-result",
+    "prd_id": "FR-04",
+    "category": "style",
+    "description": "K 线图布局：主图区域 + 副图区域，区域间分隔清晰",
+    "steps": [
+      "Step 1: 展开股票 K 线详情",
+      "Step 2: 验证主图（蜡烛图 + 叠加指标）占据上方较大区域",
+      "Step 3: 验证副图位于主图下方",
+      "Step 4: 验证主图与副图之间有清晰视觉分隔"
+    ],
+    "passes": false,
+    "depends_on": [37]
+  },
+  {
+    "id": 44,
+    "module": "backtest",
+    "prd_id": "FR-05",
+    "category": "functional",
+    "description": "回测页面策略单选下拉框，列表与 configs/strategies.json 一致",
+    "steps": [
+      "Step 1: 访问回测页面",
+      "Step 2: 验证策略下拉框包含所有策略",
+      "Step 3: 验证只能单选一个策略",
+      "Step 4: 验证策略列表与 configs/strategies.json 一致"
+    ],
+    "passes": false,
+    "depends_on": [1]
+  },
+  {
+    "id": 45,
+    "module": "backtest",
+    "prd_id": "FR-05",
+    "category": "functional",
+    "description": "回测日期范围选择器限制结束日期 >= 开始日期",
+    "steps": [
+      "Step 1: 访问回测页面",
+      "Step 2: 设置开始日期为 2024-06-01",
+      "Step 3: 尝试设置结束日期为 2024-05-01（早于开始日期）",
+      "Step 4: 验证表单校验拒绝此设置或结束日期选择器禁用早于开始的日期"
+    ],
+    "passes": false,
+    "depends_on": [44]
+  },
+  {
+    "id": 46,
+    "module": "backtest",
+    "prd_id": "FR-05",
+    "category": "functional",
+    "description": "回测参数表单有合理默认值（与 BacktestConfig 一致）",
+    "steps": [
+      "Step 1: 访问回测页面",
+      "Step 2: 验证初始资金默认 100000",
+      "Step 3: 验证最大持仓数默认 5",
+      "Step 4: 验证单只仓位比例默认 0.2",
+      "Step 5: 验证持仓天数默认 5",
+      "Step 6: 验证止损比例默认 0（禁用）",
+      "Step 7: 验证止盈比例默认 0（禁用）"
+    ],
+    "passes": false,
+    "depends_on": [44]
+  },
+  {
+    "id": 47,
+    "module": "backtest",
+    "prd_id": "FR-05",
+    "category": "functional",
+    "description": "回测参数校验：初始资金 > 0，仓位比例 0~1，持仓天数 >= 1",
+    "steps": [
+      "Step 1: 输入初始资金为 0 或负数，验证表单报错",
+      "Step 2: 输入仓位比例为 1.5，验证表单报错",
+      "Step 3: 输入持仓天数为 0，验证表单报错",
+      "Step 4: 输入合法参数，验证表单通过"
+    ],
+    "passes": false,
+    "depends_on": [46]
+  },
+  {
+    "id": 48,
+    "module": "backtest",
+    "prd_id": "FR-05",
+    "category": "functional",
+    "description": "高级参数折叠面板展示所选策略的参数 schema",
+    "steps": [
+      "Step 1: 选择 bbi_kdj 策略",
+      "Step 2: 点击展开「高级参数」折叠面板",
+      "Step 3: 验证面板从 GET /api/strategies/bbi_kdj/schema 获取参数定义",
+      "Step 4: 验证每个参数根据 type 渲染为对应控件（float→数字框，bool→开关）",
+      "Step 5: 验证默认值为策略当前配置值"
+    ],
+    "passes": false,
+    "depends_on": [44]
+  },
+  {
+    "id": 49,
+    "module": "backtest",
+    "prd_id": "FR-05",
+    "category": "functional",
+    "description": "POST /api/backtest/run 提交回测任务返回 task_id",
+    "steps": [
+      "Step 1: 发送 POST /api/backtest/run，包含策略、日期范围、参数",
+      "Step 2: 验证响应状态码 200",
+      "Step 3: 验证响应包含 task_id（UUID v4 格式）",
+      "Step 4: 验证响应包含 status 为 pending"
+    ],
+    "passes": false,
+    "depends_on": [1]
+  },
+  {
+    "id": 50,
+    "module": "backtest",
+    "prd_id": "FR-05",
+    "category": "functional",
+    "description": "通过 SSE GET /api/backtest/status/{task_id} 订阅回测任务状态推送",
+    "steps": [
+      "Step 1: 提交回测任务获取 task_id",
+      "Step 2: 连接 SSE GET /api/backtest/status/{task_id}",
+      "Step 3: 验证收到 status=running 事件和 elapsed_seconds",
+      "Step 4: 验证回测完成后收到 status=completed 事件"
+    ],
+    "passes": false,
+    "depends_on": [49]
+  },
+  {
+    "id": 51,
+    "module": "backtest",
+    "prd_id": "FR-05",
+    "category": "functional",
+    "description": "回测执行期间界面显示 spinner + 已耗时计时器，按钮禁用不可重复提交",
+    "steps": [
+      "Step 1: 点击「开始回测」按钮",
+      "Step 2: 验证按钮进入 loading 状态（显示 spinner）",
+      "Step 3: 验证界面显示已耗时计时器秒数递增",
+      "Step 4: 验证按钮处于禁用状态不可再次点击",
+      "Step 5: 验证回测完成后 spinner 消失"
+    ],
+    "passes": false,
+    "depends_on": [50]
+  },
+  {
+    "id": 52,
+    "module": "backtest",
+    "prd_id": "FR-05",
+    "category": "functional",
+    "description": "同一时间最多 1 个回测任务，重复提交返回 HTTP 409",
+    "steps": [
+      "Step 1: 提交第一个回测任务",
+      "Step 2: 在第一个任务运行中再次提交回测",
+      "Step 3: 验证返回 HTTP 409",
+      "Step 4: 验证响应 message 包含「当前有回测任务正在运行」"
+    ],
+    "passes": false,
+    "depends_on": [49]
+  },
+  {
+    "id": 53,
+    "module": "backtest",
+    "prd_id": "FR-05",
+    "category": "functional",
+    "description": "回测完成后结果自动保存到 output/backtest/ 并自动展示结果",
+    "steps": [
+      "Step 1: 提交并等待回测完成",
+      "Step 2: 验证 output/backtest/ 目录生成新 JSON 文件",
+      "Step 3: 验证文件名格式为 {strategy}_{start}_{end}.json",
+      "Step 4: 验证前端自动跳转到结果展示页"
+    ],
+    "passes": false,
+    "depends_on": [50]
+  },
+  {
+    "id": 54,
+    "module": "backtest",
+    "prd_id": "FR-05",
+    "category": "functional",
+    "description": "策略参数临时覆盖通过 strategy_params 传递，不修改 strategies.json",
+    "steps": [
+      "Step 1: 在高级参数面板修改 j_threshold 为 -10",
+      "Step 2: 提交回测",
+      "Step 3: 验证回测请求 body 包含 strategy_params 字段",
+      "Step 4: 验证回测完成后 configs/strategies.json 未被修改"
+    ],
+    "passes": false,
+    "depends_on": [48, 49]
+  },
+  {
+    "id": 55,
+    "module": "backtest",
+    "prd_id": "FR-05",
+    "category": "functional",
+    "description": "数据同步期间回测按钮禁用并显示提示",
+    "steps": [
+      "Step 1: 触发数据同步 POST /api/data/sync",
+      "Step 2: 在同步进行中访问回测页面",
+      "Step 3: 验证「开始回测」按钮禁用",
+      "Step 4: 验证显示提示「数据同步中，请等待完成」"
+    ],
+    "passes": false,
+    "depends_on": [49]
+  },
+  {
+    "id": 56,
+    "module": "backtest-history",
+    "prd_id": "FR-05b",
+    "category": "functional",
+    "description": "GET /api/backtest/history 返回历史回测记录列表，含策略名、区间、收益率、回撤、执行时间",
+    "steps": [
+      "Step 1: 确保 output/backtest/ 存在多个回测结果文件",
+      "Step 2: 调用 GET /api/backtest/history",
+      "Step 3: 验证返回列表包含所有回测记录",
+      "Step 4: 验证每条记录含 strategy、period、total_return、max_drawdown、generated_at"
+    ],
+    "passes": false,
+    "depends_on": [53]
+  },
+  {
+    "id": 57,
+    "module": "backtest-history",
+    "prd_id": "FR-05b",
+    "category": "functional",
+    "description": "历史回测列表支持按策略名称筛选",
+    "steps": [
+      "Step 1: 访问回测历史列表",
+      "Step 2: 选择按 bbi_kdj 策略筛选",
+      "Step 3: 验证列表仅显示 bbi_kdj 策略的回测记录",
+      "Step 4: 清除筛选验证显示全部记录"
+    ],
+    "passes": false,
+    "depends_on": [56]
+  },
+  {
+    "id": 58,
+    "module": "backtest-history",
+    "prd_id": "FR-05b",
+    "category": "functional",
+    "description": "历史回测列表支持按执行时间排序（默认最新在前）",
+    "steps": [
+      "Step 1: 确保存在多条不同时间的回测记录",
+      "Step 2: 验证默认按执行时间降序排列（最新在前）",
+      "Step 3: 点击排序按钮切换为升序",
+      "Step 4: 验证列表按执行时间升序排列"
+    ],
+    "passes": false,
+    "depends_on": [56]
+  },
+  {
+    "id": 59,
+    "module": "backtest-history",
+    "prd_id": "FR-05b",
+    "category": "functional",
+    "description": "DELETE /api/backtest/{id} 删除回测记录，前端有二次确认对话框",
+    "steps": [
+      "Step 1: 在回测历史列表中点击某条记录的删除按钮",
+      "Step 2: 验证弹出二次确认对话框",
+      "Step 3: 点击确认删除",
+      "Step 4: 验证 output/backtest/ 中对应 JSON 和 HTML 文件被删除",
+      "Step 5: 验证列表自动刷新，该记录消失"
+    ],
+    "passes": false,
+    "depends_on": [56]
+  },
+  {
+    "id": 60,
+    "module": "backtest-history",
+    "prd_id": "FR-05b",
+    "category": "functional",
+    "description": "output/backtest/ 为空时显示「暂无历史回测记录」",
+    "steps": [
+      "Step 1: 确保 output/backtest/ 目录为空",
+      "Step 2: 访问回测历史页面",
+      "Step 3: 验证显示「暂无历史回测记录」提示"
+    ],
+    "passes": false,
+    "depends_on": [56]
+  },
+  {
+    "id": 61,
+    "module": "backtest-history",
+    "prd_id": "FR-05b",
+    "category": "functional",
+    "description": "JSON 文件格式异常时列表标记为「数据损坏」，仍可删除",
+    "steps": [
+      "Step 1: 在 output/backtest/ 放置一个内容损坏的 JSON 文件",
+      "Step 2: 访问回测历史列表",
+      "Step 3: 验证该条目标记为「数据损坏」",
+      "Step 4: 验证仍可点击删除该条目"
+    ],
+    "passes": false,
+    "depends_on": [56]
+  },
+  {
+    "id": 62,
+    "module": "backtest-result",
+    "prd_id": "FR-06",
+    "category": "functional",
+    "description": "回测结果绩效指标卡片展示 11 个指标，与 BacktestMetrics 一致",
+    "steps": [
+      "Step 1: 查看回测结果页面",
+      "Step 2: 验证显示总收益率、年化收益率、胜率、最大回撤、夏普比率",
+      "Step 3: 验证显示盈亏比、总交易次数、盈利次数、亏损次数",
+      "Step 4: 验证显示平均每笔收益率、平均持仓天数",
+      "Step 5: 验证数值与后端返回的 metrics 字段一致"
+    ],
+    "passes": false,
+    "depends_on": [53]
+  },
+  {
+    "id": 63,
+    "module": "backtest-result",
+    "prd_id": "FR-06",
+    "category": "functional",
+    "description": "权益曲线图交互式展示，支持缩放和 hover 查看日期与净值",
+    "steps": [
+      "Step 1: 查看回测结果页面的权益曲线图",
+      "Step 2: 验证 hover 某个点时显示日期和净值",
+      "Step 3: 验证支持鼠标滚轮缩放（zoom）",
+      "Step 4: 验证支持拖拽平移（pan）",
+      "Step 5: 验证曲线数据与后端返回的 equity_curve 一致"
+    ],
+    "passes": false,
+    "depends_on": [53]
+  },
+  {
+    "id": 64,
+    "module": "backtest-result",
+    "prd_id": "FR-06",
+    "category": "functional",
+    "description": "回撤曲线图与权益曲线时间轴对齐，由前端根据 equity_curve 计算",
+    "steps": [
+      "Step 1: 查看回测结果页面的回撤曲线图",
+      "Step 2: 验证回撤曲线时间轴与权益曲线完全对齐",
+      "Step 3: 验证回撤计算公式正确：drawdown = (equity - peak) / peak",
+      "Step 4: 验证最大回撤值与指标卡片中的 max_drawdown 一致"
+    ],
+    "passes": false,
+    "depends_on": [63]
+  },
+  {
+    "id": 65,
+    "module": "backtest-result",
+    "prd_id": "FR-06",
+    "category": "functional",
+    "description": "月度收益热力图以年份×月份矩阵展示，颜色红亏绿盈",
+    "steps": [
+      "Step 1: 查看回测结果页面的月度收益热力图",
+      "Step 2: 验证热力图以年份为行、月份为列",
+      "Step 3: 验证月度收益率 = 月末净值 / 月初净值 - 1",
+      "Step 4: 验证亏损月份为红色系，盈利月份为绿色系，零收益为灰色",
+      "Step 5: 验证跨年回测显示多行（每行一年）"
+    ],
+    "passes": false,
+    "depends_on": [53]
+  },
+  {
+    "id": 66,
+    "module": "backtest-result",
+    "prd_id": "FR-06",
+    "category": "functional",
+    "description": "交易明细表支持按收益率、日期、持仓天数排序，支持筛选盈利/亏损",
+    "steps": [
+      "Step 1: 查看回测结果页面的交易明细表",
+      "Step 2: 点击收益率列头验证排序切换",
+      "Step 3: 点击日期列头验证排序",
+      "Step 4: 使用筛选下拉选择「仅盈利」验证只显示盈利交易",
+      "Step 5: 选择「仅亏损」验证只显示亏损交易"
+    ],
+    "passes": false,
+    "depends_on": [53]
+  },
+  {
+    "id": 67,
+    "module": "backtest-result",
+    "prd_id": "FR-06",
+    "category": "functional",
+    "description": "回测期间无任何交易时显示「回测期间未产生交易」提示",
+    "steps": [
+      "Step 1: 查看一个无交易产生的回测结果",
+      "Step 2: 验证绩效指标显示 0 交易",
+      "Step 3: 验证交易明细区域显示「回测期间未产生交易」",
+      "Step 4: 验证权益曲线为平直线"
+    ],
+    "passes": false,
+    "depends_on": [62]
+  },
+  {
+    "id": 68,
+    "module": "backtest-result",
+    "prd_id": "FR-06",
+    "category": "style",
+    "description": "绩效指标卡片以网格布局排列，盈利指标绿色，亏损指标红色",
+    "steps": [
+      "Step 1: 查看回测结果页面的绩效卡片区域",
+      "Step 2: 验证卡片以网格布局排列",
+      "Step 3: 验证正收益率数值为绿色",
+      "Step 4: 验证负收益率/回撤数值为红色"
+    ],
+    "passes": false,
+    "depends_on": [62]
+  },
+  {
+    "id": 69,
+    "module": "backtest-compare",
+    "prd_id": "FR-07",
+    "category": "functional",
+    "description": "POST /api/backtest/compare 接受 2~4 个回测 ID，返回对比数据",
+    "steps": [
+      "Step 1: 发送 POST /api/backtest/compare，body 包含 2 个回测 id",
+      "Step 2: 验证响应状态码 200",
+      "Step 3: 验证响应包含各回测的 equity_curve 和 metrics",
+      "Step 4: 发送超过 4 个 id，验证返回 422 错误"
+    ],
+    "passes": false,
+    "depends_on": [53]
+  },
+  {
+    "id": 70,
+    "module": "backtest-compare",
+    "prd_id": "FR-07",
+    "category": "functional",
+    "description": "对比页面权益曲线叠加图中每条曲线颜色不同，有图例标注",
+    "steps": [
+      "Step 1: 勾选 2 个回测结果进入对比页面",
+      "Step 2: 验证同一图表中显示 2 条权益曲线",
+      "Step 3: 验证每条曲线颜色不同",
+      "Step 4: 验证图例标注包含策略名 + 日期范围"
+    ],
+    "passes": false,
+    "depends_on": [69]
+  },
+  {
+    "id": 71,
+    "module": "backtest-compare",
+    "prd_id": "FR-07",
+    "category": "functional",
+    "description": "指标对比表并列展示各回测核心指标，高亮每个指标的最优值",
+    "steps": [
+      "Step 1: 查看对比页面的指标对比表",
+      "Step 2: 验证表格列为各个回测，行为各项指标",
+      "Step 3: 验证每行中最优值（如最高收益率、最低回撤）以绿色背景高亮",
+      "Step 4: 验证指标值正确"
+    ],
+    "passes": false,
+    "depends_on": [69]
+  },
+  {
+    "id": 72,
+    "module": "backtest-compare",
+    "prd_id": "FR-07",
+    "category": "functional",
+    "description": "勾选少于 2 个时「对比分析」按钮禁用，超过 4 个时 Toast 提示",
+    "steps": [
+      "Step 1: 在历史列表中仅勾选 1 个记录",
+      "Step 2: 验证「对比分析」按钮处于禁用状态",
+      "Step 3: 勾选第 2 个记录，验证按钮变为可用",
+      "Step 4: 勾选第 5 个记录，验证 Toast 提示「最多支持 4 个结果对比」"
+    ],
+    "passes": false,
+    "depends_on": [56]
+  },
+  {
+    "id": 73,
+    "module": "backtest-compare",
+    "prd_id": "FR-07",
+    "category": "functional",
+    "description": "对比的回测日期范围不同时，各自以自身时间范围绘制曲线",
+    "steps": [
+      "Step 1: 选择日期范围不同的 2 个回测进行对比",
+      "Step 2: 验证每条曲线以各自的开始和结束日期绘制",
+      "Step 3: 验证 X 轴覆盖所有回测的时间范围并集"
+    ],
+    "passes": false,
+    "depends_on": [70]
+  },
+  {
+    "id": 74,
+    "module": "strategy-config",
+    "prd_id": "FR-08",
+    "category": "functional",
+    "description": "GET /api/strategies 返回所有策略配置，与 configs/strategies.json 一致",
+    "steps": [
+      "Step 1: 调用 GET /api/strategies",
+      "Step 2: 验证响应包含所有策略",
+      "Step 3: 验证每个策略含 name、enabled、params 字段",
+      "Step 4: 验证内容与 configs/strategies.json 文件一致"
+    ],
+    "passes": false,
+    "depends_on": [1]
+  },
+  {
+    "id": 75,
+    "module": "strategy-config",
+    "prd_id": "FR-08",
+    "category": "functional",
+    "description": "策略配置页面以卡片形式展示每个策略，含启用/禁用开关",
+    "steps": [
+      "Step 1: 访问策略配置页面",
+      "Step 2: 验证每个策略以卡片形式展示",
+      "Step 3: 验证每个卡片包含策略名称、描述",
+      "Step 4: 验证启用/禁用开关状态与 enabled 字段一致"
+    ],
+    "passes": false,
+    "depends_on": [74]
+  },
+  {
+    "id": 76,
+    "module": "strategy-config",
+    "prd_id": "FR-08",
+    "category": "functional",
+    "description": "GET /api/strategies/{name}/schema 返回策略参数 schema 定义",
+    "steps": [
+      "Step 1: 调用 GET /api/strategies/bbi_kdj/schema",
+      "Step 2: 验证响应包含各参数的 type、min、max、step、default、description",
+      "Step 3: 验证 float 类型参数含 min/max/step",
+      "Step 4: 验证 bool 类型参数含 default"
+    ],
+    "passes": false,
+    "depends_on": [74]
+  },
+  {
+    "id": 77,
+    "module": "strategy-config",
+    "prd_id": "FR-08",
+    "category": "functional",
+    "description": "策略参数根据 schema 渲染为对应表单控件",
+    "steps": [
+      "Step 1: 访问策略配置页面，展开某策略的参数区域",
+      "Step 2: 验证 float 类型参数渲染为数字输入框",
+      "Step 3: 验证 bool 类型参数渲染为开关",
+      "Step 4: 验证 int 类型参数不接受小数输入",
+      "Step 5: 验证 object 类型（如 B1_params）渲染为可折叠子表单"
+    ],
+    "passes": false,
+    "depends_on": [76]
+  },
+  {
+    "id": 78,
+    "module": "strategy-config",
+    "prd_id": "FR-08",
+    "category": "functional",
+    "description": "PUT /api/strategies/{name} 保存策略配置，JSON 文件正确更新",
+    "steps": [
+      "Step 1: 修改 bbi_kdj 的 enabled 为 false",
+      "Step 2: 修改 j_threshold 参数值",
+      "Step 3: 点击保存",
+      "Step 4: 验证 configs/strategies.json 中 bbi_kdj 的 enabled 和 params 正确更新",
+      "Step 5: 验证 JSON 文件格式保持不变（缩进 2 空格）"
+    ],
+    "passes": false,
+    "depends_on": [75]
+  },
+  {
+    "id": 79,
+    "module": "strategy-config",
+    "prd_id": "FR-08",
+    "category": "functional",
+    "description": "参数输入超出 schema 定义范围时表单即时校验并显示红色错误提示",
+    "steps": [
+      "Step 1: 将 j_threshold 输入为 200（超过 max: 100）",
+      "Step 2: 验证输入框标红",
+      "Step 3: 验证显示提示信息含合法范围",
+      "Step 4: 验证保存按钮禁用直到修正"
+    ],
+    "passes": false,
+    "depends_on": [77]
+  },
+  {
+    "id": 80,
+    "module": "strategy-config",
+    "prd_id": "FR-08",
+    "category": "functional",
+    "description": "保存成功后界面显示成功 Toast 提示",
+    "steps": [
+      "Step 1: 修改一个策略参数并保存",
+      "Step 2: 验证保存成功后界面右上角显示成功 Toast",
+      "Step 3: 验证 Toast 几秒后自动消失"
+    ],
+    "passes": false,
+    "depends_on": [78]
+  },
+  {
+    "id": 81,
+    "module": "strategy-config",
+    "prd_id": "FR-08",
+    "category": "functional",
+    "description": "有任务运行时保存按钮旁显示提示「配置修改不影响正在执行的任务」",
+    "steps": [
+      "Step 1: 触发一个回测任务",
+      "Step 2: 在回测运行期间访问策略配置页面",
+      "Step 3: 验证保存按钮旁显示提示「当前有任务正在运行，配置修改不影响正在执行的任务」"
+    ],
+    "passes": false,
+    "depends_on": [75, 49]
+  },
+  {
+    "id": 82,
+    "module": "data-management",
+    "prd_id": "FR-09",
+    "category": "functional",
+    "description": "GET /api/data/status 返回各数据类型同步状态（kline/weekly/index/financial/sector/mktcap）",
+    "steps": [
+      "Step 1: 调用 GET /api/data/status",
+      "Step 2: 验证响应包含 kline、weekly、index、financial、sector、mktcap 字段",
+      "Step 3: 验证每个字段含 synced、count、latest_date",
+      "Step 4: 验证响应包含 latest_trading_date 字段"
+    ],
+    "passes": false,
+    "depends_on": [1]
+  },
+  {
+    "id": 83,
+    "module": "data-management",
+    "prd_id": "FR-09",
+    "category": "functional",
+    "description": "数据管理页面展示各数据类型的统计信息（覆盖股票数、最新日期等）",
+    "steps": [
+      "Step 1: 访问数据管理页面",
+      "Step 2: 验证显示日 K 线覆盖股票数和最新日期",
+      "Step 3: 验证显示周 K 线覆盖股票数和最新日期",
+      "Step 4: 验证显示指数、财务、板块、市值数据的状态",
+      "Step 5: 验证统计数据与 data/meta/data_status.json 一致"
+    ],
+    "passes": false,
+    "depends_on": [82]
+  },
+  {
+    "id": 84,
+    "module": "data-management",
+    "prd_id": "FR-09",
+    "category": "functional",
+    "description": "data/ 目录不存在时所有状态显示「未初始化」而非报错",
+    "steps": [
+      "Step 1: 确保 data/ 目录不存在",
+      "Step 2: 访问数据管理页面",
+      "Step 3: 验证所有数据类型显示「未初始化」或「未同步」",
+      "Step 4: 验证页面无 JS 错误"
+    ],
+    "passes": false,
+    "depends_on": [82]
+  },
+  {
+    "id": 85,
+    "module": "data-management",
+    "prd_id": "FR-09",
+    "category": "functional",
+    "description": "data_status.json 缓存不存在时触发后台扫描并生成缓存",
+    "steps": [
+      "Step 1: 确保 data/ 有数据但 data/meta/data_status.json 不存在",
+      "Step 2: 调用 GET /api/data/status",
+      "Step 3: 验证接口正常返回数据状态",
+      "Step 4: 验证 data/meta/data_status.json 被自动创建"
+    ],
+    "passes": false,
+    "depends_on": [82]
+  },
+  {
+    "id": 86,
+    "module": "data-management",
+    "prd_id": "FR-10",
+    "category": "functional",
+    "description": "POST /api/data/sync 触发全量数据同步",
+    "steps": [
+      "Step 1: 发送 POST /api/data/sync（sync_type=all）",
+      "Step 2: 验证响应为 SSE 流",
+      "Step 3: 验证 SSE 事件包含当前阶段名称和已耗时",
+      "Step 4: 验证同步完成后 SSE 流关闭"
+    ],
+    "passes": false,
+    "depends_on": [82]
+  },
+  {
+    "id": 87,
+    "module": "data-management",
+    "prd_id": "FR-10",
+    "category": "functional",
+    "description": "数据同步期间界面显示实时进度（当前阶段 + 已耗时），按钮禁用防重复触发",
+    "steps": [
+      "Step 1: 点击「一键同步」按钮",
+      "Step 2: 验证按钮变为禁用状态",
+      "Step 3: 验证界面显示当前同步阶段名称",
+      "Step 4: 验证显示已耗时计时器",
+      "Step 5: 尝试再次点击验证不会触发重复同步"
+    ],
+    "passes": false,
+    "depends_on": [86]
+  },
+  {
+    "id": 88,
+    "module": "data-management",
+    "prd_id": "FR-10",
+    "category": "functional",
+    "description": "同步完成后自动刷新数据状态卡片并更新 data_status.json 缓存",
+    "steps": [
+      "Step 1: 记录同步前的数据状态",
+      "Step 2: 执行数据同步并等待完成",
+      "Step 3: 验证页面数据状态卡片自动刷新为最新",
+      "Step 4: 验证 data/meta/data_status.json 的 updated_at 已更新"
+    ],
+    "passes": false,
+    "depends_on": [86]
+  },
+  {
+    "id": 89,
+    "module": "data-management",
+    "prd_id": "FR-10",
+    "category": "functional",
+    "description": "同步期间选股页面和回测页面的执行按钮禁用并提示",
+    "steps": [
+      "Step 1: 触发数据同步",
+      "Step 2: 在同步期间访问选股页面，验证「开始选股」按钮禁用",
+      "Step 3: 访问回测页面，验证「开始回测」按钮禁用",
+      "Step 4: 验证两处均显示「数据同步中，请等待完成」提示",
+      "Step 5: 同步完成后验证按钮恢复可用"
+    ],
+    "passes": false,
+    "depends_on": [86, 24, 49]
+  },
+  {
+    "id": 90,
+    "module": "data-management",
+    "prd_id": "FR-10",
+    "category": "functional",
+    "description": "同步期间用户可继续浏览其他页面（不阻塞 UI）",
+    "steps": [
+      "Step 1: 触发数据同步",
+      "Step 2: 在同步进行中切换到仪表板页面",
+      "Step 3: 验证仪表板正常加载和交互",
+      "Step 4: 切换到策略配置页面验证正常加载"
+    ],
+    "passes": false,
+    "depends_on": [86]
+  },
+  {
+    "id": 91,
+    "module": "data-management",
+    "prd_id": "FR-10",
+    "category": "functional",
+    "description": "网络不可用时同步失败显示错误信息及失败原因",
+    "steps": [
+      "Step 1: 模拟网络不可用状态",
+      "Step 2: 点击「一键同步」",
+      "Step 3: 验证显示同步失败信息",
+      "Step 4: 验证包含具体失败原因（如网络连接超时）"
+    ],
+    "passes": false,
+    "depends_on": [86]
+  },
+  {
+    "id": 92,
+    "module": "data-management",
+    "prd_id": "FR-10",
+    "category": "functional",
+    "description": "关闭页面重新打开后，通过 GET /api/data/sync/status 恢复同步进行中的状态",
+    "steps": [
+      "Step 1: 触发数据同步",
+      "Step 2: 在同步进行中关闭浏览器标签页",
+      "Step 3: 重新打开数据管理页面",
+      "Step 4: 验证页面通过 GET /api/data/sync/status 检测到同步仍在进行",
+      "Step 5: 验证页面恢复显示同步进度"
+    ],
+    "passes": false,
+    "depends_on": [86]
+  },
+  {
+    "id": 93,
+    "module": "data-management",
+    "prd_id": "FR-10",
+    "category": "style",
+    "description": "数据管理页面各数据类型以卡片形式排列，同步进度 UI 清晰",
+    "steps": [
+      "Step 1: 访问数据管理页面",
+      "Step 2: 验证各数据类型以卡片形式展示",
+      "Step 3: 验证同步进行中有明确的进度区域",
+      "Step 4: 验证「一键同步」按钮位置醒目"
+    ],
+    "passes": false,
+    "depends_on": [83]
+  },
+  {
+    "id": 94,
+    "module": "backend-test",
+    "prd_id": "FR-11",
+    "category": "functional",
+    "description": "仪表板 API 集成测试：GET /api/dashboard/overview 正常响应和无数据响应",
+    "steps": [
+      "Step 1: 使用 pytest + httpx AsyncClient 编写测试",
+      "Step 2: 测试正常数据场景返回 200 和完整字段",
+      "Step 3: 测试无数据场景（data/ 为空）返回 200 和空状态字段",
+      "Step 4: 验证 pytest web/backend/tests/ -v 通过"
+    ],
+    "passes": false,
+    "depends_on": [10]
+  },
+  {
+    "id": 95,
+    "module": "backend-test",
+    "prd_id": "FR-11",
+    "category": "functional",
+    "description": "选股 API 集成测试：POST /api/selection/run 参数校验、正常执行、无数据错误",
+    "steps": [
+      "Step 1: 测试正常选股请求返回 200 和结果",
+      "Step 2: 测试缺少 strategies 参数返回 422",
+      "Step 3: 测试数据未同步时返回 404 DATA_NOT_FOUND",
+      "Step 4: 测试同步进行中返回 409 SYNC_IN_PROGRESS"
+    ],
+    "passes": false,
+    "depends_on": [24]
+  },
+  {
+    "id": 96,
+    "module": "backend-test",
+    "prd_id": "FR-11",
+    "category": "functional",
+    "description": "回测 API 集成测试：任务创建、状态查询、结果获取",
+    "steps": [
+      "Step 1: 测试 POST /api/backtest/run 返回 task_id",
+      "Step 2: 测试 GET /api/backtest/status/{task_id} 返回 SSE 流",
+      "Step 3: 测试 GET /api/backtest/{id} 获取回测详细结果",
+      "Step 4: 测试重复提交返回 409 BACKTEST_IN_PROGRESS"
+    ],
+    "passes": false,
+    "depends_on": [49]
+  },
+  {
+    "id": 97,
+    "module": "backend-test",
+    "prd_id": "FR-11",
+    "category": "functional",
+    "description": "策略 API 集成测试：GET 列表、GET schema、PUT 更新、参数校验失败",
+    "steps": [
+      "Step 1: 测试 GET /api/strategies 返回完整策略列表",
+      "Step 2: 测试 GET /api/strategies/bbi_kdj/schema 返回参数 schema",
+      "Step 3: 测试 PUT /api/strategies/bbi_kdj 正常更新",
+      "Step 4: 测试 PUT 不存在的策略名返回 404 STRATEGY_NOT_FOUND"
+    ],
+    "passes": false,
+    "depends_on": [74]
+  },
+  {
+    "id": 98,
+    "module": "backend-test",
+    "prd_id": "FR-11",
+    "category": "functional",
+    "description": "数据管理 API 集成测试：GET 状态、POST 同步触发、状态查询",
+    "steps": [
+      "Step 1: 测试 GET /api/data/status 返回各数据类型状态",
+      "Step 2: 测试 POST /api/data/sync 触发同步",
+      "Step 3: 测试 GET /api/data/sync/status 查询同步状态",
+      "Step 4: 验证所有测试不依赖网络和真实市场数据（使用 fixtures）"
+    ],
+    "passes": false,
+    "depends_on": [82]
+  },
+  {
+    "id": 99,
+    "module": "frontend-e2e",
+    "prd_id": "FR-12",
+    "category": "functional",
+    "description": "e2e 测试：完整选股流程（打开页面→选策略→执行→验证结果）",
+    "steps": [
+      "Step 1: 使用 Playwright 打开选股页面",
+      "Step 2: 选择 bbi_kdj 策略",
+      "Step 3: 点击「开始选股」按钮",
+      "Step 4: 等待结果展示",
+      "Step 5: 验证结果列表中有股票信息"
+    ],
+    "passes": false,
+    "depends_on": [34]
+  },
+  {
+    "id": 100,
+    "module": "frontend-e2e",
+    "prd_id": "FR-12",
+    "category": "functional",
+    "description": "e2e 测试：完整回测流程（配置参数→提交→等待→验证结果图表）",
+    "steps": [
+      "Step 1: 使用 Playwright 打开回测页面",
+      "Step 2: 选择策略、设置日期范围",
+      "Step 3: 点击「开始回测」",
+      "Step 4: 等待回测完成（通过 SSE mock）",
+      "Step 5: 验证权益曲线图和绩效指标显示"
+    ],
+    "passes": false,
+    "depends_on": [62]
+  },
+  {
+    "id": 101,
+    "module": "frontend-e2e",
+    "prd_id": "FR-12",
+    "category": "functional",
+    "description": "e2e 测试：策略配置修改保存后刷新页面验证持久化",
+    "steps": [
+      "Step 1: 打开策略配置页面",
+      "Step 2: 修改某策略参数并保存",
+      "Step 3: 刷新页面",
+      "Step 4: 验证修改后的值持久化成功"
+    ],
+    "passes": false,
+    "depends_on": [78]
+  },
+  {
+    "id": 102,
+    "module": "frontend-e2e",
+    "prd_id": "FR-12",
+    "category": "functional",
+    "description": "e2e 测试：数据同步流程（点击同步→查看进度→验证完成状态）",
+    "steps": [
+      "Step 1: 打开数据管理页面",
+      "Step 2: 点击「一键同步」",
+      "Step 3: 验证进度展示出现",
+      "Step 4: 等待同步完成",
+      "Step 5: 验证数据状态更新"
+    ],
+    "passes": false,
+    "depends_on": [86]
+  },
+  {
+    "id": 103,
+    "module": "frontend-e2e",
+    "prd_id": "FR-12",
+    "category": "functional",
+    "description": "e2e 测试：回测结果对比（选择多个→对比→验证图表）",
+    "steps": [
+      "Step 1: 打开回测历史页面",
+      "Step 2: 勾选 2 个历史回测结果",
+      "Step 3: 点击「对比分析」",
+      "Step 4: 验证对比图表展示"
+    ],
+    "passes": false,
+    "depends_on": [69]
+  },
+  {
+    "id": 104,
+    "module": "frontend-e2e",
+    "prd_id": "FR-12",
+    "category": "functional",
+    "description": "e2e 测试：导航切换验证所有页面正确加载",
+    "steps": [
+      "Step 1: 依次点击仪表板、选股、回测、策略配置、数据管理导航项",
+      "Step 2: 验证每个页面正确加载无白屏",
+      "Step 3: 验证 URL 路由正确切换"
+    ],
+    "passes": false,
+    "depends_on": [1]
+  },
+  {
+    "id": 105,
+    "module": "error-handling",
+    "prd_id": "FR-01",
+    "category": "functional",
+    "description": "所有 API 错误响应使用统一 JSON 格式 {code, message, detail}",
+    "steps": [
+      "Step 1: 触发 422 错误（如参数校验失败），验证响应格式为 {code: 'VALIDATION_ERROR', message: '...'}",
+      "Step 2: 触发 404 错误（如策略不存在），验证响应格式为 {code: 'STRATEGY_NOT_FOUND', message: '...'}",
+      "Step 3: 触发 409 错误（如同步进行中），验证响应格式为 {code: 'SYNC_IN_PROGRESS', message: '...'}",
+      "Step 4: 验证所有错误响应的 message 为用户可读的中文描述"
+    ],
+    "passes": true,
+    "depends_on": [1]
+  },
+  {
+    "id": 106,
+    "module": "error-handling",
+    "prd_id": "FR-01",
+    "category": "functional",
+    "description": "HTTP 状态码映射正确：FileNotFoundError→404、ValueError→422、RuntimeError→500",
+    "steps": [
+      "Step 1: 触发数据文件不存在场景，验证返回 404",
+      "Step 2: 触发参数非法场景，验证返回 422",
+      "Step 3: 触发引擎运行错误场景，验证返回 500",
+      "Step 4: 验证错误日志记录到 stderr"
+    ],
+    "passes": true,
+    "depends_on": [1]
+  },
+  {
+    "id": 107,
+    "module": "error-handling",
+    "prd_id": "FR-01",
+    "category": "functional",
+    "description": "React Error Boundary 捕获组件渲染错误，显示「页面渲染异常，请刷新重试」+ 刷新按钮",
+    "steps": [
+      "Step 1: 模拟某组件抛出渲染错误",
+      "Step 2: 验证页面不会白屏",
+      "Step 3: 验证显示「页面渲染异常，请刷新重试」提示",
+      "Step 4: 验证「刷新」按钮可点击并刷新页面"
+    ],
+    "passes": true,
+    "depends_on": [1]
   }
 ]

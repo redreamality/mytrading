@@ -196,3 +196,24 @@
   - #29: 非交易日选股回退 + Toast 提示 (2/2 E2E passed: selection-trading-day.spec.ts + 5 单元测试)
 - Features remaining (passes: false): None — 全部 33 个功能验证通过！
 - Changed files: .lrm/implementation_plan.md, configs/strategies.json, src/mytrading/{backtest/engine,indicators/kdj,io_utils,market_data/*,strategies/*}.py, tests/*.py, web/backend/services/selection_service.py, web/backend/tests/test_selection.py, web/frontend/e2e/selection-trading-day.spec.ts, web/frontend/src/components/dashboard/EmptyDataGuide.tsx
+
+=== Iteration 11 ===
+- Feature: #34, #35, #39, #40, #105, #106, #107 - 选股结果展示 + K线API + 统一错误处理 + Error Boundary
+- Verdict: PASS (local)
+- Build: ✓ (pnpm install + pnpm build 成功，1145KB bundle，9.45s)
+- Lint: skipped (lint 命令为空数组)
+- Unit Tests: 232/232 passed (tests/: 141 passed, 3.70s; web/backend/tests/: 91 passed, 13.90s)
+- E2E Tests (targeted): 25/25 passed [selection-result.spec.ts (8), kline-api.spec.ts (8), error-handling.spec.ts (6), error-boundary.spec.ts (3)]
+- Regressions: None (已通过功能 #1-33 全量回归 E2E 85/85 passed，含 2 个单独重跑确认为并发超时非功能缺陷)
+- Status: 40/107 features passing (37.4%)
+- CI: pending (full E2E regression)
+- Features marked PASS (new):
+  - #34: 选股结果按策略分组展示 (8 E2E passed: selection-result.spec.ts)
+  - #35: 每只股票显示代码、名称、收盘价、涨跌幅 (6 E2E passed: selection-result.spec.ts)
+  - #39: GET /api/kline/{code} K线API含技术指标 (8 E2E passed: kline-api.spec.ts + 12 单元测试)
+  - #40: 无选股信号时显示提示 (1 E2E passed: selection-result.spec.ts)
+  - #105: API 统一错误响应格式 {code, message, detail} (6 E2E passed: error-handling.spec.ts + 9 单元测试)
+  - #106: HTTP 状态码映射正确 (6 E2E + 9 单元测试覆盖 404/422/500 映射)
+  - #107: React Error Boundary 捕获渲染错误 (3 E2E passed: error-boundary.spec.ts)
+- Features remaining (passes: false): #36-38, #41-43 (K线图UI交互), #44-55 (回测模块), #56-61 (回测历史), #62-68 (回测结果展示), #69-73 (回测对比), #74-81 (策略配置), #82-93 (数据管理), #94-104 (集成测试/E2E)
+- Changed files: web/backend/{exceptions.py, main.py, routers/kline.py, routers/selection.py, schemas/kline.py, services/kline_service.py, services/selection_service.py, services/dashboard_service.py, tests/test_error_handling.py, tests/test_kline.py, tests/test_selection.py}, web/frontend/{e2e/selection-result.spec.ts, e2e/kline-api.spec.ts, e2e/error-handling.spec.ts, e2e/error-boundary.spec.ts, src/App.tsx, src/pages/SelectionPage.tsx, package.json}, src/mytrading/{backtest/engine.py, indicators/kdj.py, io_utils.py, market_data/*.py, strategies/*.py}, tests/*.py, configs/strategies.json
