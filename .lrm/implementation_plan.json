@@ -1,43 +1,100 @@
 {
-  "plan_name": "最后 4 个功能冲刺 — 修复 BUG 达到 33/33 (100%)",
-  "target_features": [6, 15, 28, 29],
+  "plan_name": "选股结果展示 + K 线 API + 统一错误处理 — 冲刺 40/107 (37.4%)",
+  "target_features": [34, 35, 39, 40, 105, 106, 107],
   "steps": [
     {
       "step": 1,
-      "description": "修复 EmptyDataGuide testid 不透传到 DOM 的 BUG — 用 div 包裹 Result 组件，确保 data-testid 在 DOM 上 (#6 + #15)",
-      "files": ["web/frontend/src/components/dashboard/EmptyDataGuide.tsx"]
+      "description": "新建统一异常类 exceptions.py（#105 基础设施）",
+      "files": ["web/backend/exceptions.py"]
     },
     {
       "step": 2,
-      "description": "修复 cleanup_old_results() 改为基于目录名日期判断（而非 mtime），使清理逻辑与选股日期语义一致 (#28)",
-      "files": ["web/backend/services/selection_service.py"]
+      "description": "注册全局异常处理器到 main.py（#105, #106）",
+      "files": ["web/backend/main.py"]
     },
     {
       "step": 3,
-      "description": "适配 cleanup 单元测试 — 调整 test_old_files_deleted 和 test_empty_dirs_removed 使用日期目录格式",
-      "files": ["web/backend/tests/test_selection.py"]
+      "description": "重构选股路由错误处理，使用全局异常处理器（#105）",
+      "files": ["web/backend/routers/selection.py"]
     },
     {
       "step": 4,
-      "description": "修复 E2E 测试 — 将不存在的策略名 small_cap_growth 改为 bbi_kdj，改进 Toast 定位使用 .ant-message-notice-content (#29)",
-      "files": ["web/frontend/e2e/selection-trading-day.spec.ts"]
+      "description": "重构仪表板路由错误处理（#105）",
+      "files": ["web/backend/routers/dashboard.py"]
     },
     {
       "step": 5,
-      "description": "视需要微调 selection-cleanup.spec.ts E2E 测试增强确定性 (#28)",
-      "files": ["web/frontend/e2e/selection-cleanup.spec.ts"]
+      "description": "新建错误处理单元测试（#105, #106）",
+      "files": ["web/backend/tests/test_error_handling.py"]
     },
     {
       "step": 6,
-      "description": "验证: 前端构建 → 后端单元测试 → E2E 目标测试 → 全量回归",
+      "description": "新建 K 线数据模型 schemas/kline.py（#39）",
+      "files": ["web/backend/schemas/kline.py"]
+    },
+    {
+      "step": 7,
+      "description": "新建 K 线数据服务 kline_service.py，计算策略对应技术指标（#39）",
+      "files": ["web/backend/services/kline_service.py"]
+    },
+    {
+      "step": 8,
+      "description": "新建 K 线路由 routers/kline.py 并注册到 main.py（#39）",
+      "files": ["web/backend/routers/kline.py", "web/backend/main.py"]
+    },
+    {
+      "step": 9,
+      "description": "新建 K 线 API 单元测试（#39）",
+      "files": ["web/backend/tests/test_kline.py"]
+    },
+    {
+      "step": 10,
+      "description": "修改 selection_service.py 添加 _enrich_stock_picks() 丰富股票数据（#35）",
+      "files": ["web/backend/services/selection_service.py"]
+    },
+    {
+      "step": 11,
+      "description": "添加 _enrich_stock_picks 单元测试（#35）",
+      "files": ["web/backend/tests/test_selection.py"]
+    },
+    {
+      "step": 12,
+      "description": "修改 SelectionPage.tsx：策略分组展示 + 表格股票详情 + 无信号提示（#34, #35, #40）",
+      "files": ["web/frontend/src/pages/SelectionPage.tsx"]
+    },
+    {
+      "step": 13,
+      "description": "新建选股结果 E2E 测试 selection-result.spec.ts（#34, #35, #40）",
+      "files": ["web/frontend/e2e/selection-result.spec.ts"]
+    },
+    {
+      "step": 14,
+      "description": "新建 K 线 API E2E 测试 kline-api.spec.ts（#39）",
+      "files": ["web/frontend/e2e/kline-api.spec.ts"]
+    },
+    {
+      "step": 15,
+      "description": "新建错误处理 E2E 测试 error-handling.spec.ts（#105, #106）",
+      "files": ["web/frontend/e2e/error-handling.spec.ts"]
+    },
+    {
+      "step": 16,
+      "description": "新建 Error Boundary E2E 测试 error-boundary.spec.ts（#107）",
+      "files": ["web/frontend/e2e/error-boundary.spec.ts"]
+    },
+    {
+      "step": 17,
+      "description": "全量回归验证：后端单元测试 + 前端构建 + E2E 测试",
       "files": []
     }
   ],
-  "test_strategy": "Phase 1 后运行 dashboard-nodata E2E 验证 #6/#15；Phase 2 后运行 test_selection.py 单元测试和 selection-cleanup E2E 验证 #28；Phase 3 后运行 selection-trading-day E2E 验证 #29；最后全量回归（141 核心单元测试 + 后端单元测试 + 前端构建 + 全部 E2E）",
+  "test_strategy": "TDD 策略：先写后端单元测试验证 API 响应格式，再写 E2E 测试验证前端交互。K 线 API 使用 Mock CSV 数据。选股结果展示使用 Playwright route 拦截 Mock API。Error Boundary 使用测试专用路由触发渲染错误。全量回归确保已通过 33 功能不受影响。",
   "tech_decisions": [
-    "EmptyDataGuide 用 div 包裹而非修改 Ant Design Result 组件源码，保持项目一致的 data-testid 定位策略",
-    "cleanup 改为基于目录名 YYYYMMDD 日期判断，更符合业务语义（超过90天的选股结果 = 选股日期超90天），保留 mtime 作为非标准目录的 fallback",
-    "E2E 使用真实策略名 bbi_kdj，Toast 使用 .ant-message-notice-content 配合 filter({hasText}) 精准定位",
-    "不修改 playwright.config.ts，所有 spec 文件自动由 default project 处理"
+    "统一异常处理：使用 FastAPI exception_handler 注册全局处理器，而非在每个路由内 try/except",
+    "K 线 API 指标计算：复用 mytrading.indicators 已有函数（compute_bbi/compute_kdj/compute_dif），不重新实现",
+    "策略到指标映射：在 kline_service.py 中维护 STRATEGY_INDICATOR_MAP 字典，便于扩展",
+    "股票数据丰富化：在 selection_service.py 服务层加载 K 线 CSV 获取收盘价和涨跌幅，单只股票失败时 fallback",
+    "前端结果展示：使用 Ant Design Table 组件替代简单的 Typography.Text，支持列排序和着色",
+    "Error Boundary 测试：添加仅开发模式可用的 /__test-error 路由触发渲染错误"
   ]
 }
