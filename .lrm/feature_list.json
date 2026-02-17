@@ -537,7 +537,7 @@
       "Step 4: 验证 K 线数据加载完成后渲染蜡烛图",
       "Step 5: 再次点击验证面板收起"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [34]
   },
   {
@@ -552,7 +552,7 @@
       "Step 3: 验证副图区域显示 KDJ 三线 + DIF 线",
       "Step 4: 验证图表支持 hover 查看具体数值"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [36]
   },
   {
@@ -567,7 +567,7 @@
       "Step 3: 验证信号位置有向上箭头图标",
       "Step 4: 验证 hover 信号标注时显示信号日期信息"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [37]
   },
   {
@@ -611,7 +611,7 @@
       "Step 2: 验证详情面板显示「数据加载失败，点击重试」",
       "Step 3: 点击重试按钮验证重新发送请求"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [36]
   },
   {
@@ -625,7 +625,7 @@
       "Step 2: 验证 K 线图显示实际可用天数",
       "Step 3: 验证无补零或报错"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [36]
   },
   {
@@ -640,7 +640,7 @@
       "Step 3: 验证副图位于主图下方",
       "Step 4: 验证主图与副图之间有清晰视觉分隔"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [37]
   },
   {

@@ -231,3 +231,24 @@
 - CI: pending (full E2E regression)
 - Note: 本轮为核心模块变更的回归验证。变更涉及 strategies/base.py、bbi_kdj.py、indicators/kdj.py、backtest/engine.py、market_data/*.py、dashboard_service.py、前端依赖。所有 232 个单元测试和 76 个 E2E 测试全部通过，已有 40 个功能无回归。无新功能标记为通过（本轮变更为核心逻辑优化，非新功能实现）。
 - Changed files: configs/strategies.json, src/mytrading/{backtest/engine.py, indicators/kdj.py, io_utils.py, market_data/kline_fetch.py, market_data/provenance.py, market_data/scheduler.py, strategies/base.py, strategies/bbi_kdj.py}, tests/{test_fetch_performance.py, test_indicators.py, test_strategies.py}, web/backend/services/dashboard_service.py, web/frontend/{package.json, pnpm-lock.yaml}
+
+=== Iteration 13 ===
+- Feature: #36, #37, #38, #41, #42, #43 - K线图交互：展开面板、主副图布局、信号标注、加载失败重试、数据不足渲染
+- Verdict: PASS (local)
+- Build: ✓ (pnpm install + pnpm build 成功，2295.15KB bundle，13.57s)
+- Lint: skipped (lint 命令为空数组)
+- Unit Tests: 232/232 passed (tests/: 141 passed, 3.53s; web/backend/tests/: 91 passed, 13.32s)
+- E2E Tests (targeted): 26/26 passed [selection-kline.spec.ts (10), selection-result.spec.ts (8), kline-api.spec.ts (8)]
+- Regressions: None (已通过功能 #1-35, #39-40, #105-107 全量回归 E2E 60/60 passed，含 2 个单独重跑确认为并发超时非功能缺陷)
+  - 回归 E2E 详情: dashboard-api (5), dashboard-nodata (5), selection (10), selection-history (6), web-server (4), dashboard-style (2), dashboard-outdated (2), dashboard-cache (2), dashboard-perf (2), dashboard-grid (3), selection-execution (3), selection-cleanup (2), selection-trading-day (2), selection-nodata (3), error-handling (6), error-boundary (3) = 60 tests
+- Status: 46/107 features passing (43.0%)
+- CI: pending (full E2E regression)
+- Features marked PASS (new):
+  - #36: 点击股票展开 K 线详情面板 (3 E2E passed: selection-kline.spec.ts — 展开/收起/API请求验证)
+  - #37: K 线图主图+副图布局 (3 E2E passed: selection-kline.spec.ts — canvas渲染/主副图可见/策略参数)
+  - #38: K 线图信号标注 (1 E2E passed: selection-kline.spec.ts — 信号日期标注验证)
+  - #41: K 线数据加载失败显示重试 (2 E2E passed: selection-kline.spec.ts — 错误显示/重试按钮)
+  - #42: 数据不足 60 天正常渲染 (1 E2E passed: selection-kline.spec.ts — 20根K线渲染验证)
+  - #43: K 线图主图+副图分隔清晰 (与 #37 共用 E2E，主副图区域可见性验证)
+- Features remaining (passes: false): #44-55 (回测模块), #56-61 (回测历史), #62-68 (回测结果展示), #69-73 (回测对比), #74-81 (策略配置), #82-93 (数据管理), #94-104 (集成测试/E2E)
+- Changed files: src/mytrading/{backtest/engine.py, indicators/kdj.py, io_utils.py, market_data/*.py, strategies/*.py}, tests/*.py, web/frontend/{e2e/selection-kline.spec.ts, src/api/kline.ts, src/components/selection/KlineChart.tsx, src/components/selection/StockKlinePanel.tsx, src/pages/SelectionPage.tsx, src/types/kline.ts, package.json, pnpm-lock.yaml}, web/backend/services/dashboard_service.py, configs/strategies.json
