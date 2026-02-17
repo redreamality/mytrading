@@ -10,6 +10,7 @@ import { fetchStrategies, runSelection } from '../api/selection'
 import { fetchDashboardOverview } from '../api/dashboard'
 import { fetchSyncStatus } from '../api/data'
 import { useNavigate } from 'react-router-dom'
+import StockKlinePanel from '../components/selection/StockKlinePanel'
 
 function SelectionPage() {
   // 策略列表
@@ -337,6 +338,22 @@ function SelectionResults({ results }: { results: SelectionRunResponse }) {
     [results],
   )
 
+  // Feature #36: 展开行状态管理
+  const [expandedRows, setExpandedRows] = useState<Record<string, string[]>>({})
+
+  const handleRowExpand = (strategy: string, code: string) => {
+    setExpandedRows(prev => {
+      const current = prev[strategy] || []
+      const isExpanded = current.includes(code)
+      return {
+        ...prev,
+        [strategy]: isExpanded
+          ? current.filter(c => c !== code)
+          : [...current, code],
+      }
+    })
+  }
+
   if (totalSelected === 0) {
     return (
       <Alert
@@ -388,6 +405,22 @@ function SelectionResults({ results }: { results: SelectionRunResponse }) {
               rowKey="code"
               pagination={false}
               size="small"
+              expandable={{
+                expandedRowKeys: expandedRows[r.strategy] || [],
+                onExpand: (_expanded, record) => handleRowExpand(r.strategy, record.code),
+                expandedRowRender: (record) => (
+                  <StockKlinePanel
+                    code={record.code}
+                    strategy={r.strategy}
+                    visible={true}
+                  />
+                ),
+              }}
+              onRow={(record) => ({
+                onClick: () => handleRowExpand(r.strategy, record.code),
+                style: { cursor: 'pointer' },
+                'data-testid': `stock-row-${record.code}`,
+              })}
             />
           ) : (
             <Typography.Text type="secondary">该策略未选出股票</Typography.Text>
