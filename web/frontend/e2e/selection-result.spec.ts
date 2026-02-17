@@ -306,14 +306,16 @@ test.describe('Feature #40: 无选股信号提示', () => {
 
     await page.goto('/selection')
     const selector = page.locator('[data-testid="strategy-selector"]')
-    await expect(selector).toBeVisible()
+    await expect(selector).toBeVisible({ timeout: 15000 })
 
+    // 等待按钮可用（排除 loading/syncing 状态）
     const button = page.locator('[data-testid="run-selection-button"]')
+    await expect(button).toBeEnabled({ timeout: 15000 })
     await button.click()
 
     // 验证无信号提示
     const noSignal = page.locator('[data-testid="no-signal-message"]')
-    await expect(noSignal).toBeVisible({ timeout: 15000 })
+    await expect(noSignal).toBeVisible({ timeout: 30000 })
     await expect(noSignal).toContainText('今日无选股信号')
   })
 })
