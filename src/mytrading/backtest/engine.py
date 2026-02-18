@@ -466,6 +466,10 @@ class BacktestEngine:
         """
         运行回测
 
+        如果策略实现了 ``precompute_signals()`` 方法并返回非 None 信号表，
+        引擎会使用快速路径：将信号表转换为 ``date -> list[code]`` 索引，
+        逐日回测时直接查表替代调用 ``select()``。
+
         Parameters
         ----------
         strategy : StrategyBase
@@ -529,6 +533,15 @@ class BacktestEngine:
             risk_manager=risk_manager,
         )
 
+        # 尝试预计算信号（快速路径）
+        signal_table = strategy.precompute_signals(data, trading_days)
+        if signal_table is not None:
+            # 转换为 date -> list[code] 索引
+            date_to_codes: dict[date, list[str]] = {}
+            for code, dates in signal_table.items():
+                for d in dates:
+                    date_to_codes.setdefault(d, []).append(code)
+
         # 逐日回测
         for current_date in trading_days:
             ts_date = pd.Timestamp(current_date)
@@ -553,7 +566,10 @@ class BacktestEngine:
 
             # 2. 选股并买入
             if len(self.positions) < self.config.max_positions:
-                picks = strategy.select(ts_date, data)
+                if signal_table is not None:
+                    picks = date_to_codes.get(current_date, [])
+                else:
+                    picks = strategy.select(ts_date, data)
                 for code in picks:
                     if len(self.positions) >= self.config.max_positions:
                         break
