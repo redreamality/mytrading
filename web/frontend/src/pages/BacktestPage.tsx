@@ -1,5 +1,6 @@
 // ABOUTME: 回测页面组件，包含策略选择、日期范围、参数配置、表单校验和任务提交功能。
-// Features: #44(策略下拉), #45(日期范围), #46(默认值), #47(参数校验), #55(同步禁用)
+// Features: #44(策略下拉), #45(日期范围), #46(默认值), #47(参数校验), #48(高级参数),
+//           #51(Spinner+计时器), #54(参数覆盖), #55(同步禁用)
 
 import { useState, useEffect, useCallback } from 'react'
 import {
@@ -20,6 +21,7 @@ import type { Dayjs } from 'dayjs'
 import type { StrategyConfigItem, BacktestRunRequest, BacktestStatusEvent } from '../types/backtest'
 import { fetchStrategiesConfig, submitBacktest, subscribeBacktestStatus } from '../api/backtest'
 import { fetchSyncStatus } from '../api/data'
+import AdvancedParamsPanel from '../components/backtest/AdvancedParamsPanel'
 
 // Feature #46: 默认参数值（与 BacktestConfig 一致）
 const DEFAULT_INITIAL_CAPITAL = 100000
@@ -66,9 +68,26 @@ function BacktestPage() {
   // Feature #55: 同步状态
   const [isSyncing, setIsSyncing] = useState(false)
 
+  // Feature #54: 策略参数临时覆盖
+  const [strategyParams, setStrategyParams] = useState<Record<string, any> | null>(null)
+
   // 回测任务状态
   const [submitting, setSubmitting] = useState(false)
   const [taskStatus, setTaskStatus] = useState<BacktestStatusEvent | null>(null)
+
+  // Feature #51: 前端计时器
+  const [elapsedSeconds, setElapsedSeconds] = useState(0)
+
+  useEffect(() => {
+    if (!submitting) {
+      setElapsedSeconds(0)
+      return
+    }
+    const timer = setInterval(() => {
+      setElapsedSeconds(prev => prev + 1)
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [submitting])
 
   // 加载策略列表
   useEffect(() => {
@@ -142,7 +161,7 @@ function BacktestPage() {
         holding_days: holdingDays!,
         stop_loss: stopLoss,
         take_profit: takeProfit,
-        strategy_params: null,
+        strategy_params: strategyParams,
       }
 
       const resp = await submitBacktest(request)
@@ -338,6 +357,12 @@ function BacktestPage() {
           </Row>
         </Card>
 
+        {/* Feature #48: 高级参数折叠面板 */}
+        <AdvancedParamsPanel
+          strategyName={selectedStrategy}
+          onChange={setStrategyParams}
+        />
+
         {/* 提交按钮和任务状态 */}
         <Card size="small">
           <Space direction="vertical" style={{ width: '100%' }}>
@@ -353,9 +378,20 @@ function BacktestPage() {
               开始回测
             </Button>
 
-            {/* 回测任务进度 */}
-            {taskStatus && (
-              <BacktestProgress status={taskStatus} />
+            {/* Feature #51: 回测任务进度 */}
+            {submitting && (
+              <BacktestProgress
+                status={taskStatus}
+                submitting={submitting}
+                elapsedSeconds={elapsedSeconds}
+              />
+            )}
+            {!submitting && taskStatus && (
+              <BacktestProgress
+                status={taskStatus}
+                submitting={false}
+                elapsedSeconds={elapsedSeconds}
+              />
             )}
           </Space>
         </Card>
@@ -364,22 +400,49 @@ function BacktestPage() {
   )
 }
 
+/** 格式化秒数为 mm:ss 格式。 */
+function formatTimer(seconds: number): string {
+  const m = Math.floor(seconds / 60).toString().padStart(2, '0')
+  const s = (seconds % 60).toString().padStart(2, '0')
+  return `${m}:${s}`
+}
+
 /**
- * 回测进度展示组件。
- * 根据任务状态（running/completed/failed）显示不同样式的 Alert。
+ * Feature #51: 回测进度展示组件（增强版）。
+ * running 状态显示 Spinner + 计时器，completed/failed 显示结果。
  */
-function BacktestProgress({ status }: { status: BacktestStatusEvent }) {
-  if (status.status === 'completed') {
+function BacktestProgress({
+  status,
+  submitting,
+  elapsedSeconds,
+}: {
+  status: BacktestStatusEvent | null
+  submitting: boolean
+  elapsedSeconds: number
+}) {
+  // completed
+  if (status?.status === 'completed') {
     return (
       <Alert
         type="success"
         showIcon
         message="回测完成"
-        description={`耗时 ${status.elapsed_seconds.toFixed(1)} 秒`}
+        description={
+          <Space direction="vertical">
+            <span>{`耗时 ${status.elapsed_seconds.toFixed(1)} 秒`}</span>
+            {status.result_id && (
+              <span data-testid="backtest-result-link">
+                结果 ID: {status.result_id}
+              </span>
+            )}
+          </Space>
+        }
       />
     )
   }
-  if (status.status === 'failed') {
+
+  // failed
+  if (status?.status === 'failed') {
     return (
       <Alert
         type="error"
@@ -389,14 +452,23 @@ function BacktestProgress({ status }: { status: BacktestStatusEvent }) {
       />
     )
   }
-  return (
-    <Alert
-      type="info"
-      showIcon
-      message={status.progress || '回测运行中...'}
-      description={`已运行 ${status.elapsed_seconds.toFixed(1)} 秒`}
-    />
-  )
+
+  // running / pending
+  if (submitting) {
+    return (
+      <div style={{ textAlign: 'center', padding: '16px 0' }}>
+        <Space direction="vertical" align="center">
+          <Spin data-testid="backtest-spinner" size="large" />
+          <span data-testid="backtest-timer" style={{ fontSize: 16, fontWeight: 'bold' }}>
+            {formatTimer(elapsedSeconds)}
+          </span>
+          <span>{status?.progress || '回测运行中...'}</span>
+        </Space>
+      </div>
+    )
+  }
+
+  return null
 }
 
 export default BacktestPage

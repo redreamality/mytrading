@@ -2,6 +2,7 @@
 
 import type {
   StrategyConfigItem,
+  StrategySchemaResponse,
   BacktestRunRequest,
   BacktestTaskResponse,
   BacktestStatusEvent,
@@ -18,6 +19,22 @@ export async function fetchStrategiesConfig(): Promise<StrategyConfigItem[]> {
   const response = await fetch('/api/strategies')
   if (!response.ok) {
     throw new Error(`获取策略配置失败: ${response.status}`)
+  }
+  return response.json()
+}
+
+/**
+ * 获取策略参数 schema。
+ * 对应后端 Feature #76: GET /api/strategies/{name}/schema。
+ *
+ * @param name - 策略名称
+ * @returns 策略参数 schema 定义
+ * @throws Error 当请求失败时（404 表示策略不存在）
+ */
+export async function fetchStrategySchema(name: string): Promise<StrategySchemaResponse> {
+  const response = await fetch(`/api/strategies/${name}/schema`)
+  if (!response.ok) {
+    throw new Error(`获取策略 schema 失败: ${response.status}`)
   }
   return response.json()
 }

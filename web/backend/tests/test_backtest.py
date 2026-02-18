@@ -223,3 +223,169 @@ class TestBacktestStatusSSE:
         sse_resp = await client.get(f"/api/backtest/status/{task_id}")
         body = sse_resp.text
         assert "event: status" in body
+
+
+def _mock_execute(request):
+    """模拟回测执行，返回成功结果。"""
+    return {
+        "strategy": request.strategy,
+        "metrics": {"total_return": 0.15, "total_trades": 10},
+    }
+
+
+class TestBacktestResultSave:
+    """Feature #53: 回测完成后结果自动保存。"""
+
+    @pytest.mark.asyncio
+    async def test_completed_task_has_result_id(self, client, monkeypatch):
+        """完成后状态事件包含 result_id。"""
+        import asyncio
+
+        monkeypatch.setattr(
+            backtest_service, "_execute_backtest_sync", _mock_execute,
+        )
+
+        resp = await client.post("/api/backtest/run", json=VALID_REQUEST)
+        resp.json()["task_id"]
+
+        # 等待任务完成
+        for _ in range(30):
+            if (
+                backtest_service._current_task
+                and backtest_service._current_task["status"]
+                in ("completed", "failed")
+            ):
+                break
+            await asyncio.sleep(0.1)
+
+        assert backtest_service._current_task is not None
+        assert backtest_service._current_task["status"] == "completed"
+        assert backtest_service._current_task.get("result_id") is not None
+        assert "bbi_kdj" in backtest_service._current_task["result_id"]
+
+    @pytest.mark.asyncio
+    async def test_result_file_created(self, client, monkeypatch):
+        """output/backtest/ 目录生成 JSON 文件。"""
+        import asyncio
+        import json
+        from pathlib import Path
+
+        monkeypatch.setattr(
+            backtest_service, "_execute_backtest_sync", _mock_execute,
+        )
+
+        resp = await client.post("/api/backtest/run", json=VALID_REQUEST)
+        resp.json()["task_id"]
+
+        # 等待任务完成
+        for _ in range(30):
+            if (
+                backtest_service._current_task
+                and backtest_service._current_task["status"]
+                in ("completed", "failed")
+            ):
+                break
+            await asyncio.sleep(0.1)
+
+        result_id = backtest_service._current_task["result_id"]
+        output_dir = Path(__file__).parents[3] / "output" / "backtest"
+        filepath = output_dir / f"{result_id}.json"
+        assert filepath.exists()
+
+        # 验证文件内容
+        data = json.loads(filepath.read_text(encoding="utf-8"))
+        assert data["result_id"] == result_id
+        assert data["strategy"] == "bbi_kdj"
+
+    @pytest.mark.asyncio
+    async def test_result_file_name_format(self, client, monkeypatch):
+        """文件名格式正确: {strategy}_{start}_{end}。"""
+        import asyncio
+
+        monkeypatch.setattr(
+            backtest_service, "_execute_backtest_sync", _mock_execute,
+        )
+
+        resp = await client.post("/api/backtest/run", json=VALID_REQUEST)
+        resp.json()["task_id"]
+
+        # 等待任务完成
+        for _ in range(30):
+            if (
+                backtest_service._current_task
+                and backtest_service._current_task["status"]
+                in ("completed", "failed")
+            ):
+                break
+            await asyncio.sleep(0.1)
+
+        result_id = backtest_service._current_task["result_id"]
+        assert result_id == "bbi_kdj_2024-01-01_2024-06-30"
+
+
+class TestBacktestIntegration:
+    """Feature #96: 回测 API 集成测试。"""
+
+    @pytest.mark.asyncio
+    async def test_submit_returns_task_id(self, client):
+        """POST /api/backtest/run 返回 task_id。"""
+        resp = await client.post("/api/backtest/run", json=VALID_REQUEST)
+        assert resp.status_code == 200
+        data = resp.json()
+        assert "task_id" in data
+        assert len(data["task_id"]) == 36
+
+    @pytest.mark.asyncio
+    async def test_status_sse_endpoint(self, client):
+        """GET /api/backtest/status/{task_id} 返回 SSE 流。"""
+        resp = await client.post("/api/backtest/run", json=VALID_REQUEST)
+        task_id = resp.json()["task_id"]
+        sse_resp = await client.get(f"/api/backtest/status/{task_id}")
+        assert sse_resp.status_code == 200
+        assert "text/event-stream" in sse_resp.headers.get("content-type", "")
+
+    @pytest.mark.asyncio
+    async def test_duplicate_submit_409(self, client, monkeypatch):
+        """重复提交返回 409。"""
+        import asyncio
+        import time
+
+        def slow_execute(request):
+            time.sleep(5)
+            return {"mock": True}
+
+        monkeypatch.setattr(
+            backtest_service, "_execute_backtest_sync", slow_execute,
+        )
+
+        resp1 = await client.post("/api/backtest/run", json=VALID_REQUEST)
+        assert resp1.status_code == 200
+        await asyncio.sleep(0.1)
+        resp2 = await client.post("/api/backtest/run", json=VALID_REQUEST)
+        assert resp2.status_code == 409
+
+    @pytest.mark.asyncio
+    async def test_result_saved_to_output(self, client, monkeypatch):
+        """回测完成后结果保存到 output/backtest/。"""
+        import asyncio
+        from pathlib import Path
+
+        monkeypatch.setattr(
+            backtest_service, "_execute_backtest_sync", _mock_execute,
+        )
+
+        await client.post("/api/backtest/run", json=VALID_REQUEST)
+
+        for _ in range(30):
+            if (
+                backtest_service._current_task
+                and backtest_service._current_task["status"]
+                in ("completed", "failed")
+            ):
+                break
+            await asyncio.sleep(0.1)
+
+        assert backtest_service._current_task["status"] == "completed"
+        result_id = backtest_service._current_task["result_id"]
+        output_dir = Path(__file__).parents[3] / "output" / "backtest"
+        assert (output_dir / f"{result_id}.json").exists()

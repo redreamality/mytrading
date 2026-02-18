@@ -95,3 +95,33 @@ class TestDataStatus:
         for key in ("kline", "weekly", "index", "financial", "sector", "mktcap"):
             assert data[key]["count"] >= 0
             assert isinstance(data[key]["count"], int)
+
+
+class TestDataManagementIntegration:
+    """Feature #98: 数据管理 API 集成测试。"""
+
+    def test_status_returns_all_types(self, client):
+        """GET /api/data/status 返回 6 种数据类型。"""
+        resp = client.get("/api/data/status")
+        assert resp.status_code == 200
+        data = resp.json()
+        for key in ("kline", "weekly", "index", "financial", "sector", "mktcap"):
+            assert key in data
+
+    def test_sync_status_default(self, client):
+        """GET /api/data/sync-status 默认非同步中。"""
+        data_service.set_sync_status(False)
+        resp = client.get("/api/data/sync-status")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["is_syncing"] is False
+
+    def test_sync_status_when_syncing(self, client):
+        """同步标志为 True 时返回同步中。"""
+        data_service.set_sync_status(True)
+        try:
+            resp = client.get("/api/data/sync-status")
+            data = resp.json()
+            assert data["is_syncing"] is True
+        finally:
+            data_service.set_sync_status(False)

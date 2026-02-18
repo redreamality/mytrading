@@ -92,3 +92,111 @@ class TestListStrategies:
         data = resp.json()
         for s in data:
             assert isinstance(s["params"], dict)
+
+
+class TestStrategySchema:
+    """Feature #76: GET /api/strategies/{name}/schema 策略参数 schema。"""
+
+    @pytest.mark.asyncio
+    async def test_schema_returns_200(self, client):
+        """已知策略返回 200。"""
+        resp = await client.get("/api/strategies/bbi_kdj/schema")
+        assert resp.status_code == 200
+
+    @pytest.mark.asyncio
+    async def test_schema_returns_404_for_unknown(self, client):
+        """未知策略返回 404。"""
+        resp = await client.get("/api/strategies/nonexistent/schema")
+        assert resp.status_code == 404
+
+    @pytest.mark.asyncio
+    async def test_schema_contains_params(self, client):
+        """返回包含参数列表。"""
+        resp = await client.get("/api/strategies/bbi_kdj/schema")
+        data = resp.json()
+        assert "params" in data
+        assert isinstance(data["params"], list)
+        assert len(data["params"]) > 0
+
+    @pytest.mark.asyncio
+    async def test_schema_param_types_correct(self, client):
+        """float/int/bool 类型推断正确。"""
+        resp = await client.get("/api/strategies/big_bullish/schema")
+        data = resp.json()
+        param_map = {p["name"]: p for p in data["params"]}
+
+        # up_pct_threshold = 0.04 → float
+        assert param_map["up_pct_threshold"]["type"] == "float"
+        # vol_lookback_n = 20 → int
+        assert param_map["vol_lookback_n"]["type"] == "int"
+        # require_bullish_close = true → bool
+        assert param_map["require_bullish_close"]["type"] == "bool"
+
+    @pytest.mark.asyncio
+    async def test_schema_bbi_kdj_has_j_threshold(self, client):
+        """bbi_kdj 包含 j_threshold 参数。"""
+        resp = await client.get("/api/strategies/bbi_kdj/schema")
+        data = resp.json()
+        param_names = [p["name"] for p in data["params"]]
+        assert "j_threshold" in param_names
+
+    @pytest.mark.asyncio
+    async def test_schema_skips_dict_params(self, client):
+        """super_b1 的 B1_params（dict 类型）应被跳过。"""
+        resp = await client.get("/api/strategies/super_b1/schema")
+        data = resp.json()
+        param_names = [p["name"] for p in data["params"]]
+        assert "B1_params" not in param_names
+
+    @pytest.mark.asyncio
+    async def test_schema_response_fields(self, client):
+        """响应包含 name、description、params 字段。"""
+        resp = await client.get("/api/strategies/bbi_kdj/schema")
+        data = resp.json()
+        assert data["name"] == "bbi_kdj"
+        assert "少妇战法" in data["description"]
+        for p in data["params"]:
+            assert "name" in p
+            assert "type" in p
+            assert "default" in p
+
+
+class TestStrategyIntegration:
+    """Feature #97: 策略 API 集成测试。"""
+
+    @pytest.mark.asyncio
+    async def test_list_returns_all(self, client):
+        """GET /api/strategies 返回完整列表。"""
+        resp = await client.get("/api/strategies")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert isinstance(data, list)
+        assert len(data) >= 5  # 至少 5 个策略
+        names = {s["name"] for s in data}
+        assert "bbi_kdj" in names
+        assert "super_b1" in names
+
+    @pytest.mark.asyncio
+    async def test_schema_returns_params(self, client):
+        """GET /api/strategies/bbi_kdj/schema 返回参数 schema。"""
+        resp = await client.get("/api/strategies/bbi_kdj/schema")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["name"] == "bbi_kdj"
+        assert len(data["params"]) > 0
+
+    @pytest.mark.asyncio
+    async def test_schema_unknown_404(self, client):
+        """GET /api/strategies/unknown/schema 返回 404。"""
+        resp = await client.get("/api/strategies/unknown/schema")
+        assert resp.status_code == 404
+
+    @pytest.mark.asyncio
+    async def test_schema_param_types(self, client):
+        """schema 中参数类型推断正确。"""
+        resp = await client.get("/api/strategies/big_bullish/schema")
+        data = resp.json()
+        param_map = {p["name"]: p for p in data["params"]}
+        assert param_map["up_pct_threshold"]["type"] == "float"
+        assert param_map["vol_lookback_n"]["type"] == "int"
+        assert param_map["require_bullish_close"]["type"] == "bool"

@@ -64,3 +64,4 @@ class BacktestStatusEvent(BaseModel):
     progress: str | None = None
     result: dict[str, Any] | None = None
     error: str | None = None
+    result_id: str | None = None  # 结果文件 ID，completed 时有值

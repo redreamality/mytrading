@@ -8,9 +8,12 @@ Feature #55: 数据同步期间拒绝提交
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import time
 import uuid
+from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from web.backend.exceptions import ConflictError, NotFoundError
@@ -92,6 +95,7 @@ async def get_task_status(task_id: str) -> BacktestStatusEvent:
         progress=_current_task.get("progress"),
         result=_current_task.get("result"),
         error=_current_task.get("error"),
+        result_id=_current_task.get("result_id"),
     )
 
 
@@ -115,8 +119,11 @@ async def run_backtest_task(
             _execute_backtest_sync, request,
         )
         if _current_task and _current_task["task_id"] == task_id:
+            # Feature #53: 保存回测结果到 output/backtest/
+            result_id = _save_backtest_result(request, result)
             _current_task["status"] = "completed"
             _current_task["result"] = result
+            _current_task["result_id"] = result_id
             _current_task["progress"] = "回测完成"
     except Exception as e:
         logger.exception("回测任务失败: %s", e)
@@ -170,3 +177,43 @@ def _execute_backtest_sync(request: BacktestRunRequest) -> dict[str, Any]:
             },
             "message": "回测引擎尚未实现，返回占位结果",
         }
+
+
+def _get_project_root() -> Path:
+    """获取项目根目录（web/backend/services/ 向上 3 级）。"""
+    return Path(__file__).resolve().parents[3]
+
+
+def _save_backtest_result(
+    request: BacktestRunRequest, result: dict[str, Any],
+) -> str:
+    """将回测结果保存到 output/backtest/ 目录。
+
+    Feature #53: 回测完成后结果自动保存。
+
+    文件名格式: {strategy}_{start}_{end}.json
+    返回 result_id（文件名不含 .json）。
+    """
+    output_dir = _get_project_root() / "output" / "backtest"
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    result_id = f"{request.strategy}_{request.start_date}_{request.end_date}"
+    filepath = output_dir / f"{result_id}.json"
+
+    save_data = {
+        "result_id": result_id,
+        "strategy": request.strategy,
+        "period": {"start": request.start_date, "end": request.end_date},
+        "params": {
+            "initial_capital": request.initial_capital,
+            "max_positions": request.max_positions,
+            "position_size": request.position_size,
+            "holding_days": request.holding_days,
+        },
+        "strategy_params": request.strategy_params,
+        "generated_at": datetime.now().isoformat(),
+        **result,
+    }
+    filepath.write_text(json.dumps(save_data, ensure_ascii=False, indent=2))
+    logger.info("回测结果已保存: %s", filepath)
+    return result_id

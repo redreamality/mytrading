@@ -192,3 +192,36 @@ class TestDataOutdated:
 
         outdated, days = _check_data_outdated(None)
         assert outdated is False
+
+
+class TestDashboardIntegration:
+    """Feature #94: 仪表板 API 集成测试。"""
+
+    @pytest.mark.asyncio
+    async def test_overview_returns_200(self, client):
+        """GET /api/dashboard/overview 正常响应。"""
+        resp = await client.get("/api/dashboard/overview")
+        assert resp.status_code == 200
+
+    @pytest.mark.asyncio
+    async def test_overview_fields_complete(self, client):
+        """响应包含 data_status、strategies、latest_selection、latest_backtest。"""
+        resp = await client.get("/api/dashboard/overview")
+        data = resp.json()
+        assert "data_status" in data
+        assert "strategies" in data
+        assert "latest_selection" in data
+        assert "latest_backtest" in data
+        assert "enabled_count" in data
+        assert "total_count" in data
+
+    @pytest.mark.asyncio
+    async def test_overview_no_data(self, client):
+        """data_status 各项有 synced 和 count 字段。"""
+        resp = await client.get("/api/dashboard/overview")
+        data = resp.json()
+        for key in ("kline", "weekly", "index", "financial", "sector", "mktcap"):
+            assert key in data["data_status"]
+            status = data["data_status"][key]
+            assert "synced" in status
+            assert "count" in status

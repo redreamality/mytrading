@@ -363,3 +363,41 @@ class TestEnrichStockPicks:
         """空列表返回空列表。"""
         result = _enrich_stock_picks([], "today", "qfq")
         assert result == []
+
+
+class TestSelectionIntegration:
+    """Feature #95: 选股 API 集成测试。"""
+
+    @pytest.mark.asyncio
+    async def test_run_missing_strategies_422(self, client):
+        """POST /api/selection/run 缺少 strategies 返回 422。"""
+        resp = await client.post("/api/selection/run", json={})
+        assert resp.status_code == 422
+
+    @pytest.mark.asyncio
+    async def test_run_empty_strategies_422(self, client):
+        """空策略列表返回 422。"""
+        resp = await client.post(
+            "/api/selection/run",
+            json={"strategies": [], "date": "today", "adjust": "qfq"},
+        )
+        assert resp.status_code == 422
+
+    @pytest.mark.asyncio
+    @patch("mytrading.cli.select.run_selection")
+    async def test_run_invalid_strategy_422(self, mock_run, client):
+        """策略不存在时返回 422。"""
+        mock_run.side_effect = KeyError("nonexistent_strategy")
+        resp = await client.post(
+            "/api/selection/run",
+            json={"strategies": ["nonexistent_strategy"], "date": "today", "adjust": "qfq"},
+        )
+        assert resp.status_code == 422
+
+    @pytest.mark.asyncio
+    async def test_history_returns_list(self, client):
+        """GET /api/selection/history 返回列表。"""
+        resp = await client.get("/api/selection/history")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert isinstance(data, list)

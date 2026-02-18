@@ -56,4 +56,24 @@ export interface BacktestStatusEvent {
   result: any | null
   /** 回测失败时的错误信息 */
   error: string | null
+  /** Feature #53: 结果文件 ID，completed 时有值 */
+  result_id: string | null
+}
+
+/** Feature #76: 单个策略参数的 schema 定义。 */
+export interface StrategyParamSchema {
+  name: string
+  type: 'float' | 'int' | 'bool'
+  default: any
+  description: string
+  min?: number
+  max?: number
+  step?: number
+}
+
+/** Feature #76: GET /api/strategies/{name}/schema 响应。 */
+export interface StrategySchemaResponse {
+  name: string
+  description: string
+  params: StrategyParamSchema[]
 }
