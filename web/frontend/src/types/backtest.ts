@@ -77,3 +77,29 @@ export interface StrategySchemaResponse {
   description: string
   params: StrategyParamSchema[]
 }
+
+/** Feature #56-61: 回测历史记录摘要。 */
+export interface BacktestHistoryItem {
+  /** 结果文件 ID（不含 .json 后缀） */
+  result_id: string
+  /** 策略名称 */
+  strategy: string
+  /** 回测开始日期 */
+  start_date: string
+  /** 回测结束日期 */
+  end_date: string
+  /** 总收益率（损坏文件为 null） */
+  total_return: number | null
+  /** 最大回撤（损坏文件为 null） */
+  max_drawdown: number | null
+  /** 生成时间 ISO 格式 */
+  generated_at: string
+  /** JSON 解析失败时为 true (#61) */
+  is_corrupted: boolean
+}
+
+/** Feature #56: GET /api/backtest/history 响应。 */
+export interface BacktestHistoryResponse {
+  records: BacktestHistoryItem[]
+  total: number
+}

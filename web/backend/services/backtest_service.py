@@ -4,6 +4,9 @@ Feature #49: 提交回测任务返回 task_id
 Feature #50: SSE 状态推送
 Feature #52: 同一时间最多 1 个回测任务
 Feature #55: 数据同步期间拒绝提交
+Feature #56-58: 回测历史列表 (get_backtest_history)
+Feature #59: 删除回测记录 (delete_backtest_record)
+Feature #61: 损坏 JSON 文件标记
 """
 from __future__ import annotations
 
@@ -217,3 +220,103 @@ def _save_backtest_result(
     filepath.write_text(json.dumps(save_data, ensure_ascii=False, indent=2))
     logger.info("回测结果已保存: %s", filepath)
     return result_id
+
+
+def get_backtest_history(
+    strategy: str | None = None,
+    sort_by: str = "generated_at",
+    order: str = "desc",
+) -> list[dict[str, Any]]:
+    """扫描 output/backtest/*.json 获取历史记录列表。
+
+    Feature #56: 扫描文件并解析
+    Feature #57: 按 strategy 参数筛选（query param）
+    Feature #58: 按 generated_at 或 total_return 排序
+    Feature #61: JSON 解析失败时设 is_corrupted=True，保留 result_id
+
+    Args:
+        strategy: 按策略名称筛选，None 时返回全部
+        sort_by: 排序字段 (generated_at / total_return)
+        order: 排序方向 (asc / desc)
+
+    Returns:
+        记录字典列表
+    """
+    output_dir = _get_project_root() / "output" / "backtest"
+    if not output_dir.exists():
+        return []
+
+    records: list[dict[str, Any]] = []
+    for filepath in output_dir.glob("*.json"):
+        result_id = filepath.stem
+        try:
+            raw = json.loads(filepath.read_text(encoding="utf-8"))
+            record = {
+                "result_id": result_id,
+                "strategy": raw.get("strategy", ""),
+                "start_date": raw.get("period", {}).get("start", ""),
+                "end_date": raw.get("period", {}).get("end", ""),
+                "total_return": raw.get("metrics", {}).get("total_return"),
+                "max_drawdown": raw.get("metrics", {}).get("max_drawdown"),
+                "generated_at": raw.get("generated_at", ""),
+                "is_corrupted": False,
+            }
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            logger.warning("回测结果文件损坏: %s", filepath)
+            record = {
+                "result_id": result_id,
+                "strategy": "",
+                "start_date": "",
+                "end_date": "",
+                "total_return": None,
+                "max_drawdown": None,
+                "generated_at": "",
+                "is_corrupted": True,
+            }
+        records.append(record)
+
+    # Feature #57: 按策略筛选
+    if strategy:
+        records = [r for r in records if r["strategy"] == strategy]
+
+    # Feature #58: 排序
+    reverse = order == "desc"
+    sort_key = sort_by if sort_by in ("generated_at", "total_return") else "generated_at"
+
+    def _sort_value(r: dict[str, Any]) -> Any:
+        val = r.get(sort_key)
+        if val is None:
+            return "" if sort_key == "generated_at" else float("-inf")
+        return val
+
+    records.sort(key=_sort_value, reverse=reverse)
+
+    return records
+
+
+def delete_backtest_record(result_id: str) -> bool:
+    """删除回测记录文件。
+
+    Feature #59: 根据 result_id 定位并删除 output/backtest/{result_id}.json。
+
+    Args:
+        result_id: 结果文件 ID（不含 .json 后缀）
+
+    Returns:
+        True 表示删除成功
+
+    Raises:
+        NotFoundError: 文件不存在
+    """
+    output_dir = _get_project_root() / "output" / "backtest"
+    filepath = output_dir / f"{result_id}.json"
+
+    if not filepath.exists():
+        raise NotFoundError(
+            message="回测记录不存在",
+            detail=result_id,
+        )
+
+    filepath.unlink()
+    logger.info("回测记录已删除: %s", filepath)
+    return True

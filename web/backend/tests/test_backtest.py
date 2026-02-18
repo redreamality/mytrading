@@ -4,8 +4,14 @@ Feature #49: POST /api/backtest/run 提交回测任务返回 task_id
 Feature #50: SSE 状态推送
 Feature #52: 同一时间最多 1 个回测任务
 Feature #55: 数据同步期间拒绝提交
+Feature #56-58: 回测历史列表 (GET /api/backtest/history)
+Feature #59: 删除回测记录 (DELETE /api/backtest/{result_id})
+Feature #61: 损坏 JSON 文件标记
 """
 from __future__ import annotations
+
+import json
+from pathlib import Path
 
 import pytest
 import httpx
@@ -389,3 +395,182 @@ class TestBacktestIntegration:
         result_id = backtest_service._current_task["result_id"]
         output_dir = Path(__file__).parents[3] / "output" / "backtest"
         assert (output_dir / f"{result_id}.json").exists()
+
+
+# ---------------------------------------------------------------------------
+# Feature #56-61: 回测历史 API 测试
+# ---------------------------------------------------------------------------
+
+def _create_backtest_file(
+    output_dir: Path,
+    result_id: str,
+    strategy: str = "bbi_kdj",
+    start_date: str = "2024-01-01",
+    end_date: str = "2024-06-30",
+    total_return: float = 0.15,
+    max_drawdown: float = -0.05,
+    generated_at: str = "2024-07-01T12:00:00",
+) -> Path:
+    """辅助：在 output/backtest/ 创建一个合法的回测结果文件。"""
+    output_dir.mkdir(parents=True, exist_ok=True)
+    filepath = output_dir / f"{result_id}.json"
+    data = {
+        "result_id": result_id,
+        "strategy": strategy,
+        "period": {"start": start_date, "end": end_date},
+        "metrics": {
+            "total_return": total_return,
+            "max_drawdown": max_drawdown,
+        },
+        "generated_at": generated_at,
+    }
+    filepath.write_text(json.dumps(data, ensure_ascii=False, indent=2))
+    return filepath
+
+
+class TestBacktestHistory:
+    """Feature #56-58: 回测历史列表。"""
+
+    @pytest.mark.asyncio
+    async def test_history_returns_200(self, client):
+        """GET /api/backtest/history 返回 200。"""
+        resp = await client.get("/api/backtest/history")
+        assert resp.status_code == 200
+
+    @pytest.mark.asyncio
+    async def test_history_empty_returns_empty_list(self, client, monkeypatch):
+        """output/backtest/ 为空时返回空列表。"""
+        monkeypatch.setattr(
+            backtest_service,
+            "_get_project_root",
+            lambda: Path("/tmp/_nonexistent_backtest_test_"),
+        )
+        resp = await client.get("/api/backtest/history")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["records"] == []
+        assert data["total"] == 0
+
+    @pytest.mark.asyncio
+    async def test_history_returns_records(self, client, tmp_path, monkeypatch):
+        """有回测记录时返回列表。"""
+        monkeypatch.setattr(
+            backtest_service, "_get_project_root", lambda: tmp_path,
+        )
+        output_dir = tmp_path / "output" / "backtest"
+        _create_backtest_file(output_dir, "bbi_kdj_2024-01-01_2024-06-30")
+
+        resp = await client.get("/api/backtest/history")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["total"] == 1
+        assert data["records"][0]["result_id"] == "bbi_kdj_2024-01-01_2024-06-30"
+        assert data["records"][0]["strategy"] == "bbi_kdj"
+
+    @pytest.mark.asyncio
+    async def test_history_filter_by_strategy(self, client, tmp_path, monkeypatch):
+        """按策略名称筛选。"""
+        monkeypatch.setattr(
+            backtest_service, "_get_project_root", lambda: tmp_path,
+        )
+        output_dir = tmp_path / "output" / "backtest"
+        _create_backtest_file(
+            output_dir, "bbi_kdj_2024-01-01_2024-06-30", strategy="bbi_kdj",
+        )
+        _create_backtest_file(
+            output_dir, "big_bullish_2024-01-01_2024-06-30",
+            strategy="big_bullish", generated_at="2024-07-02T12:00:00",
+        )
+
+        resp = await client.get("/api/backtest/history?strategy=bbi_kdj")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["total"] == 1
+        assert data["records"][0]["strategy"] == "bbi_kdj"
+
+    @pytest.mark.asyncio
+    async def test_history_sort_by_generated_at(self, client, tmp_path, monkeypatch):
+        """按执行时间排序，默认最新在前。"""
+        monkeypatch.setattr(
+            backtest_service, "_get_project_root", lambda: tmp_path,
+        )
+        output_dir = tmp_path / "output" / "backtest"
+        _create_backtest_file(
+            output_dir, "bbi_kdj_2024-01-01_2024-03-31",
+            generated_at="2024-04-01T12:00:00",
+        )
+        _create_backtest_file(
+            output_dir, "bbi_kdj_2024-01-01_2024-06-30",
+            generated_at="2024-07-01T12:00:00",
+        )
+
+        resp = await client.get("/api/backtest/history")
+        data = resp.json()
+        assert data["total"] == 2
+        # 默认 desc: 最新在前
+        assert data["records"][0]["generated_at"] >= data["records"][1]["generated_at"]
+
+
+class TestDeleteBacktest:
+    """Feature #59: 删除回测记录。"""
+
+    @pytest.mark.asyncio
+    async def test_delete_existing_record(self, client, tmp_path, monkeypatch):
+        """删除已有记录返回 200。"""
+        monkeypatch.setattr(
+            backtest_service, "_get_project_root", lambda: tmp_path,
+        )
+        output_dir = tmp_path / "output" / "backtest"
+        _create_backtest_file(output_dir, "to_delete_2024-01-01_2024-06-30")
+
+        resp = await client.delete("/api/backtest/to_delete_2024-01-01_2024-06-30")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["deleted"] is True
+        # 文件应该被删除
+        assert not (output_dir / "to_delete_2024-01-01_2024-06-30.json").exists()
+
+    @pytest.mark.asyncio
+    async def test_delete_nonexistent_returns_404(self, client, tmp_path, monkeypatch):
+        """删除不存在的记录返回 404。"""
+        monkeypatch.setattr(
+            backtest_service, "_get_project_root", lambda: tmp_path,
+        )
+        resp = await client.delete("/api/backtest/nonexistent_record")
+        assert resp.status_code == 404
+
+
+class TestCorruptedBacktest:
+    """Feature #61: 损坏的 JSON 文件。"""
+
+    @pytest.mark.asyncio
+    async def test_corrupted_json_marked(self, client, tmp_path, monkeypatch):
+        """JSON 格式异常的文件标记为 is_corrupted。"""
+        monkeypatch.setattr(
+            backtest_service, "_get_project_root", lambda: tmp_path,
+        )
+        output_dir = tmp_path / "output" / "backtest"
+        output_dir.mkdir(parents=True, exist_ok=True)
+        (output_dir / "corrupted_file.json").write_text("NOT VALID JSON {{{{")
+
+        resp = await client.get("/api/backtest/history")
+        data = resp.json()
+        assert data["total"] == 1
+        assert data["records"][0]["is_corrupted"] is True
+        assert data["records"][0]["result_id"] == "corrupted_file"
+
+    @pytest.mark.asyncio
+    async def test_corrupted_file_can_be_deleted(
+        self, client, tmp_path, monkeypatch,
+    ):
+        """损坏的文件仍可删除。"""
+        monkeypatch.setattr(
+            backtest_service, "_get_project_root", lambda: tmp_path,
+        )
+        output_dir = tmp_path / "output" / "backtest"
+        output_dir.mkdir(parents=True, exist_ok=True)
+        (output_dir / "corrupted_file.json").write_text("NOT VALID JSON")
+
+        resp = await client.delete("/api/backtest/corrupted_file")
+        assert resp.status_code == 200
+        assert not (output_dir / "corrupted_file.json").exists()

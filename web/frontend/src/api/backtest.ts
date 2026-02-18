@@ -1,4 +1,4 @@
-// ABOUTME: 回测模块的前端 API 调用封装，包括策略配置获取、回测任务提交、SSE 状态订阅。
+// ABOUTME: 回测模块的前端 API 调用封装，包括策略配置获取、回测任务提交、SSE 状态订阅、历史记录查询和删除。
 
 import type {
   StrategyConfigItem,
@@ -6,6 +6,7 @@ import type {
   BacktestRunRequest,
   BacktestTaskResponse,
   BacktestStatusEvent,
+  BacktestHistoryResponse,
 } from '../types/backtest'
 
 /**
@@ -88,4 +89,39 @@ export function subscribeBacktestStatus(
     es.close()
   }
   return es
+}
+
+/**
+ * 获取回测历史记录列表。
+ * 对应后端 Feature #56-58: GET /api/backtest/history。
+ *
+ * @param params - 可选筛选/排序参数
+ * @returns 回测历史记录列表
+ * @throws Error 当请求失败时
+ */
+export async function fetchBacktestHistory(params?: {
+  strategy?: string
+  sort_by?: string
+  order?: string
+}): Promise<BacktestHistoryResponse> {
+  const query = new URLSearchParams()
+  if (params?.strategy) query.set('strategy', params.strategy)
+  if (params?.sort_by) query.set('sort_by', params.sort_by)
+  if (params?.order) query.set('order', params.order)
+  const url = `/api/backtest/history${query.toString() ? '?' + query : ''}`
+  const resp = await fetch(url)
+  if (!resp.ok) throw new Error(`获取回测历史失败: ${resp.status}`)
+  return resp.json()
+}
+
+/**
+ * 删除回测记录。
+ * 对应后端 Feature #59: DELETE /api/backtest/{result_id}。
+ *
+ * @param resultId - 回测结果 ID
+ * @throws Error 当请求失败时（404 表示记录不存在）
+ */
+export async function deleteBacktestRecord(resultId: string): Promise<void> {
+  const resp = await fetch(`/api/backtest/${resultId}`, { method: 'DELETE' })
+  if (!resp.ok) throw new Error(`删除回测记录失败: ${resp.status}`)
 }

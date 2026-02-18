@@ -66,3 +66,39 @@ class BacktestStatusEvent(BaseModel):
     result: dict[str, Any] | None = None
     error: str | None = None
     result_id: str | None = None  # 结果文件 ID，completed 时有值
+
+
+class BacktestHistoryItem(BaseModel):
+    """历史回测记录摘要。
+
+    Feature #56-61: 回测历史列表中的单条记录。
+
+    Attributes:
+        result_id: 结果文件 ID（不含 .json 后缀）
+        strategy: 策略名称
+        start_date: 回测开始日期
+        end_date: 回测结束日期
+        total_return: 总收益率（损坏文件为 None）
+        max_drawdown: 最大回撤（损坏文件为 None）
+        generated_at: 生成时间 ISO 格式
+        is_corrupted: JSON 解析失败时为 True (#61)
+    """
+
+    result_id: str
+    strategy: str = ""
+    start_date: str = ""
+    end_date: str = ""
+    total_return: float | None = None
+    max_drawdown: float | None = None
+    generated_at: str = ""
+    is_corrupted: bool = False
+
+
+class BacktestHistoryResponse(BaseModel):
+    """GET /api/backtest/history 响应。
+
+    Feature #56: 回测历史记录列表。
+    """
+
+    records: list[BacktestHistoryItem]
+    total: int

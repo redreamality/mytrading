@@ -1,17 +1,27 @@
-"""回测 API 路由。"""
+"""回测 API 路由。
+
+Feature #49: POST /api/backtest/run 提交回测任务
+Feature #50: GET /api/backtest/status/{task_id} SSE 状态推送
+Feature #56-58: GET /api/backtest/history 回测历史列表
+Feature #59: DELETE /api/backtest/{result_id} 删除回测记录
+"""
 from __future__ import annotations
 
 import asyncio
 import logging
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from sse_starlette.sse import EventSourceResponse
 
 from web.backend.schemas.backtest import (
+    BacktestHistoryResponse,
+    BacktestHistoryItem,
     BacktestRunRequest,
     BacktestTaskResponse,
 )
 from web.backend.services.backtest_service import (
+    delete_backtest_record,
+    get_backtest_history,
     get_task_status,
     submit_backtest,
 )
@@ -19,6 +29,33 @@ from web.backend.services.backtest_service import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/backtest", tags=["backtest"])
+
+
+@router.get("/history", response_model=BacktestHistoryResponse)
+async def get_history(
+    strategy: str | None = Query(default=None, description="按策略筛选"),
+    sort_by: str = Query(default="generated_at", description="排序字段"),
+    order: str = Query(default="desc", description="排序方向 asc/desc"),
+) -> BacktestHistoryResponse:
+    """Feature #56-58: 获取回测历史列表。
+
+    Feature #57: 支持按策略名称筛选 (strategy query param)。
+    Feature #58: 支持按执行时间排序（默认最新在前）。
+    Feature #60: 空列表时返回 records=[], total=0。
+    Feature #61: 损坏 JSON 标记 is_corrupted=True。
+    """
+    records_raw = get_backtest_history(
+        strategy=strategy, sort_by=sort_by, order=order,
+    )
+    records = [BacktestHistoryItem(**r) for r in records_raw]
+    return BacktestHistoryResponse(records=records, total=len(records))
+
+
+@router.delete("/{result_id}")
+async def delete_record(result_id: str) -> dict:
+    """Feature #59: 删除回测记录。"""
+    delete_backtest_record(result_id)
+    return {"deleted": True, "result_id": result_id}
 
 
 @router.post("/run", response_model=BacktestTaskResponse)

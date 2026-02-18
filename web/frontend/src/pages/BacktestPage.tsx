@@ -1,6 +1,6 @@
-// ABOUTME: 回测页面组件，包含策略选择、日期范围、参数配置、表单校验和任务提交功能。
+// ABOUTME: 回测页面组件，包含策略选择、日期范围、参数配置、表单校验、任务提交和历史记录。
 // Features: #44(策略下拉), #45(日期范围), #46(默认值), #47(参数校验), #48(高级参数),
-//           #51(Spinner+计时器), #54(参数覆盖), #55(同步禁用)
+//           #51(Spinner+计时器), #54(参数覆盖), #55(同步禁用), #56-61(回测历史)
 
 import { useState, useEffect, useCallback } from 'react'
 import {
@@ -22,6 +22,7 @@ import type { StrategyConfigItem, BacktestRunRequest, BacktestStatusEvent } from
 import { fetchStrategiesConfig, submitBacktest, subscribeBacktestStatus } from '../api/backtest'
 import { fetchSyncStatus } from '../api/data'
 import AdvancedParamsPanel from '../components/backtest/AdvancedParamsPanel'
+import BacktestHistoryList from '../components/backtest/BacktestHistoryList'
 
 // Feature #46: 默认参数值（与 BacktestConfig 一致）
 const DEFAULT_INITIAL_CAPITAL = 100000
@@ -77,6 +78,9 @@ function BacktestPage() {
 
   // Feature #51: 前端计时器
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
+
+  // Feature #56: 回测完成后刷新历史列表
+  const [refreshCounter, setRefreshCounter] = useState(0)
 
   useEffect(() => {
     if (!submitting) {
@@ -173,6 +177,7 @@ function BacktestPage() {
         if (event.status === 'completed') {
           message.success('回测完成')
           setSubmitting(false)
+          setRefreshCounter(prev => prev + 1)
         } else if (event.status === 'failed') {
           message.error(event.error || '回测失败')
           setSubmitting(false)
@@ -396,6 +401,11 @@ function BacktestPage() {
               />
             )}
           </Space>
+        </Card>
+
+        {/* Feature #56-61: 回测历史记录 */}
+        <Card title="历史记录" size="small">
+          <BacktestHistoryList refreshTrigger={refreshCounter} />
         </Card>
       </Space>
     </div>
