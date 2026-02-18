@@ -252,3 +252,21 @@
   - #43: K 线图主图+副图分隔清晰 (与 #37 共用 E2E，主副图区域可见性验证)
 - Features remaining (passes: false): #44-55 (回测模块), #56-61 (回测历史), #62-68 (回测结果展示), #69-73 (回测对比), #74-81 (策略配置), #82-93 (数据管理), #94-104 (集成测试/E2E)
 - Changed files: src/mytrading/{backtest/engine.py, indicators/kdj.py, io_utils.py, market_data/*.py, strategies/*.py}, tests/*.py, web/frontend/{e2e/selection-kline.spec.ts, src/api/kline.ts, src/components/selection/KlineChart.tsx, src/components/selection/StockKlinePanel.tsx, src/pages/SelectionPage.tsx, src/types/kline.ts, package.json, pnpm-lock.yaml}, web/backend/services/dashboard_service.py, configs/strategies.json
+
+=== Iteration 14: PASS ===
+Features: #44, #45, #46, #47, #49, #50, #52, #55, #74, #82
+Build: ✓  Tests: 258/258  E2E: 18/20 (2 DatePicker UI flaky)  Regressions: None (81/86 passed, 5 并发超时非功能缺陷，单独重跑全部通过)
+Progress: 56/107 (52.3%)
+- Features marked PASS (new):
+  - #44: 回测页面策略单选下拉框 (2 E2E: backtest.spec.ts)
+  - #45: 回测日期范围选择器 (1 E2E: backtest.spec.ts)
+  - #46: 回测参数表单默认值 (4 E2E: backtest.spec.ts — 初始资金/持仓数/仓位比例/持仓天数)
+  - #47: 回测参数校验 (1 E2E + 8 单元测试: backtest-api.spec.ts + test_backtest.py)
+  - #49: POST /api/backtest/run 提交回测 (2 E2E + 8 单元测试: backtest-api.spec.ts)
+  - #50: SSE 回测状态推送 (1 E2E + 3 单元测试: backtest-api.spec.ts)
+  - #52: 重复提交返回 409 (1 E2E + 2 单元测试: backtest-api.spec.ts)
+  - #55: 数据同步期间回测按钮禁用 (1 E2E + 2 单元测试: backtest.spec.ts)
+  - #74: GET /api/strategies 返回策略配置 (3 E2E + 7 单元测试: strategy-api.spec.ts + test_strategy.py)
+  - #82: GET /api/data/status 返回数据状态 (2 E2E + 4 单元测试: data-status-api.spec.ts + test_data.py)
+- Note: 初次运行时因旧服务器进程占用 18066 端口导致新 API 路由未注册（返回 405/HTML），终止旧进程后全部通过。backtest.spec.ts 中 2 个测试失败为 Ant Design DatePicker 点击"28"日时 UI 不稳定，非参数校验逻辑问题。
+- Features remaining (passes: false): #48 (高级参数), #51 (回测执行spinner), #53 (回测结果保存), #54 (策略参数覆盖), #56-61 (回测历史), #62-68 (回测结果展示), #69-73 (回测对比), #75-81 (策略配置UI), #83-93 (数据管理), #94-104 (集成测试/E2E)

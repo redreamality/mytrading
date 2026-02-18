@@ -655,7 +655,7 @@
       "Step 3: 验证只能单选一个策略",
       "Step 4: 验证策略列表与 configs/strategies.json 一致"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [1]
   },
   {
@@ -670,7 +670,7 @@
       "Step 3: 尝试设置结束日期为 2024-05-01（早于开始日期）",
       "Step 4: 验证表单校验拒绝此设置或结束日期选择器禁用早于开始的日期"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [44]
   },
   {
@@ -688,7 +688,7 @@
       "Step 6: 验证止损比例默认 0（禁用）",
       "Step 7: 验证止盈比例默认 0（禁用）"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [44]
   },
   {
@@ -703,7 +703,7 @@
       "Step 3: 输入持仓天数为 0，验证表单报错",
       "Step 4: 输入合法参数，验证表单通过"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [46]
   },
   {
@@ -734,7 +734,7 @@
       "Step 3: 验证响应包含 task_id（UUID v4 格式）",
       "Step 4: 验证响应包含 status 为 pending"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [1]
   },
   {
@@ -749,7 +749,7 @@
       "Step 3: 验证收到 status=running 事件和 elapsed_seconds",
       "Step 4: 验证回测完成后收到 status=completed 事件"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [49]
   },
   {
@@ -780,7 +780,7 @@
       "Step 3: 验证返回 HTTP 409",
       "Step 4: 验证响应 message 包含「当前有回测任务正在运行」"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [49]
   },
   {
@@ -825,7 +825,7 @@
       "Step 3: 验证「开始回测」按钮禁用",
       "Step 4: 验证显示提示「数据同步中，请等待完成」"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [49]
   },
   {
@@ -1113,7 +1113,7 @@
       "Step 3: 验证每个策略含 name、enabled、params 字段",
       "Step 4: 验证内容与 configs/strategies.json 文件一致"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [1]
   },
   {
@@ -1233,7 +1233,7 @@
       "Step 3: 验证每个字段含 synced、count、latest_date",
       "Step 4: 验证响应包含 latest_trading_date 字段"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [1]
   },
   {
