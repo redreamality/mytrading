@@ -19,6 +19,16 @@ class DataStatusItem(BaseModel):
     latest_date: str | None = None
 
 
+class SyncTriggerResponse(BaseModel):
+    """POST /api/data/sync 响应。
+
+    Feature #86: 触发全量数据同步。
+    """
+
+    started: bool
+    message: str
+
+
 class DataStatusResponse(BaseModel):
     """Feature #82: GET /api/data/status 响应 — 各数据类型同步状态。"""
 

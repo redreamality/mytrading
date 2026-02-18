@@ -49,6 +49,21 @@ class StrategyParamSchema(BaseModel):
     step: float | None = None
 
 
+class StrategyUpdateRequest(BaseModel):
+    """PUT /api/strategies/{name} 请求体。
+
+    Feature #78: 保存策略配置。
+    仅传入需要更新的字段，None 表示不修改。
+
+    Attributes:
+        enabled: 是否启用（None 不修改）
+        params: 参数键值对（None 不修改，传入时合并更新）
+    """
+
+    enabled: bool | None = None
+    params: dict[str, Any] | None = None
+
+
 class StrategySchemaResponse(BaseModel):
     """GET /api/strategies/{name}/schema 响应。
 

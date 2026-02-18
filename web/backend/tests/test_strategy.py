@@ -1,6 +1,8 @@
 """策略配置 API 单元测试。
 
 Feature #74: GET /api/strategies 返回所有策略配置。
+Feature #78: PUT /api/strategies/{name} 保存策略配置。
+Feature #97: 策略 API 集成测试。
 """
 from __future__ import annotations
 
@@ -13,6 +15,8 @@ from httpx import ASGITransport
 
 from web.backend.main import create_app
 
+_CONFIG_PATH = Path(__file__).parents[3] / "configs" / "strategies.json"
+
 
 @pytest.fixture
 def app():
@@ -23,6 +27,14 @@ def app():
 def client(app):
     transport = ASGITransport(app=app)
     return httpx.AsyncClient(transport=transport, base_url="http://testserver")
+
+
+@pytest.fixture(autouse=True)
+def _backup_strategies():
+    """每个测试前备份 strategies.json，测试后恢复。"""
+    backup = _CONFIG_PATH.read_text(encoding="utf-8")
+    yield
+    _CONFIG_PATH.write_text(backup, encoding="utf-8")
 
 
 class TestListStrategies:
@@ -161,6 +173,77 @@ class TestStrategySchema:
             assert "default" in p
 
 
+class TestUpdateStrategy:
+    """Feature #78: PUT /api/strategies/{name} 保存策略配置。"""
+
+    @pytest.mark.asyncio
+    async def test_update_strategy_enabled(self, client):
+        """更新 enabled 字段。"""
+        resp = await client.put(
+            "/api/strategies/bbi_kdj",
+            json={"enabled": False},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["enabled"] is False
+
+    @pytest.mark.asyncio
+    async def test_update_strategy_params(self, client):
+        """合并更新参数，保留未修改的键。"""
+        # 先获取原始参数
+        resp = await client.get("/api/strategies")
+        original = next(s for s in resp.json() if s["name"] == "bbi_kdj")
+        original_params = original["params"]
+
+        # 只修改 j_threshold
+        resp = await client.put(
+            "/api/strategies/bbi_kdj",
+            json={"params": {"j_threshold": 99}},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["params"]["j_threshold"] == 99
+        # 其他参数不变
+        for key in original_params:
+            if key != "j_threshold":
+                assert data["params"][key] == original_params[key]
+
+    @pytest.mark.asyncio
+    async def test_update_nonexistent_404(self, client):
+        """不存在的策略返回 404。"""
+        resp = await client.put(
+            "/api/strategies/nonexistent_strategy",
+            json={"enabled": True},
+        )
+        assert resp.status_code == 404
+
+    @pytest.mark.asyncio
+    async def test_update_preserves_other_keys(self, client):
+        """更新后不影响其他策略。"""
+        resp = await client.put(
+            "/api/strategies/bbi_kdj",
+            json={"enabled": False},
+        )
+        assert resp.status_code == 200
+
+        # 其他策略不受影响
+        resp = await client.get("/api/strategies")
+        data = resp.json()
+        super_b1 = next(s for s in data if s["name"] == "super_b1")
+        assert super_b1["enabled"] is False  # 原本就是 False
+
+    @pytest.mark.asyncio
+    async def test_update_file_written(self, client):
+        """JSON 文件确实被修改。"""
+        await client.put(
+            "/api/strategies/bbi_kdj",
+            json={"enabled": False},
+        )
+        # 直接读取文件验证
+        raw = json.loads(_CONFIG_PATH.read_text(encoding="utf-8"))
+        assert raw["bbi_kdj"]["enabled"] is False
+
+
 class TestStrategyIntegration:
     """Feature #97: 策略 API 集成测试。"""
 
@@ -200,3 +283,32 @@ class TestStrategyIntegration:
         assert param_map["up_pct_threshold"]["type"] == "float"
         assert param_map["vol_lookback_n"]["type"] == "int"
         assert param_map["require_bullish_close"]["type"] == "bool"
+
+    @pytest.mark.asyncio
+    async def test_update_enabled(self, client):
+        """PUT /api/strategies/bbi_kdj 更新 enabled。"""
+        resp = await client.put(
+            "/api/strategies/bbi_kdj",
+            json={"enabled": False},
+        )
+        assert resp.status_code == 200
+        assert resp.json()["enabled"] is False
+
+    @pytest.mark.asyncio
+    async def test_update_params(self, client):
+        """PUT /api/strategies/bbi_kdj 更新参数。"""
+        resp = await client.put(
+            "/api/strategies/bbi_kdj",
+            json={"params": {"j_threshold": 50}},
+        )
+        assert resp.status_code == 200
+        assert resp.json()["params"]["j_threshold"] == 50
+
+    @pytest.mark.asyncio
+    async def test_update_nonexistent_404(self, client):
+        """PUT /api/strategies/xxx 返回 404。"""
+        resp = await client.put(
+            "/api/strategies/xxx",
+            json={"enabled": True},
+        )
+        assert resp.status_code == 404

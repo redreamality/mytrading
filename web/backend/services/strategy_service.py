@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import tempfile
 from pathlib import Path
 
 from web.backend.exceptions import NotFoundError
@@ -16,6 +18,7 @@ from web.backend.schemas.strategy import (
     StrategyConfigItem,
     StrategyParamSchema,
     StrategySchemaResponse,
+    StrategyUpdateRequest,
 )
 
 logger = logging.getLogger(__name__)
@@ -102,4 +105,69 @@ def get_strategy_schema(name: str) -> StrategySchemaResponse:
         name=name,
         description=cfg.get("description", ""),
         params=params,
+    )
+
+
+def update_strategy(name: str, update: StrategyUpdateRequest) -> StrategyConfigItem:
+    """更新策略配置并写回 strategies.json。
+
+    Feature #78: PUT /api/strategies/{name} 保存策略配置。
+
+    1. 读取当前 strategies.json
+    2. 验证策略名存在 → 不存在抛 NotFoundError
+    3. 合并更新（enabled 覆盖，params 合并）
+    4. 原子写入 JSON 文件（临时文件 + rename）
+    5. 返回更新后的 StrategyConfigItem
+
+    Args:
+        name: 策略名称
+        update: 更新请求体
+
+    Returns:
+        更新后的策略配置项
+
+    Raises:
+        NotFoundError: 策略名不存在
+    """
+    config_path = _get_project_root() / "configs" / "strategies.json"
+    if not config_path.exists():
+        raise NotFoundError(message="策略配置文件不存在")
+
+    raw = json.loads(config_path.read_text(encoding="utf-8"))
+    if name not in raw:
+        raise NotFoundError(message=f"策略 '{name}' 不存在", detail=name)
+
+    cfg = raw[name]
+
+    # 合并 enabled
+    if update.enabled is not None:
+        cfg["enabled"] = update.enabled
+
+    # 合并 params（保留未传入的 key）
+    if update.params is not None:
+        existing_params = cfg.get("params", {})
+        existing_params.update(update.params)
+        cfg["params"] = existing_params
+
+    raw[name] = cfg
+
+    # 原子写入：先写临时文件再 rename
+    dir_path = config_path.parent
+    fd, tmp_path = tempfile.mkstemp(dir=str(dir_path), suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(raw, f, ensure_ascii=False, indent=2)
+        os.replace(tmp_path, str(config_path))
+    except Exception:
+        # 清理临时文件
+        if os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+        raise
+
+    logger.info("策略 '%s' 配置已更新", name)
+    return StrategyConfigItem(
+        name=name,
+        description=cfg.get("description", ""),
+        enabled=cfg.get("enabled", True),
+        params=cfg.get("params", {}),
     )

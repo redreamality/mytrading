@@ -125,3 +125,24 @@ class TestDataManagementIntegration:
             assert data["is_syncing"] is True
         finally:
             data_service.set_sync_status(False)
+
+    def test_trigger_sync(self, client):
+        """POST /api/data/sync 触发同步。"""
+        data_service.set_sync_status(False)
+        try:
+            resp = client.post("/api/data/sync")
+            assert resp.status_code == 200
+            data = resp.json()
+            assert data["started"] is True
+            assert "启动" in data["message"]
+        finally:
+            data_service.set_sync_status(False)
+
+    def test_duplicate_sync_409(self, client):
+        """同步中重复触发返回 409。"""
+        data_service.set_sync_status(True)
+        try:
+            resp = client.post("/api/data/sync")
+            assert resp.status_code == 409
+        finally:
+            data_service.set_sync_status(False)

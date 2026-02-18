@@ -1,7 +1,9 @@
-// ABOUTME: 策略配置页面，以卡片形式展示所有策略，含启用/禁用开关状态展示。
+// ABOUTME: 策略配置页面，以卡片形式展示所有策略，支持编辑参数和启用/禁用操作。
 // Feature #75: 策略配置页面以卡片形式展示。
+// Feature #77: 策略参数根据 schema 渲染为对应表单控件。
+// Feature #78: PUT /api/strategies/{name} 保存策略配置。
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Typography, Row, Col, Spin, message } from 'antd'
 import type { StrategyConfigItem } from '../types/strategy'
 import { fetchStrategies } from '../api/strategy'
@@ -11,12 +13,21 @@ function StrategyConfigPage() {
   const [strategies, setStrategies] = useState<StrategyConfigItem[]>([])
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
+  const loadStrategies = useCallback(() => {
     fetchStrategies()
       .then(list => setStrategies(list))
       .catch(err => message.error(err.message))
       .finally(() => setLoading(false))
   }, [])
+
+  useEffect(() => {
+    loadStrategies()
+  }, [loadStrategies])
+
+  const handleStrategyUpdated = () => {
+    // 保存成功后刷新策略列表
+    loadStrategies()
+  }
 
   return (
     <div data-testid="strategy-config-page">
@@ -26,7 +37,10 @@ function StrategyConfigPage() {
         <Row gutter={[16, 16]}>
           {strategies.map(strategy => (
             <Col key={strategy.name} xs={24} sm={12} lg={8}>
-              <StrategyCard strategy={strategy} />
+              <StrategyCard
+                strategy={strategy}
+                onUpdated={handleStrategyUpdated}
+              />
             </Col>
           ))}
         </Row>

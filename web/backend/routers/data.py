@@ -9,12 +9,17 @@ from pathlib import Path
 
 from fastapi import APIRouter
 
-from web.backend.schemas.data import DataStatusItem, DataStatusResponse, SyncStatusResponse
+from web.backend.schemas.data import (
+    DataStatusItem,
+    DataStatusResponse,
+    SyncStatusResponse,
+    SyncTriggerResponse,
+)
 from web.backend.services.dashboard_service import (
     read_data_status_cache,
     get_latest_trading_date,
 )
-from web.backend.services.data_service import is_syncing
+from web.backend.services.data_service import is_syncing, start_data_sync
 
 router = APIRouter(prefix="/api/data", tags=["data"])
 
@@ -30,6 +35,12 @@ async def get_sync_status() -> SyncStatusResponse:
         is_syncing=syncing,
         message="数据同步中，请等待同步完成后再执行选股" if syncing else "",
     )
+
+
+@router.post("/sync", response_model=SyncTriggerResponse)
+async def trigger_data_sync() -> SyncTriggerResponse:
+    """Feature #86: 触发全量数据同步。"""
+    return await start_data_sync()
 
 
 def _get_project_root() -> Path:
