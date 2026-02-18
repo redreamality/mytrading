@@ -285,3 +285,32 @@ python -m mytrading backtest \
 ### 仓位管理
 - 单只股票买入金额 = 当前资金 × `position_size`
 - 买入股数 = 整手（100 股的整数倍）
+
+---
+
+## 性能优化：信号预计算
+
+回测引擎支持策略级信号预计算（`precompute_signals`），可将逐日选股的时间复杂度大幅降低：
+
+```python
+class MyStrategy(StrategyBase):
+    def precompute_signals(self, data, trading_days):
+        """一次性预计算所有股票在所有交易日的信号。
+
+        返回 dict[code, list[date]]，或 None 表示不支持预计算。
+        """
+        signals = {}
+        for code, df in data.items():
+            # 一次性计算指标...
+            code_signals = [day for day in trading_days if condition(day)]
+            if code_signals:
+                signals[code] = code_signals
+        return signals
+```
+
+当策略实现了 `precompute_signals` 方法时，回测引擎会自动使用快速路径：
+1. 调用 `precompute_signals()` 一次性获取信号表
+2. 将信号表转换为 `date -> list[code]` 索引
+3. 逐日回测时直接查表，跳过 `select()` 调用
+
+目前 `BBIKDJStrategy` 已实现预计算优化，利用 BBI 差分前缀和将窗口内统计从 O(w) 降到摊还 O(1)。

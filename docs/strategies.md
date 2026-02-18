@@ -48,6 +48,7 @@ class MyStrategy(StrategyBase):
 |------|------|
 | `select(date, data)` | 批量选股，返回选中的股票代码列表 |
 | `select_single(hist)` | 单支股票选股，返回 bool |
+| `precompute_signals(data, trading_days)` | 预计算所有信号（可选优化），返回 `dict[code, list[date]]` 或 `None` |
 
 ---
 

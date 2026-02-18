@@ -235,7 +235,22 @@ def verify_cache_consistency(
 def _find_mismatch_dates(
     cached_df: pd.DataFrame, sample_df: pd.DataFrame, tolerance: float
 ) -> list[dt.date]:
-    """逐天比对 cached_df 与 sample_df 的 close 价格，返回不一致的日期列表。"""
+    """逐天比对 cached_df 与 sample_df 的 close 价格，返回不一致的日期列表。
+
+    Parameters
+    ----------
+    cached_df : pd.DataFrame
+        缓存的 K 线数据，需包含 'date' 和 'close' 列
+    sample_df : pd.DataFrame
+        从数据源新获取的样本数据，需包含 'date' 和 'close' 列
+    tolerance : float
+        相对误差容忍度（0~1），超过此阈值认为不一致
+
+    Returns
+    -------
+    list[dt.date]
+        不一致的日期列表
+    """
     mismatched: list[dt.date] = []
     for _, row in sample_df.iterrows():
         sample_date = row["date"]
