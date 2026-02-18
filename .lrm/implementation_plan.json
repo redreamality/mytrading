@@ -1,54 +1,66 @@
 {
-  "plan_name": "选股结果 K 线图展示 — 冲刺 46/107 (43.0%)",
-  "target_features": [36, 37, 38, 41, 42, 43],
+  "plan_name": "回测模块核心 + 策略配置API + 数据状态API — 冲刺 56/107 (52.3%)",
+  "target_features": [44, 45, 46, 47, 49, 50, 52, 55, 74, 82],
   "steps": [
     {
       "step": 1,
-      "description": "安装 ECharts 依赖（echarts + echarts-for-react）",
-      "files": ["web/frontend/package.json"]
+      "description": "后端：策略配置 API (#74) — GET /api/strategies 返回所有策略配置",
+      "files": [
+        "web/backend/routers/strategy.py",
+        "web/backend/schemas/strategy.py",
+        "web/backend/services/strategy_service.py",
+        "web/backend/tests/test_strategy.py",
+        "web/backend/main.py"
+      ]
     },
     {
       "step": 2,
-      "description": "创建 K 线 TypeScript 类型定义（KlineBar, IndicatorSeries, KlineResponse）",
-      "files": ["web/frontend/src/types/kline.ts"]
+      "description": "后端：数据状态 API (#82) — GET /api/data/status 返回各数据类型同步状态",
+      "files": [
+        "web/backend/routers/data.py",
+        "web/backend/schemas/data.py",
+        "web/backend/services/dashboard_service.py",
+        "web/backend/tests/test_data.py"
+      ]
     },
     {
       "step": 3,
-      "description": "创建 K 线 API 调用函数（fetchKline）",
-      "files": ["web/frontend/src/api/kline.ts"]
+      "description": "后端：回测 API (#49, #50, #52, #55) — POST /api/backtest/run + SSE 状态推送 + 单任务限制 + 同步禁用",
+      "files": [
+        "web/backend/routers/backtest.py",
+        "web/backend/schemas/backtest.py",
+        "web/backend/services/backtest_service.py",
+        "web/backend/tests/test_backtest.py",
+        "web/backend/main.py",
+        "pyproject.toml"
+      ]
     },
     {
       "step": 4,
-      "description": "创建 KlineChart 组件：ECharts 蜡烛图主图 + 叠加指标 + 副图技术指标 + 信号标注",
-      "files": ["web/frontend/src/components/selection/KlineChart.tsx"]
+      "description": "前端：回测页面表单 (#44, #45, #46, #47, #55) — 策略选择 + 日期范围 + 参数表单 + 校验 + 同步禁用",
+      "files": [
+        "web/frontend/src/pages/BacktestPage.tsx",
+        "web/frontend/src/api/backtest.ts",
+        "web/frontend/src/types/backtest.ts"
+      ]
     },
     {
       "step": 5,
-      "description": "创建 StockKlinePanel 组件：K 线详情面板（加载状态、错误重试、数据展示）",
-      "files": ["web/frontend/src/components/selection/StockKlinePanel.tsx"]
-    },
-    {
-      "step": 6,
-      "description": "修改 SelectionPage.tsx：Table 添加 expandable 展开逻辑，行点击展开/收起 K 线面板",
-      "files": ["web/frontend/src/pages/SelectionPage.tsx"]
-    },
-    {
-      "step": 7,
-      "description": "创建 E2E 测试：10 个测试用例覆盖展开/收起、图表渲染、错误重试、少数据、信号标注",
-      "files": ["web/frontend/e2e/selection-kline.spec.ts"]
-    },
-    {
-      "step": 8,
-      "description": "回归验证：运行 selection-result.spec.ts、selection.spec.ts、pnpm build、后端 kline 测试",
-      "files": []
+      "description": "E2E 测试：回测页面 + 回测API + 策略API + 数据状态API",
+      "files": [
+        "web/frontend/e2e/backtest.spec.ts",
+        "web/frontend/e2e/backtest-api.spec.ts",
+        "web/frontend/e2e/strategy-api.spec.ts",
+        "web/frontend/e2e/data-status-api.spec.ts"
+      ]
     }
   ],
-  "test_strategy": "纯前端 E2E 测试，所有 API 通过 page.route() Mock。10 个测试用例覆盖 6 个功能点：展开/收起交互(#36)、图表渲染(#37)、信号标注(#38)、错误重试(#41)、少量数据(#42)、主副图布局(#43)。后端 K 线 API 已有完整测试覆盖，无需新增。",
+  "test_strategy": "TDD 两层测试：先写后端单元测试 (test_strategy.py, test_backtest.py, test_data.py)，再写前端 E2E 测试 (backtest.spec.ts, backtest-api.spec.ts, strategy-api.spec.ts, data-status-api.spec.ts)。回归验证已有 46 个功能的 E2E 测试。",
   "tech_decisions": [
-    "使用 echarts-for-react 封装 ECharts，简化 React 生命周期管理",
-    "指标分类：BBI/ZXDQ/ZXDKX 归主图叠加，KDJ/DIF 归副图独立 grid",
-    "使用 Ant Design Table expandable 属性实现行展开，与现有 UI 组件一致",
-    "不做前端 K 线数据缓存，通过 loadedRef 避免重复请求",
-    "E2E 验证以 data-testid 容器为主，不测试 canvas 像素内容"
+    "SSE (sse-starlette) 用于回测状态推送，单向通信比 WebSocket 更简单",
+    "进程内全局字典管理回测任务（单任务模型），适合个人使用场景",
+    "asyncio.to_thread() 执行回测引擎，不阻塞 FastAPI 事件循环",
+    "GET /api/strategies 独立于 GET /api/selection/strategies，返回完整配置含 params",
+    "GET /api/data/status 复用 dashboard_service.py 的数据扫描逻辑，提取为共享函数"
   ]
 }

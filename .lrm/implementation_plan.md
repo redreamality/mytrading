@@ -1,450 +1,726 @@
-# 实施计划：选股结果 K 线图展示 (#36, #37, #38, #41, #42, #43)
+# 实施计划：回测模块核心 + 策略配置API + 数据状态API
 
-## 一、功能概述
+## 目标功能
 
-本轮实现选股结果模块的 K 线图展示功能，完成 selection-result 模块最后 6 个未通过功能。
-完成后，选股模块将 100% 通过（22/22 features），项目进度从 40/107 (37.4%) 提升到 46/107 (43.0%)。
-
-### 目标功能
-
-| ID | 描述 | 类型 | 依赖 |
+| ID | 模块 | 描述 | 依赖 |
 |----|------|------|------|
-| #36 | 点击股票展开 K 线详情面板，K 线数据通过 GET /api/kline/{code} 按需加载 | functional | #34 ✓ |
-| #37 | K 线图主图显示蜡烛图 + 叠加指标，副图显示对应策略的技术指标 | functional | #36 |
-| #38 | K 线图上选股信号位置有红色竖线 + 向上箭头标注 | functional | #37 |
-| #41 | K 线数据加载失败时详情面板显示「数据加载失败，点击重试」 | functional | #36 |
-| #42 | 股票历史数据不足 60 天时显示实际可用天数的数据 | functional | #36 |
-| #43 | K 线图布局：主图区域 + 副图区域，区域间分隔清晰 | style | #37 |
+| #44 | backtest | 回测页面策略单选下拉框，列表与 configs/strategies.json 一致 | [1] ✓ |
+| #45 | backtest | 回测日期范围选择器限制结束日期 >= 开始日期 | [44] |
+| #46 | backtest | 回测参数表单有合理默认值（与 BacktestConfig 一致） | [44] |
+| #47 | backtest | 回测参数校验：初始资金 > 0，仓位比例 0~1，持仓天数 >= 1 | [46] |
+| #49 | backtest | POST /api/backtest/run 提交回测任务返回 task_id | [1] ✓ |
+| #50 | backtest | 通过 SSE GET /api/backtest/status/{task_id} 订阅回测任务状态推送 | [49] |
+| #52 | backtest | 同一时间最多 1 个回测任务，重复提交返回 HTTP 409 | [49] |
+| #55 | backtest | 数据同步期间回测按钮禁用并显示提示 | [49] |
+| #74 | strategy-config | GET /api/strategies 返回所有策略配置，与 configs/strategies.json 一致 | [1] ✓ |
+| #82 | data-management | GET /api/data/status 返回各数据类型同步状态 | [1] ✓ |
 
-### 前提条件（已满足）
+**共 10 个功能**，解锁后续：
+- #48(高级参数), #51(spinner), #53(结果保存), #54(参数覆盖) 的回测前端功能
+- #56-61 回测历史模块（全部依赖 #49/#50）
+- #62-68 回测结果展示模块
+- #75-81 策略配置 UI（全部依赖 #74）
+- #83-93 数据管理 UI（全部依赖 #82）
 
-- ✅ #34: 选股结果按策略分组展示 — 已实现 `SelectionResults` 组件
-- ✅ #35: 股票信息列表展示（代码、名称、收盘价、涨跌幅） — 表格已实现
-- ✅ #39: GET /api/kline/{code} K 线 API — 后端已实现，含技术指标和信号日期
-- ✅ #40: 无选股信号提示 — 已实现
+---
 
-## 二、需要修改/创建的文件
+## 实施步骤
 
-### 新建文件
+### Step 1: 后端 — 策略配置 API (#74)
 
-| 文件路径 | 用途 |
-|----------|------|
-| `web/frontend/src/components/selection/KlineChart.tsx` | ECharts K 线图组件（主图蜡烛图+叠加指标+副图技术指标） |
-| `web/frontend/src/components/selection/StockKlinePanel.tsx` | 股票 K 线详情面板（展开/收起，加载状态，错误重试） |
-| `web/frontend/src/types/kline.ts` | K 线相关 TypeScript 类型定义 |
-| `web/frontend/src/api/kline.ts` | K 线 API 调用函数 |
-| `web/frontend/e2e/selection-kline.spec.ts` | K 线展示 E2E 测试 |
+**文件**：
+- 新建 `web/backend/routers/strategy.py`
+- 新建 `web/backend/schemas/strategy.py`
+- 新建 `web/backend/services/strategy_service.py`
+- 修改 `web/backend/main.py` — 注册路由
 
-### 修改文件
+**策略配置 Schema**：
+```python
+# web/backend/schemas/strategy.py
+from pydantic import BaseModel
+from typing import Any
 
-| 文件路径 | 修改内容 |
-|----------|----------|
-| `web/frontend/src/pages/SelectionPage.tsx` | 在结果表格中添加行点击展开逻辑，传递策略名到面板 |
-| `web/frontend/package.json` | 添加 `echarts` 和 `echarts-for-react` 依赖 |
+class StrategyConfigItem(BaseModel):
+    name: str
+    description: str
+    enabled: bool
+    params: dict[str, Any]
 
-## 三、具体实现方案
+class StrategiesListResponse(BaseModel):
+    strategies: list[StrategyConfigItem]
+```
 
-### Step 1: 安装 ECharts 依赖
+**策略配置服务**：
+```python
+# web/backend/services/strategy_service.py
+def get_all_strategies() -> list[StrategyConfigItem]:
+    """读取 configs/strategies.json 返回所有策略配置。"""
+    # 使用 mytrading.config.load_strategies_config() 加载
+    # 转换为 StrategyConfigItem 列表返回
+```
 
+**路由**：
+```python
+# web/backend/routers/strategy.py
+@router.get("/api/strategies")
+async def list_strategies() -> list[StrategyConfigItem]:
+    """Feature #74: 返回所有策略配置"""
+```
+
+**单元测试**：
+- 新建 `web/backend/tests/test_strategy.py`
+- 测试：GET /api/strategies 返回正确数量、字段完整性、与文件一致
+
+---
+
+### Step 2: 后端 — 数据状态 API (#82)
+
+**文件**：
+- 修改 `web/backend/routers/data.py` — 添加 GET /api/data/status 端点
+- 修改 `web/backend/schemas/data.py` — 添加 DataStatusResponse schema
+- 修改 `web/backend/services/dashboard_service.py` — 复用已有的 `_read_data_status_cache` 和 `_scan_data_status` 逻辑
+
+**实现方案**：
+```python
+# web/backend/routers/data.py — 新增端点
+@router.get("/api/data/status")
+async def get_data_status() -> DataStatusResponse:
+    """Feature #82: 返回各数据类型同步状态"""
+    # 复用 dashboard_service 中的 _read_data_status_cache
+    # 返回 kline/weekly/index/financial/sector/mktcap 的状态
+    # 加上 latest_trading_date
+```
+
+**Schema**：
+```python
+# web/backend/schemas/data.py — 新增
+class DataStatusItem(BaseModel):
+    synced: bool = False
+    count: int = 0
+    latest_date: str | None = None
+
+class DataStatusResponse(BaseModel):
+    kline: DataStatusItem
+    weekly: DataStatusItem
+    index: DataStatusItem
+    financial: DataStatusItem
+    sector: DataStatusItem
+    mktcap: DataStatusItem
+    latest_trading_date: str | None = None
+```
+
+**注意**：dashboard_service.py 中已有完整的 `_read_data_status_cache`、`_scan_data_status`、`_get_latest_trading_date` 实现。需要将这些函数提取到一个共享的 `data_status_service.py` 或直接在 data_service.py 中新增公共接口，避免重复代码。推荐在 `dashboard_service.py` 中将 `_read_data_status_cache` 和 `_get_latest_trading_date` 改为公共函数（去掉下划线前缀），供 data router 调用。
+
+**单元测试**：
+- 修改 `web/backend/tests/test_data.py` — 添加 GET /api/data/status 的测试
+- 测试：响应包含 6 种数据类型、字段完整性、latest_trading_date
+
+---
+
+### Step 3: 后端 — 回测 API (#49, #50, #52, #55)
+
+**文件**：
+- 新建 `web/backend/routers/backtest.py`
+- 新建 `web/backend/schemas/backtest.py`
+- 新建 `web/backend/services/backtest_service.py`
+- 修改 `web/backend/main.py` — 注册回测路由
+
+**回测 Schema**：
+```python
+# web/backend/schemas/backtest.py
+from pydantic import BaseModel, Field
+from typing import Any
+
+class BacktestRunRequest(BaseModel):
+    strategy: str                               # 策略名称
+    start_date: str                             # 开始日期 YYYY-MM-DD
+    end_date: str                               # 结束日期 YYYY-MM-DD
+    initial_capital: float = 100000.0           # 初始资金
+    max_positions: int = 5                      # 最大持仓数
+    position_size: float = 0.2                  # 单只仓位比例
+    holding_days: int = 5                       # 默认持仓天数
+    stop_loss: float | None = None              # 止损比例
+    take_profit: float | None = None            # 止盈比例
+    strategy_params: dict[str, Any] | None = None  # 策略参数覆盖
+
+class BacktestTaskResponse(BaseModel):
+    task_id: str
+    status: str  # "pending" | "running" | "completed" | "failed"
+
+class BacktestStatusEvent(BaseModel):
+    status: str                               # "running" | "completed" | "failed"
+    elapsed_seconds: float = 0.0
+    progress: str | None = None               # 当前阶段描述
+    result: dict[str, Any] | None = None      # 完成时包含回测结果
+    error: str | None = None                  # 失败时包含错误信息
+```
+
+**回测服务**：
+```python
+# web/backend/services/backtest_service.py
+import asyncio
+import uuid
+import time
+from typing import Any
+
+# 全局任务存储（单任务模型）
+_current_task: dict[str, Any] | None = None
+
+async def submit_backtest(request: BacktestRunRequest) -> str:
+    """提交回测任务。
+
+    Feature #52: 同一时间最多 1 个回测任务
+    Feature #55: 数据同步期间拒绝提交
+
+    Returns: task_id (UUID v4)
+    Raises: ConflictError (409) 如果已有任务运行中
+    """
+
+async def get_task_status(task_id: str) -> BacktestStatusEvent:
+    """获取任务状态。"""
+
+async def run_backtest_task(task_id: str, request: BacktestRunRequest):
+    """在后台线程运行回测引擎。
+
+    - 使用 asyncio.to_thread 将 CPU 密集的回测放到线程池
+    - 更新任务状态为 running -> completed/failed
+    - 回测完成后将结果序列化存入 _current_task
+    """
+```
+
+**SSE 实现方案**（Feature #50）：
+```python
+# web/backend/routers/backtest.py
+from sse_starlette.sse import EventSourceResponse
+
+@router.get("/api/backtest/status/{task_id}")
+async def backtest_status_sse(task_id: str):
+    """Feature #50: SSE 推送回测任务状态"""
+    async def event_generator():
+        while True:
+            status = await get_task_status(task_id)
+            yield {"event": "status", "data": status.model_dump_json()}
+            if status.status in ("completed", "failed"):
+                break
+            await asyncio.sleep(1)
+    return EventSourceResponse(event_generator())
+```
+
+**依赖**：需要安装 `sse-starlette` 包：
 ```bash
-cd web/frontend && pnpm add echarts echarts-for-react
+uv add sse-starlette  # 在项目根目录，因为 web/backend 是项目的一部分
 ```
 
-需求规格说明中指定使用 ECharts 5.x（按需引入: candlestick/line/bar），结合 `echarts-for-react` 提供简便的 React 集成。
+**Feature #52 实现**：
+- `backtest_service.py` 中维护全局 `_current_task` 字典
+- `submit_backtest()` 检查 `_current_task` 是否存在且状态为 running
+- 如果是，抛出 `ConflictError("BACKTEST_RUNNING", "当前有回测任务正在运行")`
 
-### Step 2: 创建 TypeScript 类型 (`types/kline.ts`)
+**Feature #55 实现**：
+- `submit_backtest()` 调用 `data_service.is_syncing()` 检查同步状态
+- 如果正在同步，抛出 `ConflictError("DATA_SYNCING", "数据同步中，请等待完成后再提交回测")`
 
+**单元测试**：
+- 新建 `web/backend/tests/test_backtest.py`
+- 测试：POST 创建任务、GET SSE 状态、409 重复提交、同步中拒绝
+
+---
+
+### Step 4: 前端 — 回测页面表单 (#44, #45, #46, #47, #55)
+
+**文件**：
+- 重写 `web/frontend/src/pages/BacktestPage.tsx`
+- 新建 `web/frontend/src/api/backtest.ts` — API 调用
+- 新建 `web/frontend/src/types/backtest.ts` — TypeScript 类型
+
+**前端 API**：
 ```typescript
-// 与后端 KlineResponse 对应
-export interface KlineBar {
-  date: string
-  open: number
-  high: number
-  low: number
-  close: number
-  volume: number
-}
+// web/frontend/src/api/backtest.ts
+export async function fetchStrategiesConfig(): Promise<StrategyConfigItem[]>
+  // GET /api/strategies
 
-export interface IndicatorSeries {
+export async function submitBacktest(request: BacktestRunRequest): Promise<BacktestTaskResponse>
+  // POST /api/backtest/run
+
+export function subscribeBacktestStatus(taskId: string, onEvent: (event: BacktestStatusEvent) => void): EventSource
+  // SSE GET /api/backtest/status/{taskId}
+```
+
+**TypeScript 类型**：
+```typescript
+// web/frontend/src/types/backtest.ts
+interface StrategyConfigItem {
   name: string
-  values: (number | null)[]
+  description: string
+  enabled: boolean
+  params: Record<string, any>
 }
 
-export interface KlineResponse {
-  code: string
-  kline_data: KlineBar[]
-  indicators: IndicatorSeries[]
-  signal_date: string | null
-}
-```
-
-### Step 3: 创建 K 线 API 调用函数 (`api/kline.ts`)
-
-```typescript
-import type { KlineResponse } from '../types/kline'
-
-export async function fetchKline(
-  code: string,
-  strategy?: string,
-  days?: number,
-): Promise<KlineResponse> {
-  const params = new URLSearchParams()
-  if (strategy) params.set('strategy', strategy)
-  if (days) params.set('days', String(days))
-  const qs = params.toString()
-  const url = `/api/kline/${code}${qs ? '?' + qs : ''}`
-  const resp = await fetch(url)
-  if (!resp.ok) {
-    const body = await resp.json().catch(() => ({}))
-    throw new Error(body.message || `K 线数据加载失败 (${resp.status})`)
-  }
-  return resp.json()
-}
-```
-
-### Step 4: 创建 KlineChart 组件 (`components/selection/KlineChart.tsx`)
-
-**核心功能：**
-- 使用 ECharts `candlestick` 系列绘制主图蜡烛图
-- 主图叠加指标线（BBI、ZXDQ、ZXDKX 等价格类指标）
-- 副图独立 grid 展示振荡类指标（KDJ、DIF）
-- 信号日期标注红色竖线 + 向上箭头（markLine + markPoint）
-
-**ECharts 配置架构：**
-```
-option = {
-  tooltip: { trigger: 'axis' },   // hover 查看数值 (#37 Step 4)
-  axisPointer: { link: [{xAxisIndex: 'all'}] },  // 主副图 hover 联动
-  grid: [
-    { /* 主图区域 - 占上方 65% 高度 */ top: '5%', height: '55%' },
-    { /* 副图区域 - 占下方 30% 高度 */ top: '68%', height: '25%' },
-  ],
-  xAxis: [
-    { gridIndex: 0, data: dates, show: false },  // 主图隐藏X轴
-    { gridIndex: 1, data: dates },                // 副图显示X轴
-  ],
-  yAxis: [
-    { gridIndex: 0, scale: true },   // 主图 Y 轴（价格）
-    { gridIndex: 1, scale: true },   // 副图 Y 轴（指标值）
-  ],
-  series: [
-    { type: 'candlestick', xAxisIndex: 0, yAxisIndex: 0, data: ohlc,
-      markLine: { /* 信号红色竖线 #38 */ },
-      markPoint: { /* 信号向上箭头 #38 */ },
-    },
-    // 主图叠加指标线 (BBI, ZXDQ, ZXDKX)
-    { type: 'line', xAxisIndex: 0, yAxisIndex: 0, name: 'BBI', data: bbi_values },
-    // 副图指标线 (K, D, J, DIF)
-    { type: 'line', xAxisIndex: 1, yAxisIndex: 1, name: 'K', data: k_values },
-    { type: 'line', xAxisIndex: 1, yAxisIndex: 1, name: 'D', data: d_values },
-    { type: 'line', xAxisIndex: 1, yAxisIndex: 1, name: 'J', data: j_values },
-  ],
-  dataZoom: [{ type: 'inside', xAxisIndex: [0, 1] }],  // 缩放
-}
-```
-
-**指标分类逻辑：**
-- **主图叠加指标**（价格相关）：BBI, ZXDQ, ZXDKX — 与蜡烛图同轴
-- **副图指标**（振荡器）：K, D, J, DIF — 独立 grid
-
-**信号标注 (#38)：**
-```javascript
-// 在 candlestick series 中添加 markLine 和 markPoint
-markLine: {
-  data: signal_date ? [{ xAxis: signalDateStr }] : [],
-  lineStyle: { color: 'red', type: 'solid', width: 2 },
-  symbol: 'none',
-  label: { show: true, formatter: '选股信号', position: 'end' },
-},
-markPoint: {
-  data: signal_date ? [{
-    coord: [signalDateStr, signalLowPrice * 0.98],
-    symbol: 'arrow',
-    symbolSize: 15,
-    symbolRotate: 0,
-    itemStyle: { color: 'red' },
-    label: { show: false },
-  }] : [],
-}
-```
-
-**组件 Props：**
-```typescript
-interface KlineChartProps {
-  data: KlineResponse
-  height?: number  // 默认 500px
-}
-```
-
-**data-testid 规划：**
-- `data-testid="kline-chart"` — 图表容器（包含 canvas）
-- `data-testid="kline-main-chart"` — 主图区域 div 包裹
-- `data-testid="kline-sub-chart"` — 副图区域 div 包裹
-
-### Step 5: 创建 StockKlinePanel 组件 (`components/selection/StockKlinePanel.tsx`)
-
-**核心功能：**
-- 接收 `code`, `strategy` props
-- 首次展开时调用 `fetchKline(code, strategy, 60)` 加载数据
-- 显示加载中 Spin 状态
-- 加载失败显示「数据加载失败，点击重试」(#41)
-- 成功渲染 KlineChart
-- 数据不足 60 天时直接显示实际数据 (#42，API 端已处理)
-
-```typescript
-interface StockKlinePanelProps {
-  code: string
+interface BacktestRunRequest {
   strategy: string
-  visible: boolean
+  start_date: string
+  end_date: string
+  initial_capital: number
+  max_positions: number
+  position_size: number
+  holding_days: number
+  stop_loss: number | null
+  take_profit: number | null
+  strategy_params: Record<string, any> | null
 }
 
-function StockKlinePanel({ code, strategy, visible }: StockKlinePanelProps) {
-  const [loading, setLoading] = useState(false)
-  const [data, setData] = useState<KlineResponse | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const loadedRef = useRef(false)
+interface BacktestTaskResponse {
+  task_id: string
+  status: string
+}
 
-  const loadData = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const resp = await fetchKline(code, strategy, 60)
-      setData(resp)
-      loadedRef.current = true
-    } catch (err: any) {
-      setError(err.message || '数据加载失败')
-    } finally {
-      setLoading(false)
-    }
-  }, [code, strategy])
-
-  useEffect(() => {
-    if (visible && !loadedRef.current) {
-      loadData()
-    }
-  }, [visible, loadData])
-
-  if (!visible) return null
-
-  // 加载中
-  if (loading) {
-    return (
-      <div data-testid="kline-loading" style={{ textAlign: 'center', padding: 24 }}>
-        <Spin tip="K 线数据加载中..." />
-      </div>
-    )
-  }
-
-  // 错误 + 重试 (#41)
-  if (error) {
-    return (
-      <div data-testid="kline-error" style={{ textAlign: 'center', padding: 24 }}>
-        <Result
-          status="error"
-          title="数据加载失败"
-          subTitle={error}
-          extra={
-            <Button data-testid="kline-retry-button" onClick={loadData}>
-              点击重试
-            </Button>
-          }
-        />
-      </div>
-    )
-  }
-
-  // 成功渲染
-  if (data) {
-    return (
-      <div data-testid="kline-detail-panel">
-        <KlineChart data={data} />
-      </div>
-    )
-  }
-
-  return null
+interface BacktestStatusEvent {
+  status: 'pending' | 'running' | 'completed' | 'failed'
+  elapsed_seconds: number
+  progress: string | null
+  result: any | null
+  error: string | null
 }
 ```
 
-**data-testid 规划：**
-- `data-testid="kline-loading"` — 加载状态
-- `data-testid="kline-error"` — 错误状态
-- `data-testid="kline-retry-button"` — 重试按钮
-- `data-testid="kline-detail-panel"` — 详情面板容器
+**BacktestPage.tsx 实现方案**：
 
-### Step 6: 修改 SelectionPage.tsx 添加展开逻辑
+组件结构：
+```
+BacktestPage
+├── 标题区域
+├── 策略选择区域 (#44)
+│   └── Select（单选下拉框，data-testid="strategy-select"）
+├── 日期范围区域 (#45)
+│   ├── DatePicker（开始日期，data-testid="start-date"）
+│   └── DatePicker（结束日期，data-testid="end-date"）
+├── 基础参数区域 (#46, #47)
+│   ├── InputNumber（初始资金，data-testid="initial-capital-input"）
+│   ├── InputNumber（最大持仓数，data-testid="max-positions-input"）
+│   ├── InputNumber（仓位比例，data-testid="position-size-input"）
+│   ├── InputNumber（持仓天数，data-testid="holding-days-input"）
+│   ├── InputNumber（止损比例，data-testid="stop-loss-input"）
+│   └── InputNumber（止盈比例，data-testid="take-profit-input"）
+├── 提交按钮 (#55)
+│   ├── Button（data-testid="run-backtest-btn"）
+│   └── Alert（同步禁用提示，data-testid="sync-disabled-tip"）
+└── 校验错误展示 (#47)
+    └── 各字段的 Form.Item validateStatus + help
+```
 
-**修改 `SelectionResults` 子组件：**
+默认值（Feature #46 — 与 BacktestConfig 一致）：
+- initial_capital: 100000
+- max_positions: 5
+- position_size: 0.2
+- holding_days: 5
+- stop_loss: 空（禁用）
+- take_profit: 空（禁用）
 
-在每个策略结果卡片的 Table 中：
-1. 添加 `expandable` 配置
-2. 行点击时展开/收起 K 线详情面板 (#36)
-3. 传递当前策略名给 `StockKlinePanel`
+校验规则（Feature #47）：
+- initial_capital > 0 → "初始资金必须大于 0"
+- 0 < position_size <= 1 → "仓位比例必须在 0 到 1 之间"
+- holding_days >= 1 → "持仓天数必须大于等于 1"
+- max_positions >= 1 → "最大持仓数必须大于等于 1"
 
-关键代码变更：
+日期范围限制（Feature #45）：
+- 使用 Ant Design DatePicker 的 `disabledDate` prop
+- end-date 的 disabledDate 禁用所有早于 start-date 的日期
 
-```tsx
-// 在 SelectionResults 组件内添加状态
-const [expandedRows, setExpandedRows] = useState<Record<string, string[]>>({})
+同步禁用（Feature #55）：
+- 页面加载时调用 GET /api/data/sync-status 检查
+- syncing=true 时：按钮 disabled，显示提示 Alert
 
-const handleRowExpand = (strategy: string, code: string) => {
-  setExpandedRows(prev => {
-    const current = prev[strategy] || []
-    const isExpanded = current.includes(code)
-    return {
-      ...prev,
-      [strategy]: isExpanded
-        ? current.filter(c => c !== code)
-        : [...current, code],
+**data-testid 完整清单**：
+- `strategy-select` — 策略下拉框
+- `start-date` — 开始日期选择器
+- `end-date` — 结束日期选择器
+- `initial-capital-input` — 初始资金输入
+- `max-positions-input` — 最大持仓数输入
+- `position-size-input` — 仓位比例输入
+- `holding-days-input` — 持仓天数输入
+- `stop-loss-input` — 止损比例输入
+- `take-profit-input` — 止盈比例输入
+- `run-backtest-btn` — 开始回测按钮
+- `form-error-initial-capital` — 初始资金校验错误
+- `form-error-position-size` — 仓位比例校验错误
+- `form-error-holding-days` — 持仓天数校验错误
+- `sync-disabled-tip` — 同步禁用提示
+
+---
+
+### Step 5: E2E 测试
+
+**文件**：
+- 新建 `web/frontend/e2e/backtest.spec.ts` — 回测页面表单测试
+- 新建 `web/frontend/e2e/backtest-api.spec.ts` — 回测 API 测试
+- 新建 `web/frontend/e2e/strategy-api.spec.ts` — 策略 API 测试
+- 新建 `web/frontend/e2e/data-status-api.spec.ts` — 数据状态 API 测试
+
+**backtest.spec.ts 测试用例**：
+
+```typescript
+// Feature #44: 策略单选下拉框
+test.describe('Feature #44: 回测页面策略单选下拉框', () => {
+  test('策略下拉框包含所有策略', async ({ page, request }) => {
+    const apiResp = await request.get('/api/strategies')
+    const strategies = await apiResp.json()
+    await page.goto('/backtest')
+    const select = page.locator('[data-testid="strategy-select"]')
+    await expect(select).toBeVisible()
+    // 点击展开下拉框，验证选项数量与 API 一致
+  })
+
+  test('只能单选一个策略', async ({ page }) => {
+    await page.goto('/backtest')
+    // 选择一个策略后选择另一个，验证只有后者被选中
+  })
+
+  test('策略列表与 configs/strategies.json 一致', async ({ page, request }) => {
+    const apiResp = await request.get('/api/strategies')
+    const strategies = await apiResp.json()
+    await page.goto('/backtest')
+    // 逐一验证策略名称
+  })
+})
+
+// Feature #45: 日期范围校验
+test.describe('Feature #45: 回测日期范围选择器', () => {
+  test('结束日期不能早于开始日期', async ({ page }) => {
+    await page.goto('/backtest')
+    // 设置开始日期后，验证结束日期选择器禁用了更早的日期
+  })
+})
+
+// Feature #46: 默认值
+test.describe('Feature #46: 回测参数表单默认值', () => {
+  test('初始资金默认 100000', async ({ page }) => {
+    await page.goto('/backtest')
+    const input = page.locator('[data-testid="initial-capital-input"] input')
+    await expect(input).toHaveValue('100000')
+  })
+
+  test('最大持仓数默认 5', async ({ page }) => {
+    await page.goto('/backtest')
+    const input = page.locator('[data-testid="max-positions-input"] input')
+    await expect(input).toHaveValue('5')
+  })
+
+  test('仓位比例默认 0.2', async ({ page }) => {
+    await page.goto('/backtest')
+    const input = page.locator('[data-testid="position-size-input"] input')
+    await expect(input).toHaveValue('0.2')
+  })
+
+  test('持仓天数默认 5', async ({ page }) => {
+    await page.goto('/backtest')
+    const input = page.locator('[data-testid="holding-days-input"] input')
+    await expect(input).toHaveValue('5')
+  })
+})
+
+// Feature #47: 参数校验
+test.describe('Feature #47: 回测参数校验', () => {
+  test('初始资金 <= 0 时显示错误', async ({ page }) => {
+    await page.goto('/backtest')
+    // 清空并输入 0
+    // 触发提交
+    // 验证 form-error-initial-capital 可见
+  })
+
+  test('仓位比例超出范围时显示错误', async ({ page }) => {
+    // 类似
+  })
+
+  test('持仓天数 < 1 时显示错误', async ({ page }) => {
+    // 类似
+  })
+
+  test('合法参数不显示错误', async ({ page }) => {
+    // 填入合法值，验证无错误
+  })
+})
+
+// Feature #55: 同步中禁用
+test.describe('Feature #55: 数据同步期间回测按钮禁用', () => {
+  test('同步中按钮禁用并显示提示', async ({ page }) => {
+    await page.route('/api/data/sync-status', route => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ syncing: true })
+    }))
+    await page.goto('/backtest')
+    await expect(page.locator('[data-testid="run-backtest-btn"]')).toBeDisabled()
+    await expect(page.locator('[data-testid="sync-disabled-tip"]')).toBeVisible()
+  })
+
+  test('未同步时按钮正常可用', async ({ page }) => {
+    await page.goto('/backtest')
+    // 选择策略后按钮应可点击
+  })
+})
+```
+
+**backtest-api.spec.ts 测试用例**：
+
+```typescript
+// Feature #49: POST /api/backtest/run
+test.describe('Feature #49: POST /api/backtest/run', () => {
+  test('提交回测任务返回 task_id', async ({ request }) => {
+    const resp = await request.post('/api/backtest/run', {
+      data: {
+        strategy: 'bbi_kdj',
+        start_date: '2024-01-01',
+        end_date: '2024-06-30'
+      }
+    })
+    expect(resp.status()).toBe(200)
+    const body = await resp.json()
+    expect(body.task_id).toMatch(/^[0-9a-f-]{36}$/)
+    expect(body.status).toBe('pending')
+  })
+
+  test('缺少必填参数返回 422', async ({ request }) => {
+    const resp = await request.post('/api/backtest/run', {
+      data: { strategy: 'bbi_kdj' }
+    })
+    expect(resp.status()).toBe(422)
+  })
+})
+
+// Feature #50: SSE 状态推送
+test.describe('Feature #50: SSE 回测状态推送', () => {
+  test('SSE 端点可连接并返回状态事件', async ({ request }) => {
+    // 1. 提交任务
+    const submitResp = await request.post('/api/backtest/run', {
+      data: {
+        strategy: 'bbi_kdj',
+        start_date: '2024-01-01',
+        end_date: '2024-03-31'
+      }
+    })
+    const { task_id } = await submitResp.json()
+
+    // 2. 通过 GET 请求验证 SSE 端点响应
+    const sseResp = await request.get(`/api/backtest/status/${task_id}`)
+    expect(sseResp.status()).toBe(200)
+    const contentType = sseResp.headers()['content-type']
+    expect(contentType).toContain('text/event-stream')
+  })
+})
+
+// Feature #52: 重复提交 409
+test.describe('Feature #52: 重复提交回测返回 409', () => {
+  test('同一时间只能有 1 个回测任务', async ({ request }) => {
+    // 1. 提交第一个任务
+    const resp1 = await request.post('/api/backtest/run', {
+      data: {
+        strategy: 'bbi_kdj',
+        start_date: '2024-01-01',
+        end_date: '2024-12-31'
+      }
+    })
+    expect(resp1.status()).toBe(200)
+
+    // 2. 在第一个任务运行中立即提交第二个
+    const resp2 = await request.post('/api/backtest/run', {
+      data: {
+        strategy: 'peak_kdj',
+        start_date: '2024-01-01',
+        end_date: '2024-12-31'
+      }
+    })
+    expect(resp2.status()).toBe(409)
+    const body = await resp2.json()
+    expect(body.message).toContain('回测任务正在运行')
+  })
+})
+```
+
+**strategy-api.spec.ts 测试用例**：
+
+```typescript
+// Feature #74: GET /api/strategies
+test.describe('Feature #74: GET /api/strategies', () => {
+  test('返回所有策略配置', async ({ request }) => {
+    const resp = await request.get('/api/strategies')
+    expect(resp.status()).toBe(200)
+    const data = await resp.json()
+    expect(data.length).toBeGreaterThanOrEqual(5)
+    for (const s of data) {
+      expect(s).toHaveProperty('name')
+      expect(s).toHaveProperty('enabled')
+      expect(s).toHaveProperty('params')
+      expect(s).toHaveProperty('description')
     }
   })
-}
 
-// Table 组件修改
-<Table<StockPick>
-  columns={stockColumns}
-  dataSource={r.stocks}
-  rowKey="code"
-  pagination={false}
-  size="small"
-  expandable={{
-    expandedRowKeys: expandedRows[r.strategy] || [],
-    onExpand: (expanded, record) => handleRowExpand(r.strategy, record.code),
-    expandedRowRender: (record) => (
-      <StockKlinePanel
-        code={record.code}
-        strategy={r.strategy}
-        visible={true}
-      />
-    ),
-  }}
-  onRow={(record) => ({
-    onClick: () => handleRowExpand(r.strategy, record.code),
-    style: { cursor: 'pointer' },
-    'data-testid': `stock-row-${record.code}`,
-  })}
-/>
+  test('每个策略的 params 是对象', async ({ request }) => {
+    const resp = await request.get('/api/strategies')
+    const data = await resp.json()
+    for (const s of data) {
+      expect(typeof s.params).toBe('object')
+    }
+  })
+
+  test('包含已知策略 bbi_kdj', async ({ request }) => {
+    const resp = await request.get('/api/strategies')
+    const data = await resp.json()
+    const bbiKdj = data.find((s: any) => s.name === 'bbi_kdj')
+    expect(bbiKdj).toBeDefined()
+    expect(bbiKdj.enabled).toBe(true)
+    expect(bbiKdj.description).toContain('少妇战法')
+  })
+})
 ```
 
-### Step 7: 创建 E2E 测试 (`e2e/selection-kline.spec.ts`)
-
-**测试策略：**
-- 所有 K 线 UI 测试使用 `page.route()` Mock API 返回，不依赖真实数据
-- Mock 选股结果 API 返回 + Mock K 线 API 返回
-- 先 Mock 后操作页面
-
-**Mock 数据：**
+**data-status-api.spec.ts 测试用例**：
 
 ```typescript
-// 生成 N 根 Mock K 线数据
-function generateMockKline(days: number) {
-  const bars = []
-  let base = 15.0
-  for (let i = 0; i < days; i++) {
-    const d = new Date(2026, 0, 2 + i)
-    const dateStr = d.toISOString().slice(0, 10)
-    const open = base + (Math.random() - 0.5)
-    const close = base + (Math.random() - 0.5)
-    bars.push({
-      date: dateStr,
-      open: +open.toFixed(2),
-      high: +(Math.max(open, close) + Math.random() * 0.5).toFixed(2),
-      low: +(Math.min(open, close) - Math.random() * 0.5).toFixed(2),
-      close: +close.toFixed(2),
-      volume: Math.floor(100000 + Math.random() * 50000),
-    })
-    base = close
-  }
-  return bars
-}
+// Feature #82: GET /api/data/status
+test.describe('Feature #82: GET /api/data/status', () => {
+  test('返回各数据类型同步状态', async ({ request }) => {
+    const resp = await request.get('/api/data/status')
+    expect(resp.status()).toBe(200)
+    const data = await resp.json()
+    for (const key of ['kline', 'weekly', 'index', 'financial', 'sector', 'mktcap']) {
+      expect(data).toHaveProperty(key)
+      expect(data[key]).toHaveProperty('synced')
+      expect(data[key]).toHaveProperty('count')
+      expect(data[key]).toHaveProperty('latest_date')
+    }
+    expect(data).toHaveProperty('latest_trading_date')
+  })
+
+  test('每种数据类型的 count 为非负整数', async ({ request }) => {
+    const resp = await request.get('/api/data/status')
+    const data = await resp.json()
+    for (const key of ['kline', 'weekly', 'index', 'financial', 'sector', 'mktcap']) {
+      expect(data[key].count).toBeGreaterThanOrEqual(0)
+      expect(Number.isInteger(data[key].count)).toBe(true)
+    }
+  })
+})
 ```
 
-**测试用例明细：**
+---
 
-| # | 描述 | 覆盖 | 验证方式 |
-|---|------|------|----------|
-| 1 | 点击股票行展开 K 线面板 | #36 | `kline-detail-panel` 可见 |
-| 2 | 展开时发送正确的 K 线 API 请求 | #36 | 拦截 `/api/kline/000001?strategy=bbi_kdj&days=60` |
-| 3 | 再次点击收起面板 | #36 | `kline-detail-panel` 不可见 |
-| 4 | 图表 canvas 元素渲染成功 | #37 | `canvas` 元素存在且有宽高 |
-| 5 | 主图与副图区域垂直分布 | #43 | `kline-main-chart` 和 `kline-sub-chart` 都可见 |
-| 6 | API 返回 500 时显示错误信息和重试按钮 | #41 | `kline-error` 可见，`kline-retry-button` 可点击 |
-| 7 | 点击重试后重新请求 | #41 | 拦截第二次 API 请求 |
-| 8 | 数据不足 60 天时正常渲染 | #42 | Mock 返回 20 根 K 线，canvas 正常渲染 |
-| 9 | 信号日期非空时图表包含信号标注 | #38 | `signal_date` 传入 KlineChart，canvas 渲染 |
-| 10 | 不同策略请求对应策略参数 | #37 | Mock peak_kdj 策略，验证 API 参数含 strategy=peak_kdj |
+## 文件清单
 
-## 四、TDD 测试策略
+### 新建文件
+| 文件 | 用途 |
+|------|------|
+| `web/backend/routers/strategy.py` | 策略配置路由 |
+| `web/backend/routers/backtest.py` | 回测路由 |
+| `web/backend/schemas/strategy.py` | 策略配置 Pydantic Schema |
+| `web/backend/schemas/backtest.py` | 回测 Pydantic Schema |
+| `web/backend/services/strategy_service.py` | 策略配置服务 |
+| `web/backend/services/backtest_service.py` | 回测服务（任务管理 + 引擎调用） |
+| `web/backend/tests/test_backtest.py` | 回测 API 单元测试 |
+| `web/backend/tests/test_strategy.py` | 策略 API 单元测试 |
+| `web/frontend/src/api/backtest.ts` | 回测 API 前端调用 |
+| `web/frontend/src/types/backtest.ts` | 回测 TypeScript 类型 |
+| `web/frontend/e2e/backtest.spec.ts` | 回测页面 E2E 测试 |
+| `web/frontend/e2e/backtest-api.spec.ts` | 回测 API E2E 测试 |
+| `web/frontend/e2e/strategy-api.spec.ts` | 策略 API E2E 测试 |
+| `web/frontend/e2e/data-status-api.spec.ts` | 数据状态 API E2E 测试 |
 
-### 测试顺序
+### 修改文件
+| 文件 | 修改内容 |
+|------|----------|
+| `web/backend/main.py` | 注册 strategy_router 和 backtest_router |
+| `web/backend/routers/data.py` | 添加 GET /api/data/status 端点 |
+| `web/backend/schemas/data.py` | 添加 DataStatusItem, DataStatusResponse schema |
+| `web/backend/services/dashboard_service.py` | 将 `_read_data_status_cache`, `_get_latest_trading_date` 改为公共函数 |
+| `web/frontend/src/pages/BacktestPage.tsx` | 完整重写回测页面表单 |
+| `pyproject.toml` | 添加 sse-starlette 依赖 |
 
-1. **先写 E2E 测试** — `selection-kline.spec.ts`，Mock 所有 API
-2. **然后实现组件** — 从底层到顶层：
-   - `types/kline.ts` → `api/kline.ts`（类型+API层）
-   - `KlineChart.tsx`（图表核心）
-   - `StockKlinePanel.tsx`（加载/错误/展示状态管理）
-   - `SelectionPage.tsx` 修改（表格展开集成）
-3. **最后验证所有测试通过**
+---
 
-### 不需要新的后端测试
+## TDD 测试策略
 
-后端 K 线 API 已在 Iteration 11 中完全测试通过（8 E2E + 12 单元测试），本轮只涉及前端 UI 实现。
+### 第一层：单元测试（先写）
+1. `test_strategy.py` — 验证 GET /api/strategies 响应格式
+2. `test_data.py` — 验证 GET /api/data/status 响应格式
+3. `test_backtest.py` — 验证 POST /api/backtest/run 创建任务、409 冲突、参数校验
 
-## 五、编码规范检查清单
+### 第二层：E2E 测试
+1. `strategy-api.spec.ts` — API 层功能验证
+2. `data-status-api.spec.ts` — API 层功能验证
+3. `backtest.spec.ts` — 前端表单交互验证
+4. `backtest-api.spec.ts` — 回测 API + SSE 端到端验证
 
-- [ ] 使用 TypeScript 严格模式，所有组件有完整类型标注
-- [ ] 遵循现有项目的 Ant Design + React Hooks 模式
-- [ ] data-testid 命名遵循 `kebab-case`，与现有测试风格一致
-- [ ] ECharts 按需导入，避免打包过大（使用 `echarts/core` + 按需注册组件）
-- [ ] 中文 UI 文本与现有页面风格一致
-- [ ] 组件文件行数合理（KlineChart 可能到 ~250 行由于图表配置，其余 < 150 行）
-- [ ] API 调用遵循现有 `api/` 目录的 fetch 模式
-- [ ] E2E 测试 Mock 策略与现有 `selection-result.spec.ts` 一致
-- [ ] 修改交互细节后必须有对应 E2E 测试验证行为（CLAUDE.md 要求）
+### 测试运行顺序
+```bash
+# 1. 单元测试
+uv run pytest web/backend/tests/test_strategy.py -v
+uv run pytest web/backend/tests/test_backtest.py -v
+uv run pytest web/backend/tests/test_data.py -v
 
-## 六、i18n
+# 2. 前端构建
+cd web/frontend && pnpm install && pnpm build
 
-项目当前未使用 i18n 框架，所有 UI 文本为硬编码中文。本轮新增文本：
-- "K 线数据加载中..."
-- "数据加载失败"
-- "点击重试"
-- "选股信号"
+# 3. E2E 测试
+cd web/frontend && pnpm exec playwright test e2e/strategy-api.spec.ts e2e/data-status-api.spec.ts e2e/backtest.spec.ts e2e/backtest-api.spec.ts
+```
 
-## 七、回归风险评估
+---
+
+## 编码规范检查清单
+
+- [ ] Python 使用 `from __future__ import annotations`
+- [ ] 函数签名有完整类型注解
+- [ ] Pydantic 模型字段有默认值或 Field 描述
+- [ ] 使用 `logging.getLogger(__name__)` 而非 print
+- [ ] 异常使用 `web.backend.exceptions` 中定义的类
+- [ ] 前端组件使用 Ant Design 组件库
+- [ ] 所有可交互元素有 `data-testid` 属性
+- [ ] TypeScript 类型定义在 `types/` 目录
+- [ ] API 调用封装在 `api/` 目录
+- [ ] 文件行数 < 400 行（大文件拆分为子组件）
+- [ ] 修改交互细节后有对应 E2E 测试（CLAUDE.md 约定）
+
+---
+
+## 技术决策
+
+1. **SSE vs WebSocket**：选择 SSE (Server-Sent Events)，因为回测状态推送是单向的（服务器→客户端），SSE 更简单、无需额外协议升级。使用 `sse-starlette` 库实现。
+
+2. **回测任务管理**：进程内全局字典存储当前任务（单任务模型），不使用数据库或消息队列。原因：个人使用场景，同一时间只有一个用户，复杂性不值得。
+
+3. **回测执行线程**：使用 `asyncio.to_thread()` 将 CPU 密集的回测引擎放到线程池执行，不阻塞 FastAPI 事件循环。
+
+4. **策略配置 API 独立路由**：GET /api/strategies 与选股页面的 GET /api/selection/strategies 不同 —— 前者返回完整配置（含 params），后者只返回名称和 enabled 状态。两者共存，各自服务不同页面。
+
+5. **数据状态 API 复用**：GET /api/data/status 复用 dashboard_service.py 中的数据扫描逻辑，提取为共享函数避免代码重复。
+
+---
+
+## 回归风险评估
 
 ### 可能受影响的已有功能
-
-| 功能 | 风险 | 说明 |
+| 功能 | 风险 | 原因 |
 |------|------|------|
-| #34 选股结果分组展示 | 中 | 修改 `SelectionResults` 组件添加展开逻辑 |
-| #35 股票信息表格展示 | 中 | Table 添加 `expandable` 和 `onRow` 配置 |
-| #40 无信号提示 | 低 | 不涉及修改该逻辑分支 |
-| 前端构建 (build) | 低 | 新增 echarts 依赖，需确认 bundle size 合理 |
+| #1 (Web 服务启动) | 低 | main.py 只新增路由注册 |
+| #10 (仪表板 API) | 低 | dashboard_service 逻辑不变，仅提取共享函数 |
+| #20-27 (选股模块) | 无 | 不修改选股代码 |
+| 前端构建 | 中 | BacktestPage 重写可能影响 bundle |
+| E2E 并发 | 中 | 新增回测 API 可能与选股 API 竞争服务器资源 |
 
 ### 需要回归验证的测试
+```bash
+# 后端全量单元测试
+uv run pytest tests/ -v
+uv run pytest web/backend/tests/ -v
 
-1. `e2e/selection-result.spec.ts` — 全部 8 个测试（#34, #35, #40 核心验证）
-2. `e2e/selection.spec.ts` — 选股核心流程测试
-3. `pnpm build` — 前端构建成功
-4. `uv run pytest web/backend/tests/test_kline.py` — K 线 API 后端测试
+# 关键 E2E 回归
+cd web/frontend && pnpm exec playwright test e2e/web-server.spec.ts e2e/dashboard-api.spec.ts e2e/selection.spec.ts
+```
 
-## 八、技术决策
+---
 
-1. **ECharts 封装方式**：使用 `echarts-for-react` 而非直接操作 DOM
-   - 理由：React 生命周期管理更简洁，自动处理 resize 和 dispose
-   - 替代方案：直接 `ref + echarts.init()`，但需手动管理生命周期
+## i18n 说明
 
-2. **指标分类策略**：BBI/ZXDQ/ZXDKX 归主图，KDJ/DIF 归副图
-   - 理由：价格类指标（BBI 是均线指标，值与价格同量级）适合叠加主图；振荡类指标（KDJ 范围 0-100，DIF 范围小）需要独立坐标轴
-   - 这与经典股票分析软件的布局一致
-
-3. **展开方式**：使用 Ant Design Table 的 `expandable` 属性
-   - 理由：与现有 Table 组件无缝集成，展开/收起动画原生支持
-   - 替代方案：自定义 modal/drawer，但会增加组件复杂度
-
-4. **K 线数据缓存**：不在前端做额外缓存
-   - 理由：用户通常只查看几只股票，且数据量小（60 根 K 线 ≈ 5KB），重复加载成本低
-   - `StockKlinePanel` 通过 `loadedRef` 避免重复请求同一展开项
-
-5. **Canvas 测试策略**：E2E 测试主要验证组件渲染和 API 调用，不深度测试 canvas 像素
-   - 理由：ECharts canvas 内容测试不稳定且脆弱，通过 data-testid 容器验证渲染即可
+项目当前未使用 i18n 框架，所有中文文本直接硬编码。本次实现保持一致：
+- 后端错误消息：中文硬编码
+- 前端 UI 文本：中文硬编码
+- data-testid 属性：英文 kebab-case
