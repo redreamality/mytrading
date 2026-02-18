@@ -1,3 +1,4 @@
+# ABOUTME: 回测 API 的 Pydantic 请求/响应模型定义，包括回测提交、状态事件、历史记录和结果详情等数据结构。
 """回测 API 请求/响应模型。"""
 from __future__ import annotations
 

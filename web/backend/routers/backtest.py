@@ -1,3 +1,4 @@
+# ABOUTME: 回测 API 路由模块，提供回测任务提交、SSE 状态推送、历史记录管理和结果详情查询等端点。
 """回测 API 路由。
 
 Feature #49: POST /api/backtest/run 提交回测任务

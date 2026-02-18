@@ -1,3 +1,4 @@
+// ABOUTME: 应用主入口组件，定义所有页面路由配置和全局布局（AppLayout + ErrorBoundary）。
 import React from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import AppLayout from './components/AppLayout'
