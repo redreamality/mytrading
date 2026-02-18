@@ -1,603 +1,588 @@
-# 实施计划：回测模块核心 + 策略配置API + 数据状态API
+# 实施计划：回测完善 + 策略配置页面 + 后端集成测试
 
 ## 目标功能
 
-| ID | 模块 | 描述 | 依赖 |
-|----|------|------|------|
-| #44 | backtest | 回测页面策略单选下拉框，列表与 configs/strategies.json 一致 | [1] ✓ |
-| #45 | backtest | 回测日期范围选择器限制结束日期 >= 开始日期 | [44] |
-| #46 | backtest | 回测参数表单有合理默认值（与 BacktestConfig 一致） | [44] |
-| #47 | backtest | 回测参数校验：初始资金 > 0，仓位比例 0~1，持仓天数 >= 1 | [46] |
-| #49 | backtest | POST /api/backtest/run 提交回测任务返回 task_id | [1] ✓ |
-| #50 | backtest | 通过 SSE GET /api/backtest/status/{task_id} 订阅回测任务状态推送 | [49] |
-| #52 | backtest | 同一时间最多 1 个回测任务，重复提交返回 HTTP 409 | [49] |
-| #55 | backtest | 数据同步期间回测按钮禁用并显示提示 | [49] |
-| #74 | strategy-config | GET /api/strategies 返回所有策略配置，与 configs/strategies.json 一致 | [1] ✓ |
-| #82 | data-management | GET /api/data/status 返回各数据类型同步状态 | [1] ✓ |
+| ID | 模块 | 描述 | 依赖 | 状态 |
+|----|------|------|------|------|
+| #48 | backtest | 高级参数折叠面板展示所选策略的参数 schema | [44] ✓ | ready |
+| #51 | backtest | 回测执行期间 spinner + 已耗时计时器，按钮禁用 | [50] ✓ | ready |
+| #53 | backtest | 回测完成后结果自动保存到 output/backtest/ 并展示 | [50] ✓ | ready |
+| #54 | backtest | 策略参数临时覆盖通过 strategy_params 传递 | [48, 49] ✓→48 本批 | 本批解锁 |
+| #75 | strategy-config | 策略配置页面以卡片形式展示，含启用/禁用开关 | [74] ✓ | ready |
+| #76 | strategy-config | GET /api/strategies/{name}/schema 返回参数 schema | [74] ✓ | ready |
+| #94 | backend-test | 仪表板 API 集成测试 | [10] ✓ | ready |
+| #95 | backend-test | 选股 API 集成测试 | [24] ✓ | ready |
+| #96 | backend-test | 回测 API 集成测试 | [49] ✓ | ready |
+| #97 | backend-test | 策略 API 集成测试 | [74] ✓ | ready |
+| #98 | backend-test | 数据管理 API 集成测试 | [82] ✓ | ready |
 
-**共 10 个功能**，解锁后续：
-- #48(高级参数), #51(spinner), #53(结果保存), #54(参数覆盖) 的回测前端功能
-- #56-61 回测历史模块（全部依赖 #49/#50）
-- #62-68 回测结果展示模块
-- #75-81 策略配置 UI（全部依赖 #74）
-- #83-93 数据管理 UI（全部依赖 #82）
+**共 11 个功能**，完成后解锁：
+- #54 需要 #48，本批完成后 #54 立即解锁
+- #56-61 回测历史模块（依赖 #53）
+- #77-81 策略配置 UI 交互（依赖 #75, #76）
+- 集成测试提升后端测试覆盖率，增强回归保障
 
 ---
 
 ## 实施步骤
 
-### Step 1: 后端 — 策略配置 API (#74)
+### Step 1: 后端 — 策略参数 Schema API (#76)
 
 **文件**：
-- 新建 `web/backend/routers/strategy.py`
-- 新建 `web/backend/schemas/strategy.py`
-- 新建 `web/backend/services/strategy_service.py`
-- 修改 `web/backend/main.py` — 注册路由
+- 修改 `web/backend/routers/strategy.py` — 新增 GET /api/strategies/{name}/schema
+- 修改 `web/backend/schemas/strategy.py` — 新增 StrategyParamSchema, StrategySchemaResponse
+- 修改 `web/backend/services/strategy_service.py` — 新增 get_strategy_schema()
 
-**策略配置 Schema**：
+**新增 Schema**：
 ```python
-# web/backend/schemas/strategy.py
-from pydantic import BaseModel
-from typing import Any
+# web/backend/schemas/strategy.py — 新增
+class StrategyParamSchema(BaseModel):
+    """单个策略参数的 schema 定义。"""
+    name: str                           # 参数名
+    type: str                           # "float" | "int" | "bool"
+    default: Any                        # 当前默认值
+    description: str = ""               # 参数描述
+    min: float | None = None            # 最小值（仅数值类型）
+    max: float | None = None            # 最大值（仅数值类型）
+    step: float | None = None           # 步进值（仅数值类型）
 
-class StrategyConfigItem(BaseModel):
+class StrategySchemaResponse(BaseModel):
+    """GET /api/strategies/{name}/schema 响应。"""
     name: str
     description: str
-    enabled: bool
-    params: dict[str, Any]
-
-class StrategiesListResponse(BaseModel):
-    strategies: list[StrategyConfigItem]
+    params: list[StrategyParamSchema]
 ```
 
-**策略配置服务**：
+**策略参数 Schema 推断逻辑**：
 ```python
 # web/backend/services/strategy_service.py
-def get_all_strategies() -> list[StrategyConfigItem]:
-    """读取 configs/strategies.json 返回所有策略配置。"""
-    # 使用 mytrading.config.load_strategies_config() 加载
-    # 转换为 StrategyConfigItem 列表返回
+def get_strategy_schema(name: str) -> StrategySchemaResponse:
+    """根据策略名称返回参数 schema。
+
+    从 configs/strategies.json 读取参数，
+    根据参数值类型推断 schema：
+    - int 值 → type="int", step=1
+    - float 值 → type="float", step=0.01 或 0.1
+    - bool 值 → type="bool"
+    - dict 值 → 跳过（如 B1_params 嵌套配置）
+
+    Raises:
+        NotFoundError: 策略名不存在
+    """
 ```
 
 **路由**：
 ```python
-# web/backend/routers/strategy.py
-@router.get("/api/strategies")
-async def list_strategies() -> list[StrategyConfigItem]:
-    """Feature #74: 返回所有策略配置"""
+@router.get("/api/strategies/{name}/schema", response_model=StrategySchemaResponse)
+async def get_strategy_schema_api(name: str) -> StrategySchemaResponse:
+    """Feature #76: 返回策略参数 schema 定义。"""
 ```
 
-**单元测试**：
-- 新建 `web/backend/tests/test_strategy.py`
-- 测试：GET /api/strategies 返回正确数量、字段完整性、与文件一致
+**单元测试新增**（追加到 `web/backend/tests/test_strategy.py`）：
+- `test_schema_returns_200` — 已知策略返回 200
+- `test_schema_returns_404_for_unknown` — 未知策略返回 404
+- `test_schema_contains_params` — 返回包含参数列表
+- `test_schema_param_types_correct` — float/int/bool 类型推断正确
+- `test_schema_bbi_kdj_has_j_threshold` — bbi_kdj 包含 j_threshold 参数
 
 ---
 
-### Step 2: 后端 — 数据状态 API (#82)
+### Step 2: 后端 — 回测结果保存 (#53)
 
 **文件**：
-- 修改 `web/backend/routers/data.py` — 添加 GET /api/data/status 端点
-- 修改 `web/backend/schemas/data.py` — 添加 DataStatusResponse schema
-- 修改 `web/backend/services/dashboard_service.py` — 复用已有的 `_read_data_status_cache` 和 `_scan_data_status` 逻辑
+- 修改 `web/backend/services/backtest_service.py` — 回测完成后保存结果到 output/backtest/
+- 修改 `web/backend/schemas/backtest.py` — BacktestStatusEvent 新增 result_id 字段
 
 **实现方案**：
 ```python
-# web/backend/routers/data.py — 新增端点
-@router.get("/api/data/status")
-async def get_data_status() -> DataStatusResponse:
-    """Feature #82: 返回各数据类型同步状态"""
-    # 复用 dashboard_service 中的 _read_data_status_cache
-    # 返回 kline/weekly/index/financial/sector/mktcap 的状态
-    # 加上 latest_trading_date
+# web/backend/services/backtest_service.py — run_backtest_task() 修改
+async def run_backtest_task(task_id: str, request: BacktestRunRequest) -> None:
+    """在后台运行回测引擎。完成后自动保存结果。"""
+    # ... 现有逻辑 ...
+
+    # 回测完成后：
+    # 1. 将结果保存到 output/backtest/{strategy}_{start}_{end}.json
+    # 2. 记录 result_id（文件名，不含 .json）到 _current_task
+
+def _save_backtest_result(
+    request: BacktestRunRequest, result: dict
+) -> str:
+    """将回测结果保存到 output/backtest/ 目录。
+
+    文件名格式: {strategy}_{start}_{end}.json
+    返回 result_id（文件名不含 .json）。
+    """
+    output_dir = _get_project_root() / "output" / "backtest"
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    result_id = f"{request.strategy}_{request.start_date}_{request.end_date}"
+    filepath = output_dir / f"{result_id}.json"
+
+    # 写入包含完整信息的 JSON
+    save_data = {
+        "result_id": result_id,
+        "strategy": request.strategy,
+        "period": {"start": request.start_date, "end": request.end_date},
+        "params": {
+            "initial_capital": request.initial_capital,
+            "max_positions": request.max_positions,
+            "position_size": request.position_size,
+            "holding_days": request.holding_days,
+        },
+        "strategy_params": request.strategy_params,
+        "generated_at": datetime.now().isoformat(),
+        **result,
+    }
+    filepath.write_text(json.dumps(save_data, ensure_ascii=False, indent=2))
+    return result_id
 ```
 
-**Schema**：
+**BacktestStatusEvent 新增字段**：
 ```python
-# web/backend/schemas/data.py — 新增
-class DataStatusItem(BaseModel):
-    synced: bool = False
-    count: int = 0
-    latest_date: str | None = None
-
-class DataStatusResponse(BaseModel):
-    kline: DataStatusItem
-    weekly: DataStatusItem
-    index: DataStatusItem
-    financial: DataStatusItem
-    sector: DataStatusItem
-    mktcap: DataStatusItem
-    latest_trading_date: str | None = None
-```
-
-**注意**：dashboard_service.py 中已有完整的 `_read_data_status_cache`、`_scan_data_status`、`_get_latest_trading_date` 实现。需要将这些函数提取到一个共享的 `data_status_service.py` 或直接在 data_service.py 中新增公共接口，避免重复代码。推荐在 `dashboard_service.py` 中将 `_read_data_status_cache` 和 `_get_latest_trading_date` 改为公共函数（去掉下划线前缀），供 data router 调用。
-
-**单元测试**：
-- 修改 `web/backend/tests/test_data.py` — 添加 GET /api/data/status 的测试
-- 测试：响应包含 6 种数据类型、字段完整性、latest_trading_date
-
----
-
-### Step 3: 后端 — 回测 API (#49, #50, #52, #55)
-
-**文件**：
-- 新建 `web/backend/routers/backtest.py`
-- 新建 `web/backend/schemas/backtest.py`
-- 新建 `web/backend/services/backtest_service.py`
-- 修改 `web/backend/main.py` — 注册回测路由
-
-**回测 Schema**：
-```python
-# web/backend/schemas/backtest.py
-from pydantic import BaseModel, Field
-from typing import Any
-
-class BacktestRunRequest(BaseModel):
-    strategy: str                               # 策略名称
-    start_date: str                             # 开始日期 YYYY-MM-DD
-    end_date: str                               # 结束日期 YYYY-MM-DD
-    initial_capital: float = 100000.0           # 初始资金
-    max_positions: int = 5                      # 最大持仓数
-    position_size: float = 0.2                  # 单只仓位比例
-    holding_days: int = 5                       # 默认持仓天数
-    stop_loss: float | None = None              # 止损比例
-    take_profit: float | None = None            # 止盈比例
-    strategy_params: dict[str, Any] | None = None  # 策略参数覆盖
-
-class BacktestTaskResponse(BaseModel):
-    task_id: str
-    status: str  # "pending" | "running" | "completed" | "failed"
-
 class BacktestStatusEvent(BaseModel):
-    status: str                               # "running" | "completed" | "failed"
-    elapsed_seconds: float = 0.0
-    progress: str | None = None               # 当前阶段描述
-    result: dict[str, Any] | None = None      # 完成时包含回测结果
-    error: str | None = None                  # 失败时包含错误信息
+    # ... 现有字段 ...
+    result_id: str | None = None  # 结果文件 ID，completed 时有值
 ```
 
-**回测服务**：
-```python
-# web/backend/services/backtest_service.py
-import asyncio
-import uuid
-import time
-from typing import Any
-
-# 全局任务存储（单任务模型）
-_current_task: dict[str, Any] | None = None
-
-async def submit_backtest(request: BacktestRunRequest) -> str:
-    """提交回测任务。
-
-    Feature #52: 同一时间最多 1 个回测任务
-    Feature #55: 数据同步期间拒绝提交
-
-    Returns: task_id (UUID v4)
-    Raises: ConflictError (409) 如果已有任务运行中
-    """
-
-async def get_task_status(task_id: str) -> BacktestStatusEvent:
-    """获取任务状态。"""
-
-async def run_backtest_task(task_id: str, request: BacktestRunRequest):
-    """在后台线程运行回测引擎。
-
-    - 使用 asyncio.to_thread 将 CPU 密集的回测放到线程池
-    - 更新任务状态为 running -> completed/failed
-    - 回测完成后将结果序列化存入 _current_task
-    """
-```
-
-**SSE 实现方案**（Feature #50）：
-```python
-# web/backend/routers/backtest.py
-from sse_starlette.sse import EventSourceResponse
-
-@router.get("/api/backtest/status/{task_id}")
-async def backtest_status_sse(task_id: str):
-    """Feature #50: SSE 推送回测任务状态"""
-    async def event_generator():
-        while True:
-            status = await get_task_status(task_id)
-            yield {"event": "status", "data": status.model_dump_json()}
-            if status.status in ("completed", "failed"):
-                break
-            await asyncio.sleep(1)
-    return EventSourceResponse(event_generator())
-```
-
-**依赖**：需要安装 `sse-starlette` 包：
-```bash
-uv add sse-starlette  # 在项目根目录，因为 web/backend 是项目的一部分
-```
-
-**Feature #52 实现**：
-- `backtest_service.py` 中维护全局 `_current_task` 字典
-- `submit_backtest()` 检查 `_current_task` 是否存在且状态为 running
-- 如果是，抛出 `ConflictError("BACKTEST_RUNNING", "当前有回测任务正在运行")`
-
-**Feature #55 实现**：
-- `submit_backtest()` 调用 `data_service.is_syncing()` 检查同步状态
-- 如果正在同步，抛出 `ConflictError("DATA_SYNCING", "数据同步中，请等待完成后再提交回测")`
-
-**单元测试**：
-- 新建 `web/backend/tests/test_backtest.py`
-- 测试：POST 创建任务、GET SSE 状态、409 重复提交、同步中拒绝
+**单元测试新增**（追加到 `web/backend/tests/test_backtest.py`）：
+- `test_completed_task_has_result_id` — 完成后状态事件包含 result_id
+- `test_result_file_created` — output/backtest/ 目录生成 JSON 文件
+- `test_result_file_name_format` — 文件名格式正确
 
 ---
 
-### Step 4: 前端 — 回测页面表单 (#44, #45, #46, #47, #55)
+### Step 3: 前端 — 回测高级参数折叠面板 (#48) 和策略参数覆盖 (#54)
 
 **文件**：
-- 重写 `web/frontend/src/pages/BacktestPage.tsx`
-- 新建 `web/frontend/src/api/backtest.ts` — API 调用
-- 新建 `web/frontend/src/types/backtest.ts` — TypeScript 类型
+- 修改 `web/frontend/src/pages/BacktestPage.tsx` — 添加高级参数折叠面板
+- 新建 `web/frontend/src/components/backtest/AdvancedParamsPanel.tsx` — 高级参数面板组件
+- 修改 `web/frontend/src/api/backtest.ts` — 新增 fetchStrategySchema()
+- 修改 `web/frontend/src/types/backtest.ts` — 新增 StrategyParamSchema, StrategySchemaResponse
 
-**前端 API**：
+**新增 TypeScript 类型**：
 ```typescript
-// web/frontend/src/api/backtest.ts
-export async function fetchStrategiesConfig(): Promise<StrategyConfigItem[]>
-  // GET /api/strategies
+// web/frontend/src/types/backtest.ts — 新增
+export interface StrategyParamSchema {
+  name: string
+  type: 'float' | 'int' | 'bool'
+  default: any
+  description: string
+  min?: number
+  max?: number
+  step?: number
+}
 
-export async function submitBacktest(request: BacktestRunRequest): Promise<BacktestTaskResponse>
-  // POST /api/backtest/run
-
-export function subscribeBacktestStatus(taskId: string, onEvent: (event: BacktestStatusEvent) => void): EventSource
-  // SSE GET /api/backtest/status/{taskId}
+export interface StrategySchemaResponse {
+  name: string
+  description: string
+  params: StrategyParamSchema[]
+}
 ```
 
-**TypeScript 类型**：
+**新增 API 调用**：
 ```typescript
-// web/frontend/src/types/backtest.ts
-interface StrategyConfigItem {
+// web/frontend/src/api/backtest.ts — 新增
+export async function fetchStrategySchema(name: string): Promise<StrategySchemaResponse> {
+  const response = await fetch(`/api/strategies/${name}/schema`)
+  if (!response.ok) throw new Error(`获取策略 schema 失败: ${response.status}`)
+  return response.json()
+}
+```
+
+**AdvancedParamsPanel 组件设计**：
+```
+AdvancedParamsPanel
+├── Collapse（Ant Design 折叠面板）
+│   └── Panel "高级参数" (data-testid="advanced-params-panel")
+│       ├── Loading Spin（加载 schema 时）
+│       └── 参数列表
+│           ├── float → InputNumber (data-testid="param-{name}")
+│           ├── int → InputNumber (step=1, data-testid="param-{name}")
+│           └── bool → Switch (data-testid="param-{name}")
+```
+
+**Props**：
+```typescript
+interface AdvancedParamsPanelProps {
+  strategyName: string | undefined
+  onChange: (params: Record<string, any>) => void
+}
+```
+
+**交互流程**：
+1. 用户在策略下拉框选择策略后，面板可展开
+2. 展开时调用 GET /api/strategies/{name}/schema 获取参数定义
+3. 每个参数根据 type 渲染对应控件，默认值来自 schema
+4. 用户修改参数后通过 onChange 回调传给 BacktestPage
+5. BacktestPage 将修改的参数作为 strategy_params 传给提交接口
+
+**Feature #54 实现**：
+- BacktestPage 维护 `strategyParams` state
+- 提交时，如果用户修改了任何高级参数，将修改值组装为 `strategy_params` 字段
+- 后端 `_execute_backtest_sync` 已经接收 `strategy_params` 并传给引擎
+- 不会修改 configs/strategies.json
+
+**data-testid 清单**：
+- `advanced-params-panel` — 折叠面板容器
+- `advanced-params-header` — 折叠面板标题
+- `param-{name}` — 各参数控件（如 `param-j_threshold`）
+
+---
+
+### Step 4: 前端 — 回测 Spinner + 计时器 (#51)
+
+**文件**：
+- 修改 `web/frontend/src/pages/BacktestPage.tsx` — 增强任务状态展示
+
+**实现方案**：
+当前 BacktestPage 已有 `BacktestProgress` 子组件显示 Alert。需要增强为：
+
+```
+BacktestProgress (增强版)
+├── running 状态
+│   ├── Spin (data-testid="backtest-spinner") — Ant Design Spin 组件
+│   ├── 已耗时计时器 (data-testid="backtest-timer") — 格式 "00:12"
+│   ├── 进度文字 — status.progress
+│   └── 按钮禁用状态（已有 submitting 控制）
+├── completed 状态
+│   └── 成功 Alert + result_id 链接
+└── failed 状态
+    └── 失败 Alert + 错误信息
+```
+
+**计时器实现**：
+```typescript
+// 使用 useEffect + setInterval 实现前端计时器
+// 不依赖 SSE 的 elapsed_seconds（减少 SSE 更新频率影响）
+const [elapsedSeconds, setElapsedSeconds] = useState(0)
+
+useEffect(() => {
+  if (!submitting) {
+    setElapsedSeconds(0)
+    return
+  }
+  const timer = setInterval(() => {
+    setElapsedSeconds(prev => prev + 1)
+  }, 1000)
+  return () => clearInterval(timer)
+}, [submitting])
+```
+
+**data-testid 清单**：
+- `backtest-spinner` — Spin 加载动画
+- `backtest-timer` — 计时器文字
+- `backtest-result-link` — 结果链接（#53 完成后跳转用）
+
+---
+
+### Step 5: 前端 — 策略配置页面 (#75)
+
+**文件**：
+- 重写 `web/frontend/src/pages/StrategyConfigPage.tsx` — 策略卡片列表
+- 新建 `web/frontend/src/components/strategy/StrategyCard.tsx` — 单个策略卡片
+- 新建 `web/frontend/src/api/strategy.ts` — 策略配置 API
+- 新建 `web/frontend/src/types/strategy.ts` — 策略配置类型
+
+**新增 TypeScript 类型**：
+```typescript
+// web/frontend/src/types/strategy.ts
+export interface StrategyConfigItem {
   name: string
   description: string
   enabled: boolean
   params: Record<string, any>
 }
+```
 
-interface BacktestRunRequest {
-  strategy: string
-  start_date: string
-  end_date: string
-  initial_capital: number
-  max_positions: number
-  position_size: number
-  holding_days: number
-  stop_loss: number | null
-  take_profit: number | null
-  strategy_params: Record<string, any> | null
-}
-
-interface BacktestTaskResponse {
-  task_id: string
-  status: string
-}
-
-interface BacktestStatusEvent {
-  status: 'pending' | 'running' | 'completed' | 'failed'
-  elapsed_seconds: number
-  progress: string | null
-  result: any | null
-  error: string | null
+**新增 API 调用**：
+```typescript
+// web/frontend/src/api/strategy.ts
+export async function fetchStrategies(): Promise<StrategyConfigItem[]> {
+  const response = await fetch('/api/strategies')
+  if (!response.ok) throw new Error(`获取策略列表失败: ${response.status}`)
+  return response.json()
 }
 ```
 
-**BacktestPage.tsx 实现方案**：
-
-组件结构：
+**StrategyConfigPage 组件结构**：
 ```
-BacktestPage
-├── 标题区域
-├── 策略选择区域 (#44)
-│   └── Select（单选下拉框，data-testid="strategy-select"）
-├── 日期范围区域 (#45)
-│   ├── DatePicker（开始日期，data-testid="start-date"）
-│   └── DatePicker（结束日期，data-testid="end-date"）
-├── 基础参数区域 (#46, #47)
-│   ├── InputNumber（初始资金，data-testid="initial-capital-input"）
-│   ├── InputNumber（最大持仓数，data-testid="max-positions-input"）
-│   ├── InputNumber（仓位比例，data-testid="position-size-input"）
-│   ├── InputNumber（持仓天数，data-testid="holding-days-input"）
-│   ├── InputNumber（止损比例，data-testid="stop-loss-input"）
-│   └── InputNumber（止盈比例，data-testid="take-profit-input"）
-├── 提交按钮 (#55)
-│   ├── Button（data-testid="run-backtest-btn"）
-│   └── Alert（同步禁用提示，data-testid="sync-disabled-tip"）
-└── 校验错误展示 (#47)
-    └── 各字段的 Form.Item validateStatus + help
+StrategyConfigPage (data-testid="strategy-config-page")
+├── Typography.Title "策略配置"
+├── Loading Spin
+└── Row/Col 网格
+    └── StrategyCard × N (data-testid="strategy-card-{name}")
+        ├── Card.Meta: 策略名称 + 描述
+        ├── Switch (data-testid="strategy-switch-{name}") — 启用/禁用
+        ├── 参数预览 — params 的 key=value 摘要
+        └── 当前状态标签: "已启用" 绿色 / "已禁用" 灰色
 ```
 
-默认值（Feature #46 — 与 BacktestConfig 一致）：
-- initial_capital: 100000
-- max_positions: 5
-- position_size: 0.2
-- holding_days: 5
-- stop_loss: 空（禁用）
-- take_profit: 空（禁用）
+**注意**：#75 只需展示策略卡片和启用/禁用开关的**当前状态**。开关的点击保存功能（PUT /api/strategies/{name}）属于 #78，本批不实现。开关暂时为只读展示（或点击后显示 Toast 提示"保存功能开发中"）。
 
-校验规则（Feature #47）：
-- initial_capital > 0 → "初始资金必须大于 0"
-- 0 < position_size <= 1 → "仓位比例必须在 0 到 1 之间"
-- holding_days >= 1 → "持仓天数必须大于等于 1"
-- max_positions >= 1 → "最大持仓数必须大于等于 1"
-
-日期范围限制（Feature #45）：
-- 使用 Ant Design DatePicker 的 `disabledDate` prop
-- end-date 的 disabledDate 禁用所有早于 start-date 的日期
-
-同步禁用（Feature #55）：
-- 页面加载时调用 GET /api/data/sync-status 检查
-- syncing=true 时：按钮 disabled，显示提示 Alert
-
-**data-testid 完整清单**：
-- `strategy-select` — 策略下拉框
-- `start-date` — 开始日期选择器
-- `end-date` — 结束日期选择器
-- `initial-capital-input` — 初始资金输入
-- `max-positions-input` — 最大持仓数输入
-- `position-size-input` — 仓位比例输入
-- `holding-days-input` — 持仓天数输入
-- `stop-loss-input` — 止损比例输入
-- `take-profit-input` — 止盈比例输入
-- `run-backtest-btn` — 开始回测按钮
-- `form-error-initial-capital` — 初始资金校验错误
-- `form-error-position-size` — 仓位比例校验错误
-- `form-error-holding-days` — 持仓天数校验错误
-- `sync-disabled-tip` — 同步禁用提示
+**data-testid 清单**：
+- `strategy-config-page` — 页面容器
+- `strategy-card-{name}` — 策略卡片（如 `strategy-card-bbi_kdj`）
+- `strategy-switch-{name}` — 启用/禁用开关
+- `strategy-enabled-tag-{name}` — 状态标签
+- `strategy-params-{name}` — 参数预览区
 
 ---
 
-### Step 5: E2E 测试
+### Step 6: 后端集成测试 (#94, #95, #96, #97, #98)
 
 **文件**：
-- 新建 `web/frontend/e2e/backtest.spec.ts` — 回测页面表单测试
-- 新建 `web/frontend/e2e/backtest-api.spec.ts` — 回测 API 测试
-- 新建 `web/frontend/e2e/strategy-api.spec.ts` — 策略 API 测试
-- 新建 `web/frontend/e2e/data-status-api.spec.ts` — 数据状态 API 测试
+- 修改 `web/backend/tests/test_dashboard.py` — 补充 #94 集成测试
+- 修改 `web/backend/tests/test_selection.py` — 补充 #95 集成测试
+- 修改 `web/backend/tests/test_backtest.py` — 补充 #96 集成测试
+- 修改 `web/backend/tests/test_strategy.py` — 补充 #97 集成测试
+- 修改 `web/backend/tests/test_data.py` — 补充 #98 集成测试
 
-**backtest.spec.ts 测试用例**：
+**#94 仪表板 API 集成测试**（`test_dashboard.py`）：
+```python
+class TestDashboardIntegration:
+    """Feature #94: 仪表板 API 集成测试。"""
 
+    @pytest.mark.asyncio
+    async def test_overview_returns_200(self, client):
+        """GET /api/dashboard/overview 正常响应。"""
+
+    @pytest.mark.asyncio
+    async def test_overview_fields_complete(self, client):
+        """响应包含 data_status、strategies、latest_selection、latest_backtest。"""
+
+    @pytest.mark.asyncio
+    async def test_overview_no_data(self, client, monkeypatch):
+        """data/ 目录不存在时返回空状态字段。"""
+```
+
+**#95 选股 API 集成测试**（`test_selection.py`）：
+```python
+class TestSelectionIntegration:
+    """Feature #95: 选股 API 集成测试。"""
+
+    @pytest.mark.asyncio
+    async def test_run_missing_strategies_422(self, client):
+        """POST /api/selection/run 缺少 strategies 返回 422。"""
+
+    @pytest.mark.asyncio
+    async def test_run_empty_strategies_422(self, client):
+        """空策略列表返回 422。"""
+
+    @pytest.mark.asyncio
+    async def test_run_sync_in_progress_409(self, client):
+        """同步进行中返回 409。"""
+
+    @pytest.mark.asyncio
+    async def test_history_returns_list(self, client):
+        """GET /api/selection/history 返回列表。"""
+```
+
+**#96 回测 API 集成测试**（`test_backtest.py`）：
+```python
+class TestBacktestIntegration:
+    """Feature #96: 回测 API 集成测试。"""
+
+    @pytest.mark.asyncio
+    async def test_submit_returns_task_id(self, client):
+        """POST /api/backtest/run 返回 task_id。"""
+
+    @pytest.mark.asyncio
+    async def test_status_sse_endpoint(self, client):
+        """GET /api/backtest/status/{task_id} 返回 SSE 流。"""
+
+    @pytest.mark.asyncio
+    async def test_duplicate_submit_409(self, client, monkeypatch):
+        """重复提交返回 409。"""
+
+    @pytest.mark.asyncio
+    async def test_result_saved_to_output(self, client, tmp_path, monkeypatch):
+        """回测完成后结果保存到 output/backtest/。"""
+```
+
+**#97 策略 API 集成测试**（`test_strategy.py`）：
+```python
+class TestStrategyIntegration:
+    """Feature #97: 策略 API 集成测试。"""
+
+    @pytest.mark.asyncio
+    async def test_list_returns_all(self, client):
+        """GET /api/strategies 返回完整列表。"""
+
+    @pytest.mark.asyncio
+    async def test_schema_returns_params(self, client):
+        """GET /api/strategies/bbi_kdj/schema 返回参数 schema。"""
+
+    @pytest.mark.asyncio
+    async def test_schema_unknown_404(self, client):
+        """GET /api/strategies/unknown/schema 返回 404。"""
+
+    @pytest.mark.asyncio
+    async def test_schema_param_types(self, client):
+        """schema 中参数类型推断正确。"""
+```
+
+**#98 数据管理 API 集成测试**（`test_data.py`）：
+```python
+class TestDataManagementIntegration:
+    """Feature #98: 数据管理 API 集成测试。"""
+
+    @pytest.mark.asyncio
+    async def test_status_returns_all_types(self, client):
+        """GET /api/data/status 返回 6 种数据类型。"""
+
+    @pytest.mark.asyncio
+    async def test_sync_status_default(self, client):
+        """GET /api/data/sync-status 默认非同步中。"""
+
+    @pytest.mark.asyncio
+    async def test_sync_status_when_syncing(self, client):
+        """同步标志为 True 时返回同步中。"""
+```
+
+---
+
+### Step 7: E2E 测试
+
+**文件**：
+- 新建 `web/frontend/e2e/backtest-advanced.spec.ts` — 高级参数面板 E2E
+- 新建 `web/frontend/e2e/backtest-execution.spec.ts` — 回测执行 spinner/timer E2E
+- 新建 `web/frontend/e2e/backtest-save.spec.ts` — 回测结果保存 E2E
+- 新建 `web/frontend/e2e/strategy-config.spec.ts` — 策略配置页面 E2E
+- 新建 `web/frontend/e2e/strategy-schema.spec.ts` — 策略 schema API E2E
+
+**backtest-advanced.spec.ts** (#48, #54)：
 ```typescript
-// Feature #44: 策略单选下拉框
-test.describe('Feature #44: 回测页面策略单选下拉框', () => {
-  test('策略下拉框包含所有策略', async ({ page, request }) => {
-    const apiResp = await request.get('/api/strategies')
-    const strategies = await apiResp.json()
-    await page.goto('/backtest')
-    const select = page.locator('[data-testid="strategy-select"]')
-    await expect(select).toBeVisible()
-    // 点击展开下拉框，验证选项数量与 API 一致
+test.describe('Feature #48: 高级参数折叠面板', () => {
+  test('选择策略后可展开高级参数面板', async ({ page }) => {
+    // 1. 选择 bbi_kdj
+    // 2. 点击展开折叠面板
+    // 3. 验证 GET /api/strategies/bbi_kdj/schema 被调用
+    // 4. 验证参数控件渲染
   })
 
-  test('只能单选一个策略', async ({ page }) => {
-    await page.goto('/backtest')
-    // 选择一个策略后选择另一个，验证只有后者被选中
+  test('参数 schema 正确渲染各类型控件', async ({ page }) => {
+    // float 参数 → InputNumber
+    // int 参数 → InputNumber step=1
+    // bool 参数 → Switch
   })
 
-  test('策略列表与 configs/strategies.json 一致', async ({ page, request }) => {
-    const apiResp = await request.get('/api/strategies')
-    const strategies = await apiResp.json()
-    await page.goto('/backtest')
-    // 逐一验证策略名称
+  test('默认值与当前策略配置一致', async ({ page }) => {
+    // 验证 j_threshold 默认值 = -5
   })
-})
 
-// Feature #45: 日期范围校验
-test.describe('Feature #45: 回测日期范围选择器', () => {
-  test('结束日期不能早于开始日期', async ({ page }) => {
-    await page.goto('/backtest')
-    // 设置开始日期后，验证结束日期选择器禁用了更早的日期
+  test('切换策略时参数面板重新加载', async ({ page }) => {
+    // 选择 bbi_kdj → 查看参数 → 切换 peak_kdj → 验证参数变化
   })
 })
 
-// Feature #46: 默认值
-test.describe('Feature #46: 回测参数表单默认值', () => {
-  test('初始资金默认 100000', async ({ page }) => {
-    await page.goto('/backtest')
-    const input = page.locator('[data-testid="initial-capital-input"] input')
-    await expect(input).toHaveValue('100000')
+test.describe('Feature #54: 策略参数临时覆盖', () => {
+  test('修改参数后提交请求包含 strategy_params', async ({ page }) => {
+    // 1. 选择策略、日期
+    // 2. 展开高级参数，修改 j_threshold = -10
+    // 3. 拦截 POST /api/backtest/run
+    // 4. 验证请求 body 包含 strategy_params.j_threshold = -10
   })
 
-  test('最大持仓数默认 5', async ({ page }) => {
-    await page.goto('/backtest')
-    const input = page.locator('[data-testid="max-positions-input"] input')
-    await expect(input).toHaveValue('5')
-  })
-
-  test('仓位比例默认 0.2', async ({ page }) => {
-    await page.goto('/backtest')
-    const input = page.locator('[data-testid="position-size-input"] input')
-    await expect(input).toHaveValue('0.2')
-  })
-
-  test('持仓天数默认 5', async ({ page }) => {
-    await page.goto('/backtest')
-    const input = page.locator('[data-testid="holding-days-input"] input')
-    await expect(input).toHaveValue('5')
-  })
-})
-
-// Feature #47: 参数校验
-test.describe('Feature #47: 回测参数校验', () => {
-  test('初始资金 <= 0 时显示错误', async ({ page }) => {
-    await page.goto('/backtest')
-    // 清空并输入 0
-    // 触发提交
-    // 验证 form-error-initial-capital 可见
-  })
-
-  test('仓位比例超出范围时显示错误', async ({ page }) => {
-    // 类似
-  })
-
-  test('持仓天数 < 1 时显示错误', async ({ page }) => {
-    // 类似
-  })
-
-  test('合法参数不显示错误', async ({ page }) => {
-    // 填入合法值，验证无错误
-  })
-})
-
-// Feature #55: 同步中禁用
-test.describe('Feature #55: 数据同步期间回测按钮禁用', () => {
-  test('同步中按钮禁用并显示提示', async ({ page }) => {
-    await page.route('/api/data/sync-status', route => route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ syncing: true })
-    }))
-    await page.goto('/backtest')
-    await expect(page.locator('[data-testid="run-backtest-btn"]')).toBeDisabled()
-    await expect(page.locator('[data-testid="sync-disabled-tip"]')).toBeVisible()
-  })
-
-  test('未同步时按钮正常可用', async ({ page }) => {
-    await page.goto('/backtest')
-    // 选择策略后按钮应可点击
+  test('未修改参数时 strategy_params 为 null', async ({ page }) => {
+    // 提交时验证 strategy_params = null
   })
 })
 ```
 
-**backtest-api.spec.ts 测试用例**：
-
+**backtest-execution.spec.ts** (#51)：
 ```typescript
-// Feature #49: POST /api/backtest/run
-test.describe('Feature #49: POST /api/backtest/run', () => {
-  test('提交回测任务返回 task_id', async ({ request }) => {
-    const resp = await request.post('/api/backtest/run', {
-      data: {
-        strategy: 'bbi_kdj',
-        start_date: '2024-01-01',
-        end_date: '2024-06-30'
-      }
-    })
-    expect(resp.status()).toBe(200)
-    const body = await resp.json()
-    expect(body.task_id).toMatch(/^[0-9a-f-]{36}$/)
-    expect(body.status).toBe('pending')
+test.describe('Feature #51: 回测执行 spinner + 计时器', () => {
+  test('提交后显示 spinner', async ({ page }) => {
+    // Mock 回测 API 使其慢速返回
+    // 验证 backtest-spinner 可见
   })
 
-  test('缺少必填参数返回 422', async ({ request }) => {
-    const resp = await request.post('/api/backtest/run', {
-      data: { strategy: 'bbi_kdj' }
-    })
-    expect(resp.status()).toBe(422)
+  test('计时器秒数递增', async ({ page }) => {
+    // Mock 回测
+    // 验证 backtest-timer 文字从 "00:00" 递增
   })
-})
 
-// Feature #50: SSE 状态推送
-test.describe('Feature #50: SSE 回测状态推送', () => {
-  test('SSE 端点可连接并返回状态事件', async ({ request }) => {
-    // 1. 提交任务
-    const submitResp = await request.post('/api/backtest/run', {
-      data: {
-        strategy: 'bbi_kdj',
-        start_date: '2024-01-01',
-        end_date: '2024-03-31'
-      }
-    })
-    const { task_id } = await submitResp.json()
-
-    // 2. 通过 GET 请求验证 SSE 端点响应
-    const sseResp = await request.get(`/api/backtest/status/${task_id}`)
-    expect(sseResp.status()).toBe(200)
-    const contentType = sseResp.headers()['content-type']
-    expect(contentType).toContain('text/event-stream')
+  test('执行期间按钮禁用', async ({ page }) => {
+    // 验证 run-backtest-btn 在执行期间 disabled
   })
-})
 
-// Feature #52: 重复提交 409
-test.describe('Feature #52: 重复提交回测返回 409', () => {
-  test('同一时间只能有 1 个回测任务', async ({ request }) => {
-    // 1. 提交第一个任务
-    const resp1 = await request.post('/api/backtest/run', {
-      data: {
-        strategy: 'bbi_kdj',
-        start_date: '2024-01-01',
-        end_date: '2024-12-31'
-      }
-    })
-    expect(resp1.status()).toBe(200)
-
-    // 2. 在第一个任务运行中立即提交第二个
-    const resp2 = await request.post('/api/backtest/run', {
-      data: {
-        strategy: 'peak_kdj',
-        start_date: '2024-01-01',
-        end_date: '2024-12-31'
-      }
-    })
-    expect(resp2.status()).toBe(409)
-    const body = await resp2.json()
-    expect(body.message).toContain('回测任务正在运行')
+  test('完成后 spinner 消失', async ({ page }) => {
+    // Mock 回测快速完成
+    // 验证 spinner 消失
   })
 })
 ```
 
-**strategy-api.spec.ts 测试用例**：
-
+**backtest-save.spec.ts** (#53)：
 ```typescript
-// Feature #74: GET /api/strategies
-test.describe('Feature #74: GET /api/strategies', () => {
-  test('返回所有策略配置', async ({ request }) => {
-    const resp = await request.get('/api/strategies')
-    expect(resp.status()).toBe(200)
-    const data = await resp.json()
-    expect(data.length).toBeGreaterThanOrEqual(5)
-    for (const s of data) {
-      expect(s).toHaveProperty('name')
-      expect(s).toHaveProperty('enabled')
-      expect(s).toHaveProperty('params')
-      expect(s).toHaveProperty('description')
-    }
-  })
-
-  test('每个策略的 params 是对象', async ({ request }) => {
-    const resp = await request.get('/api/strategies')
-    const data = await resp.json()
-    for (const s of data) {
-      expect(typeof s.params).toBe('object')
-    }
-  })
-
-  test('包含已知策略 bbi_kdj', async ({ request }) => {
-    const resp = await request.get('/api/strategies')
-    const data = await resp.json()
-    const bbiKdj = data.find((s: any) => s.name === 'bbi_kdj')
-    expect(bbiKdj).toBeDefined()
-    expect(bbiKdj.enabled).toBe(true)
-    expect(bbiKdj.description).toContain('少妇战法')
+test.describe('Feature #53: 回测结果保存', () => {
+  test('回测完成后 SSE 包含 result_id', async ({ request }) => {
+    // 1. 提交回测
+    // 2. 等待 SSE completed
+    // 3. 验证 result 中有 result_id
   })
 })
 ```
 
-**data-status-api.spec.ts 测试用例**：
-
+**strategy-config.spec.ts** (#75)：
 ```typescript
-// Feature #82: GET /api/data/status
-test.describe('Feature #82: GET /api/data/status', () => {
-  test('返回各数据类型同步状态', async ({ request }) => {
-    const resp = await request.get('/api/data/status')
-    expect(resp.status()).toBe(200)
-    const data = await resp.json()
-    for (const key of ['kline', 'weekly', 'index', 'financial', 'sector', 'mktcap']) {
-      expect(data).toHaveProperty(key)
-      expect(data[key]).toHaveProperty('synced')
-      expect(data[key]).toHaveProperty('count')
-      expect(data[key]).toHaveProperty('latest_date')
-    }
-    expect(data).toHaveProperty('latest_trading_date')
+test.describe('Feature #75: 策略配置页面', () => {
+  test('页面以卡片形式展示所有策略', async ({ page }) => {
+    await page.goto('/strategy-config')
+    // 验证策略卡片数量 >= 5
   })
 
-  test('每种数据类型的 count 为非负整数', async ({ request }) => {
-    const resp = await request.get('/api/data/status')
+  test('每个卡片包含策略名称和描述', async ({ page }) => {
+    await page.goto('/strategy-config')
+    // 验证 strategy-card-bbi_kdj 可见
+    // 验证包含 "少妇战法" 文字
+  })
+
+  test('启用/禁用开关状态正确', async ({ page }) => {
+    await page.goto('/strategy-config')
+    // bbi_kdj: enabled = true → 开关打开
+    // super_b1: enabled = false → 开关关闭
+  })
+
+  test('disabled 策略显示禁用标签', async ({ page }) => {
+    await page.goto('/strategy-config')
+    // super_b1 卡片显示"已禁用"标签
+  })
+})
+```
+
+**strategy-schema.spec.ts** (#76)：
+```typescript
+test.describe('Feature #76: GET /api/strategies/{name}/schema', () => {
+  test('返回 bbi_kdj 参数 schema', async ({ request }) => {
+    const resp = await request.get('/api/strategies/bbi_kdj/schema')
+    expect(resp.status()).toBe(200)
     const data = await resp.json()
-    for (const key of ['kline', 'weekly', 'index', 'financial', 'sector', 'mktcap']) {
-      expect(data[key].count).toBeGreaterThanOrEqual(0)
-      expect(Number.isInteger(data[key].count)).toBe(true)
+    expect(data.name).toBe('bbi_kdj')
+    expect(data.params.length).toBeGreaterThan(0)
+  })
+
+  test('每个参数包含 type/default/name', async ({ request }) => {
+    const resp = await request.get('/api/strategies/bbi_kdj/schema')
+    const data = await resp.json()
+    for (const param of data.params) {
+      expect(param).toHaveProperty('name')
+      expect(param).toHaveProperty('type')
+      expect(param).toHaveProperty('default')
     }
+  })
+
+  test('float 参数包含 min/max/step', async ({ request }) => {
+    const resp = await request.get('/api/strategies/bbi_kdj/schema')
+    const data = await resp.json()
+    const jThreshold = data.params.find((p: any) => p.name === 'j_threshold')
+    expect(jThreshold).toBeDefined()
+    expect(jThreshold.type).toBe('float')
+  })
+
+  test('未知策略返回 404', async ({ request }) => {
+    const resp = await request.get('/api/strategies/nonexistent/schema')
+    expect(resp.status()).toBe(404)
   })
 })
 ```
@@ -609,58 +594,69 @@ test.describe('Feature #82: GET /api/data/status', () => {
 ### 新建文件
 | 文件 | 用途 |
 |------|------|
-| `web/backend/routers/strategy.py` | 策略配置路由 |
-| `web/backend/routers/backtest.py` | 回测路由 |
-| `web/backend/schemas/strategy.py` | 策略配置 Pydantic Schema |
-| `web/backend/schemas/backtest.py` | 回测 Pydantic Schema |
-| `web/backend/services/strategy_service.py` | 策略配置服务 |
-| `web/backend/services/backtest_service.py` | 回测服务（任务管理 + 引擎调用） |
-| `web/backend/tests/test_backtest.py` | 回测 API 单元测试 |
-| `web/backend/tests/test_strategy.py` | 策略 API 单元测试 |
-| `web/frontend/src/api/backtest.ts` | 回测 API 前端调用 |
-| `web/frontend/src/types/backtest.ts` | 回测 TypeScript 类型 |
-| `web/frontend/e2e/backtest.spec.ts` | 回测页面 E2E 测试 |
-| `web/frontend/e2e/backtest-api.spec.ts` | 回测 API E2E 测试 |
-| `web/frontend/e2e/strategy-api.spec.ts` | 策略 API E2E 测试 |
-| `web/frontend/e2e/data-status-api.spec.ts` | 数据状态 API E2E 测试 |
+| `web/frontend/src/components/backtest/AdvancedParamsPanel.tsx` | 高级参数折叠面板组件 |
+| `web/frontend/src/components/strategy/StrategyCard.tsx` | 策略卡片组件 |
+| `web/frontend/src/api/strategy.ts` | 策略配置 API 调用 |
+| `web/frontend/src/types/strategy.ts` | 策略配置 TypeScript 类型 |
+| `web/frontend/e2e/backtest-advanced.spec.ts` | 高级参数 E2E 测试 |
+| `web/frontend/e2e/backtest-execution.spec.ts` | 回测执行 E2E 测试 |
+| `web/frontend/e2e/backtest-save.spec.ts` | 回测结果保存 E2E 测试 |
+| `web/frontend/e2e/strategy-config.spec.ts` | 策略配置页面 E2E 测试 |
+| `web/frontend/e2e/strategy-schema.spec.ts` | 策略 Schema API E2E 测试 |
 
 ### 修改文件
 | 文件 | 修改内容 |
 |------|----------|
-| `web/backend/main.py` | 注册 strategy_router 和 backtest_router |
-| `web/backend/routers/data.py` | 添加 GET /api/data/status 端点 |
-| `web/backend/schemas/data.py` | 添加 DataStatusItem, DataStatusResponse schema |
-| `web/backend/services/dashboard_service.py` | 将 `_read_data_status_cache`, `_get_latest_trading_date` 改为公共函数 |
-| `web/frontend/src/pages/BacktestPage.tsx` | 完整重写回测页面表单 |
-| `pyproject.toml` | 添加 sse-starlette 依赖 |
+| `web/backend/routers/strategy.py` | 新增 GET /api/strategies/{name}/schema 端点 |
+| `web/backend/schemas/strategy.py` | 新增 StrategyParamSchema, StrategySchemaResponse |
+| `web/backend/services/strategy_service.py` | 新增 get_strategy_schema() 函数 |
+| `web/backend/services/backtest_service.py` | 新增 _save_backtest_result()，修改 run_backtest_task() |
+| `web/backend/schemas/backtest.py` | BacktestStatusEvent 新增 result_id 字段 |
+| `web/backend/main.py` | 确认已注册新路由（若需要） |
+| `web/frontend/src/pages/BacktestPage.tsx` | 添加高级参数面板、增强 spinner/timer |
+| `web/frontend/src/pages/StrategyConfigPage.tsx` | 重写为策略卡片列表 |
+| `web/frontend/src/api/backtest.ts` | 新增 fetchStrategySchema() |
+| `web/frontend/src/types/backtest.ts` | 新增 StrategyParamSchema, StrategySchemaResponse |
+| `web/backend/tests/test_dashboard.py` | 补充 #94 集成测试 |
+| `web/backend/tests/test_selection.py` | 补充 #95 集成测试 |
+| `web/backend/tests/test_backtest.py` | 补充 #96 集成测试 + #53 保存测试 |
+| `web/backend/tests/test_strategy.py` | 补充 #97 集成测试 + #76 schema 测试 |
+| `web/backend/tests/test_data.py` | 补充 #98 集成测试 |
 
 ---
 
 ## TDD 测试策略
 
-### 第一层：单元测试（先写）
-1. `test_strategy.py` — 验证 GET /api/strategies 响应格式
-2. `test_data.py` — 验证 GET /api/data/status 响应格式
-3. `test_backtest.py` — 验证 POST /api/backtest/run 创建任务、409 冲突、参数校验
+### 第一层：后端单元测试（先写）
+1. `test_strategy.py` — GET /api/strategies/{name}/schema 响应格式、404、类型推断
+2. `test_backtest.py` — 结果保存到 output/backtest/、result_id 字段、完成后状态
+3. `test_dashboard.py` — #94 集成测试
+4. `test_selection.py` — #95 集成测试
+5. `test_data.py` — #98 集成测试
 
-### 第二层：E2E 测试
-1. `strategy-api.spec.ts` — API 层功能验证
-2. `data-status-api.spec.ts` — API 层功能验证
-3. `backtest.spec.ts` — 前端表单交互验证
-4. `backtest-api.spec.ts` — 回测 API + SSE 端到端验证
+### 第二层：E2E 测试（后写）
+1. `strategy-schema.spec.ts` — schema API 端到端验证
+2. `strategy-config.spec.ts` — 策略配置页面交互
+3. `backtest-advanced.spec.ts` — 高级参数面板交互
+4. `backtest-execution.spec.ts` — spinner/timer 交互
+5. `backtest-save.spec.ts` — 结果保存验证
 
 ### 测试运行顺序
 ```bash
-# 1. 单元测试
-uv run pytest web/backend/tests/test_strategy.py -v
-uv run pytest web/backend/tests/test_backtest.py -v
-uv run pytest web/backend/tests/test_data.py -v
+# 1. 后端单元测试
+uv run pytest web/backend/tests/ -v
 
-# 2. 前端构建
+# 2. 核心单元测试（回归）
+uv run pytest tests/ -v
+
+# 3. 前端构建
 cd web/frontend && pnpm install && pnpm build
 
-# 3. E2E 测试
-cd web/frontend && pnpm exec playwright test e2e/strategy-api.spec.ts e2e/data-status-api.spec.ts e2e/backtest.spec.ts e2e/backtest-api.spec.ts
+# 4. 定向 E2E 测试
+cd web/frontend && pnpm exec playwright test e2e/strategy-schema.spec.ts e2e/strategy-config.spec.ts e2e/backtest-advanced.spec.ts e2e/backtest-execution.spec.ts e2e/backtest-save.spec.ts
+
+# 5. 回归 E2E 测试
+cd web/frontend && pnpm exec playwright test
 ```
 
 ---
@@ -671,27 +667,32 @@ cd web/frontend && pnpm exec playwright test e2e/strategy-api.spec.ts e2e/data-s
 - [ ] 函数签名有完整类型注解
 - [ ] Pydantic 模型字段有默认值或 Field 描述
 - [ ] 使用 `logging.getLogger(__name__)` 而非 print
-- [ ] 异常使用 `web.backend.exceptions` 中定义的类
+- [ ] 异常使用 `web.backend.exceptions` 中定义的类（NotFoundError 等）
 - [ ] 前端组件使用 Ant Design 组件库
 - [ ] 所有可交互元素有 `data-testid` 属性
 - [ ] TypeScript 类型定义在 `types/` 目录
 - [ ] API 调用封装在 `api/` 目录
-- [ ] 文件行数 < 400 行（大文件拆分为子组件）
+- [ ] 文件行数 < 400 行（BacktestPage 需拆分 AdvancedParamsPanel 子组件）
 - [ ] 修改交互细节后有对应 E2E 测试（CLAUDE.md 约定）
+- [ ] Python 包管理使用 uv，Node 包管理使用 pnpm
 
 ---
 
 ## 技术决策
 
-1. **SSE vs WebSocket**：选择 SSE (Server-Sent Events)，因为回测状态推送是单向的（服务器→客户端），SSE 更简单、无需额外协议升级。使用 `sse-starlette` 库实现。
+1. **参数 Schema 推断方式**：从 configs/strategies.json 的参数值类型推断（int→int, float→float, bool→bool），不需要额外的 schema 配置文件。嵌套 dict（如 super_b1 的 B1_params）跳过不展示。
 
-2. **回测任务管理**：进程内全局字典存储当前任务（单任务模型），不使用数据库或消息队列。原因：个人使用场景，同一时间只有一个用户，复杂性不值得。
+2. **高级参数面板**：使用 Ant Design Collapse 组件，默认收起。只在用户选择策略后加载 schema，减少不必要的 API 调用。
 
-3. **回测执行线程**：使用 `asyncio.to_thread()` 将 CPU 密集的回测引擎放到线程池执行，不阻塞 FastAPI 事件循环。
+3. **策略参数覆盖（#54）**：前端只传递用户实际修改的参数（与默认值不同的），未修改的不传。这样后端可以区分"用户显式设置"和"使用默认值"。
 
-4. **策略配置 API 独立路由**：GET /api/strategies 与选股页面的 GET /api/selection/strategies 不同 —— 前者返回完整配置（含 params），后者只返回名称和 enabled 状态。两者共存，各自服务不同页面。
+4. **计时器实现**：前端自行计时（setInterval），不依赖 SSE 的 elapsed_seconds。这样计时更流畅，避免 SSE 1秒轮询的延迟抖动。
 
-5. **数据状态 API 复用**：GET /api/data/status 复用 dashboard_service.py 中的数据扫描逻辑，提取为共享函数避免代码重复。
+5. **策略配置页面开关**：#75 只要求展示开关状态，不要求保存。开关暂设为只读（checked={enabled}），保存功能留给 #78。
+
+6. **结果保存路径**：遵循项目已有的 `output/backtest/{strategy}_{start}_{end}.json` 命名规范（与 `backtest/report.py` 生成的报告保持一致）。
+
+7. **集成测试（#94-98）**：基于已有的测试文件追加测试类，使用相同的 fixture（httpx AsyncClient + ASGITransport），不创建新文件。这保持了测试文件的内聚性。
 
 ---
 
@@ -700,20 +701,27 @@ cd web/frontend && pnpm exec playwright test e2e/strategy-api.spec.ts e2e/data-s
 ### 可能受影响的已有功能
 | 功能 | 风险 | 原因 |
 |------|------|------|
-| #1 (Web 服务启动) | 低 | main.py 只新增路由注册 |
-| #10 (仪表板 API) | 低 | dashboard_service 逻辑不变，仅提取共享函数 |
-| #20-27 (选股模块) | 无 | 不修改选股代码 |
-| 前端构建 | 中 | BacktestPage 重写可能影响 bundle |
-| E2E 并发 | 中 | 新增回测 API 可能与选股 API 竞争服务器资源 |
+| #44-50 (回测核心) | 中 | 修改 BacktestPage.tsx 和 backtest_service.py |
+| #74 (策略列表 API) | 低 | 只在 strategy.py 路由新增端点，不修改已有端点 |
+| #10-13 (仪表板) | 无 | 不修改仪表板代码 |
+| #20-29 (选股模块) | 无 | 不修改选股代码 |
+| #34-43 (K线图) | 无 | 不修改 K 线代码 |
+| 前端构建 | 低 | 新增组件但不改变构建配置 |
 
 ### 需要回归验证的测试
 ```bash
-# 后端全量单元测试
+# 后端全量
 uv run pytest tests/ -v
 uv run pytest web/backend/tests/ -v
 
-# 关键 E2E 回归
-cd web/frontend && pnpm exec playwright test e2e/web-server.spec.ts e2e/dashboard-api.spec.ts e2e/selection.spec.ts
+# 关键 E2E 回归（回测相关）
+cd web/frontend && pnpm exec playwright test e2e/backtest.spec.ts e2e/backtest-api.spec.ts
+
+# 策略 API 回归
+cd web/frontend && pnpm exec playwright test e2e/strategy-api.spec.ts
+
+# 全量 E2E 回归
+cd web/frontend && pnpm exec playwright test
 ```
 
 ---

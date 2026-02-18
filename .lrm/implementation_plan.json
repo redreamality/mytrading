@@ -1,66 +1,82 @@
 {
-  "plan_name": "回测模块核心 + 策略配置API + 数据状态API — 冲刺 56/107 (52.3%)",
-  "target_features": [44, 45, 46, 47, 49, 50, 52, 55, 74, 82],
+  "plan_name": "回测完善 + 策略配置页面 + 后端集成测试 — 冲刺 67/107 (62.6%)",
+  "target_features": [48, 51, 53, 54, 75, 76, 94, 95, 96, 97, 98],
   "steps": [
     {
       "step": 1,
-      "description": "后端：策略配置 API (#74) — GET /api/strategies 返回所有策略配置",
+      "description": "后端：策略参数 Schema API (#76) — GET /api/strategies/{name}/schema 返回参数定义 (type/min/max/step/default)",
       "files": [
         "web/backend/routers/strategy.py",
         "web/backend/schemas/strategy.py",
-        "web/backend/services/strategy_service.py",
-        "web/backend/tests/test_strategy.py",
-        "web/backend/main.py"
+        "web/backend/services/strategy_service.py"
       ]
     },
     {
       "step": 2,
-      "description": "后端：数据状态 API (#82) — GET /api/data/status 返回各数据类型同步状态",
+      "description": "后端：回测结果保存 (#53) — 完成后自动保存到 output/backtest/{strategy}_{start}_{end}.json，StatusEvent 新增 result_id",
       "files": [
-        "web/backend/routers/data.py",
-        "web/backend/schemas/data.py",
-        "web/backend/services/dashboard_service.py",
-        "web/backend/tests/test_data.py"
+        "web/backend/services/backtest_service.py",
+        "web/backend/schemas/backtest.py"
       ]
     },
     {
       "step": 3,
-      "description": "后端：回测 API (#49, #50, #52, #55) — POST /api/backtest/run + SSE 状态推送 + 单任务限制 + 同步禁用",
+      "description": "前端：高级参数折叠面板 (#48, #54) — Collapse 组件动态加载 schema，修改参数作为 strategy_params 传递不修改配置文件",
       "files": [
-        "web/backend/routers/backtest.py",
-        "web/backend/schemas/backtest.py",
-        "web/backend/services/backtest_service.py",
-        "web/backend/tests/test_backtest.py",
-        "web/backend/main.py",
-        "pyproject.toml"
-      ]
-    },
-    {
-      "step": 4,
-      "description": "前端：回测页面表单 (#44, #45, #46, #47, #55) — 策略选择 + 日期范围 + 参数表单 + 校验 + 同步禁用",
-      "files": [
+        "web/frontend/src/components/backtest/AdvancedParamsPanel.tsx",
         "web/frontend/src/pages/BacktestPage.tsx",
         "web/frontend/src/api/backtest.ts",
         "web/frontend/src/types/backtest.ts"
       ]
     },
     {
-      "step": 5,
-      "description": "E2E 测试：回测页面 + 回测API + 策略API + 数据状态API",
+      "step": 4,
+      "description": "前端：回测 Spinner + 计时器 (#51) — 执行期间 Spin 动画 + setInterval 递增计时器 + 按钮禁用",
       "files": [
-        "web/frontend/e2e/backtest.spec.ts",
-        "web/frontend/e2e/backtest-api.spec.ts",
-        "web/frontend/e2e/strategy-api.spec.ts",
-        "web/frontend/e2e/data-status-api.spec.ts"
+        "web/frontend/src/pages/BacktestPage.tsx"
+      ]
+    },
+    {
+      "step": 5,
+      "description": "前端：策略配置页面 (#75) — 卡片形式展示策略列表，含只读启用/禁用开关、描述、参数预览",
+      "files": [
+        "web/frontend/src/pages/StrategyConfigPage.tsx",
+        "web/frontend/src/components/strategy/StrategyCard.tsx",
+        "web/frontend/src/api/strategy.ts",
+        "web/frontend/src/types/strategy.ts"
+      ]
+    },
+    {
+      "step": 6,
+      "description": "后端集成测试 (#94-98) — 补充仪表板/选股/回测/策略/数据管理 5 个模块的 API 集成测试",
+      "files": [
+        "web/backend/tests/test_dashboard.py",
+        "web/backend/tests/test_selection.py",
+        "web/backend/tests/test_backtest.py",
+        "web/backend/tests/test_strategy.py",
+        "web/backend/tests/test_data.py"
+      ]
+    },
+    {
+      "step": 7,
+      "description": "E2E 测试：高级参数面板 + 回测执行 + 结果保存 + 策略配置页面 + Schema API 共 5 个 spec",
+      "files": [
+        "web/frontend/e2e/backtest-advanced.spec.ts",
+        "web/frontend/e2e/backtest-execution.spec.ts",
+        "web/frontend/e2e/backtest-save.spec.ts",
+        "web/frontend/e2e/strategy-config.spec.ts",
+        "web/frontend/e2e/strategy-schema.spec.ts"
       ]
     }
   ],
-  "test_strategy": "TDD 两层测试：先写后端单元测试 (test_strategy.py, test_backtest.py, test_data.py)，再写前端 E2E 测试 (backtest.spec.ts, backtest-api.spec.ts, strategy-api.spec.ts, data-status-api.spec.ts)。回归验证已有 46 个功能的 E2E 测试。",
+  "test_strategy": "TDD 双层测试：先写后端单元测试（strategy schema/backtest save/5模块集成测试），再写前端 E2E 测试。运行顺序：pytest web/backend/tests → pytest tests → pnpm build → playwright 定向 E2E → 全量 E2E 回归。",
   "tech_decisions": [
-    "SSE (sse-starlette) 用于回测状态推送，单向通信比 WebSocket 更简单",
-    "进程内全局字典管理回测任务（单任务模型），适合个人使用场景",
-    "asyncio.to_thread() 执行回测引擎，不阻塞 FastAPI 事件循环",
-    "GET /api/strategies 独立于 GET /api/selection/strategies，返回完整配置含 params",
-    "GET /api/data/status 复用 dashboard_service.py 的数据扫描逻辑，提取为共享函数"
+    "参数 Schema 从 JSON 值类型推断（int/float/bool），跳过嵌套 dict（B1_params）",
+    "高级参数面板用 Ant Design Collapse，选择策略后懒加载 schema",
+    "策略参数覆盖只传修改过的参数，不修改 configs/strategies.json",
+    "计时器用前端 setInterval 自行计时，不依赖 SSE elapsed_seconds",
+    "策略配置页面开关暂为只读，保存功能留给 #78",
+    "结果保存沿用 output/backtest/{strategy}_{start}_{end}.json 命名",
+    "集成测试追加到已有测试文件，使用相同 fixture"
   ]
 }
