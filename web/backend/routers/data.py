@@ -1,4 +1,8 @@
-"""数据管理 API 路由。"""
+"""数据管理 API 路由。
+
+提供数据同步状态查询和各数据类型（kline/weekly/index/financial/sector/mktcap）
+的同步状态信息。
+"""
 from __future__ import annotations
 
 from pathlib import Path
@@ -35,7 +39,12 @@ def _get_project_root() -> Path:
 
 @router.get("/status", response_model=DataStatusResponse)
 async def get_data_status() -> DataStatusResponse:
-    """Feature #82: 返回各数据类型同步状态。"""
+    """Feature #82: 返回各数据类型同步状态。
+
+    返回 kline、weekly、index、financial、sector、mktcap 六种数据类型的
+    同步状态（是否已同步、文件数量、最新数据日期），以及最近交易日信息。
+    复用 dashboard_service 的缓存扫描逻辑。
+    """
     data_root = _get_project_root() / "data"
     data_status = read_data_status_cache(data_root)
     latest_trading_date = get_latest_trading_date(data_status)

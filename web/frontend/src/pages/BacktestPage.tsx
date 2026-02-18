@@ -1,3 +1,6 @@
+// ABOUTME: 回测页面组件，包含策略选择、日期范围、参数配置、表单校验和任务提交功能。
+// Features: #44(策略下拉), #45(日期范围), #46(默认值), #47(参数校验), #55(同步禁用)
+
 import { useState, useEffect, useCallback } from 'react'
 import {
   Typography,
@@ -361,7 +364,10 @@ function BacktestPage() {
   )
 }
 
-/** 回测进度展示组件 */
+/**
+ * 回测进度展示组件。
+ * 根据任务状态（running/completed/failed）显示不同样式的 Alert。
+ */
 function BacktestProgress({ status }: { status: BacktestStatusEvent }) {
   if (status.status === 'completed') {
     return (
