@@ -233,24 +233,26 @@ function BacktestPage() {
           <Row gutter={16}>
             <Col span={12}>
               <div style={{ marginBottom: 4 }}>开始日期</div>
-              <DatePicker
-                data-testid="start-date"
-                style={{ width: '100%' }}
-                value={startDate}
-                onChange={setStartDate}
-                placeholder="选择开始日期"
-              />
+              <div data-testid="start-date">
+                <DatePicker
+                  style={{ width: '100%' }}
+                  value={startDate}
+                  onChange={setStartDate}
+                  placeholder="选择开始日期"
+                />
+              </div>
             </Col>
             <Col span={12}>
               <div style={{ marginBottom: 4 }}>结束日期</div>
-              <DatePicker
-                data-testid="end-date"
-                style={{ width: '100%' }}
-                value={endDate}
-                onChange={setEndDate}
-                disabledDate={disabledEndDate}
-                placeholder="选择结束日期"
-              />
+              <div data-testid="end-date">
+                <DatePicker
+                  style={{ width: '100%' }}
+                  value={endDate}
+                  onChange={setEndDate}
+                  disabledDate={disabledEndDate}
+                  placeholder="选择结束日期"
+                />
+              </div>
             </Col>
           </Row>
         </Card>

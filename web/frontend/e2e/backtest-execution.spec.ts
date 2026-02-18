@@ -1,6 +1,14 @@
 // ABOUTME: E2E 测试 - 回测执行期间 spinner、计时器和按钮禁用状态 (#51)。
 import { test, expect } from '@playwright/test'
 
+/** 辅助函数：通过键盘输入日期（避免 DatePicker 日历面板交互不稳定） */
+async function fillDatePicker(page: any, testId: string, dateStr: string) {
+  const picker = page.locator(`[data-testid="${testId}"]`)
+  await picker.locator('input').click()
+  await picker.locator('input').fill(dateStr)
+  await picker.locator('input').press('Enter')
+}
+
 test.describe('Feature #51: 回测执行 spinner + 计时器', () => {
   test('提交后显示 spinner', async ({ page }) => {
     await page.goto('/backtest')
@@ -23,13 +31,11 @@ test.describe('Feature #51: 回测执行 spinner + 计时器', () => {
       }),
     )
 
-    // 选择策略和日期
+    // 选择策略和日期（使用键盘输入方式）
     await page.locator('[data-testid="strategy-select"]').click()
     await page.locator('.ant-select-item-option').first().click()
-    await page.locator('[data-testid="start-date"]').click()
-    await page.locator('.ant-picker-cell-inner').filter({ hasText: '1' }).first().click()
-    await page.locator('[data-testid="end-date"]').click()
-    await page.locator('.ant-picker-cell-inner').filter({ hasText: '28' }).first().click()
+    await fillDatePicker(page, 'start-date', '2025-01-01')
+    await fillDatePicker(page, 'end-date', '2025-01-28')
 
     // 点击提交
     await page.locator('[data-testid="run-backtest-btn"]').click()
@@ -57,13 +63,11 @@ test.describe('Feature #51: 回测执行 spinner + 计时器', () => {
       }),
     )
 
-    // 选择策略和日期
+    // 选择策略和日期（使用键盘输入方式）
     await page.locator('[data-testid="strategy-select"]').click()
     await page.locator('.ant-select-item-option').first().click()
-    await page.locator('[data-testid="start-date"]').click()
-    await page.locator('.ant-picker-cell-inner').filter({ hasText: '1' }).first().click()
-    await page.locator('[data-testid="end-date"]').click()
-    await page.locator('.ant-picker-cell-inner').filter({ hasText: '28' }).first().click()
+    await fillDatePicker(page, 'start-date', '2025-01-01')
+    await fillDatePicker(page, 'end-date', '2025-01-28')
 
     // 点击提交
     await page.locator('[data-testid="run-backtest-btn"]').click()
@@ -99,13 +103,11 @@ test.describe('Feature #51: 回测执行 spinner + 计时器', () => {
       }),
     )
 
-    // 选择策略和日期
+    // 选择策略和日期（使用键盘输入方式）
     await page.locator('[data-testid="strategy-select"]').click()
     await page.locator('.ant-select-item-option').first().click()
-    await page.locator('[data-testid="start-date"]').click()
-    await page.locator('.ant-picker-cell-inner').filter({ hasText: '1' }).first().click()
-    await page.locator('[data-testid="end-date"]').click()
-    await page.locator('.ant-picker-cell-inner').filter({ hasText: '28' }).first().click()
+    await fillDatePicker(page, 'start-date', '2025-01-01')
+    await fillDatePicker(page, 'end-date', '2025-01-28')
 
     // 提交
     await page.locator('[data-testid="run-backtest-btn"]').click()

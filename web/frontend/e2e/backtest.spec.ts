@@ -1,4 +1,12 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
+
+/** 辅助函数：通过键盘输入日期（避免 DatePicker 日历面板交互不稳定） */
+async function fillDatePicker(page: Page, testId: string, dateStr: string) {
+  const picker = page.locator(`[data-testid="${testId}"]`)
+  await picker.locator('input').click()
+  await picker.locator('input').fill(dateStr)
+  await picker.locator('input').press('Enter')
+}
 
 test.describe('Feature #44: 回测页面策略单选下拉框', () => {
   test('策略下拉框包含所有启用的策略', async ({ page, request }) => {
@@ -85,10 +93,8 @@ test.describe('Feature #47: 回测参数校验', () => {
     // 选择策略和日期以使按钮可用
     await page.locator('[data-testid="strategy-select"]').click()
     await page.locator('.ant-select-item-option').first().click()
-    await page.locator('[data-testid="start-date"]').click()
-    await page.locator('.ant-picker-cell-inner').filter({ hasText: '1' }).first().click()
-    await page.locator('[data-testid="end-date"]').click()
-    await page.locator('.ant-picker-cell-inner').filter({ hasText: '28' }).first().click()
+    await fillDatePicker(page, 'start-date', '2025-01-01')
+    await fillDatePicker(page, 'end-date', '2025-01-28')
 
     // 点击提交
     await page.locator('[data-testid="run-backtest-btn"]').click()
@@ -128,10 +134,8 @@ test.describe('Feature #55: 数据同步期间回测按钮禁用', () => {
     await page.locator('.ant-select-item-option').first().click()
 
     // 选择日期
-    await page.locator('[data-testid="start-date"]').click()
-    await page.locator('.ant-picker-cell-inner').filter({ hasText: '1' }).first().click()
-    await page.locator('[data-testid="end-date"]').click()
-    await page.locator('.ant-picker-cell-inner').filter({ hasText: '28' }).first().click()
+    await fillDatePicker(page, 'start-date', '2025-01-01')
+    await fillDatePicker(page, 'end-date', '2025-01-28')
 
     // 按钮应可点击
     await expect(page.locator('[data-testid="run-backtest-btn"]')).toBeEnabled()

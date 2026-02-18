@@ -44,6 +44,14 @@ test.describe('Feature #48: 高级参数折叠面板', () => {
   })
 })
 
+/** 辅助函数：通过键盘输入日期（避免 DatePicker 日历面板交互不稳定） */
+async function fillDatePicker(page: any, testId: string, dateStr: string) {
+  const picker = page.locator(`[data-testid="${testId}"]`)
+  await picker.locator('input').click()
+  await picker.locator('input').fill(dateStr)
+  await picker.locator('input').press('Enter')
+}
+
 test.describe('Feature #54: 策略参数临时覆盖', () => {
   test('修改参数后提交请求包含 strategy_params', async ({ page }) => {
     await page.goto('/backtest')
@@ -52,11 +60,9 @@ test.describe('Feature #54: 策略参数临时覆盖', () => {
     await page.locator('[data-testid="strategy-select"]').click()
     await page.locator('.ant-select-item-option').filter({ hasText: 'bbi_kdj' }).first().click()
 
-    // 选择日期
-    await page.locator('[data-testid="start-date"]').click()
-    await page.locator('.ant-picker-cell-inner').filter({ hasText: '1' }).first().click()
-    await page.locator('[data-testid="end-date"]').click()
-    await page.locator('.ant-picker-cell-inner').filter({ hasText: '28' }).first().click()
+    // 选择日期（使用键盘输入方式）
+    await fillDatePicker(page, 'start-date', '2025-01-01')
+    await fillDatePicker(page, 'end-date', '2025-01-28')
 
     // 展开高级参数，修改 j_threshold = -10
     await page.locator('[data-testid="advanced-params-header"]').click()
@@ -91,11 +97,9 @@ test.describe('Feature #54: 策略参数临时覆盖', () => {
     await page.locator('[data-testid="strategy-select"]').click()
     await page.locator('.ant-select-item-option').filter({ hasText: 'bbi_kdj' }).first().click()
 
-    // 选择日期
-    await page.locator('[data-testid="start-date"]').click()
-    await page.locator('.ant-picker-cell-inner').filter({ hasText: '1' }).first().click()
-    await page.locator('[data-testid="end-date"]').click()
-    await page.locator('.ant-picker-cell-inner').filter({ hasText: '28' }).first().click()
+    // 选择日期（使用键盘输入方式）
+    await fillDatePicker(page, 'start-date', '2025-01-01')
+    await fillDatePicker(page, 'end-date', '2025-01-28')
 
     // 拦截请求
     let capturedRequest: any = null

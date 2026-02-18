@@ -112,10 +112,9 @@ function ParamControl({
 }) {
   if (param.type === 'bool') {
     return (
-      <div>
+      <div data-testid={`param-${param.name}`}>
         <div style={{ marginBottom: 4 }}>{param.name}</div>
         <Switch
-          data-testid={`param-${param.name}`}
           checked={value ?? param.default}
           onChange={onChange}
         />
@@ -127,10 +126,9 @@ function ParamControl({
   }
 
   return (
-    <div>
+    <div data-testid={`param-${param.name}`}>
       <div style={{ marginBottom: 4 }}>{param.name}</div>
       <InputNumber
-        data-testid={`param-${param.name}`}
         style={{ width: '100%' }}
         value={value ?? param.default}
         onChange={onChange}
