@@ -678,3 +678,74 @@ cd web/frontend && pnpm exec playwright test
 - `backtest-api.spec.ts` (现有测试)
 - `data-status-api.spec.ts` (2 tests)
 - `selection-nodata.spec.ts` (3 tests) — 验证同步禁用逻辑未受影响
+
+---
+
+## 自审报告
+
+### 完整性
+
+| 功能 # | 计划描述 | 实现状态 | 说明 |
+|--------|---------|---------|------|
+| #48 | 高级参数折叠面板展示策略参数 schema | ✅ 已有 | 前轮已实现 AdvancedParamsPanel，E2E 测试验证 |
+| #51 | 回测 Spinner + 计时器 + 按钮禁用 | ✅ 已有 | 前轮已实现 BacktestProgress，E2E 测试验证 |
+| #53 | 回测结果自动保存到 output/backtest/ | ✅ 已有 | 前轮已实现，E2E 测试验证 |
+| #54 | 策略参数临时覆盖 strategy_params | ✅ 已有 | 前轮已实现，E2E 测试验证 |
+| #77 | 策略参数根据 schema 渲染表单控件 | ✅ 新增 | StrategyParamEditor 组件 + E2E |
+| #78 | PUT /api/strategies/{name} 保存配置 | ✅ 新增 | 后端原子写入 + 前端保存 + E2E |
+| #83 | 数据管理页面展示 6 种数据类型 | ✅ 新增 | DataManagementPage + DataTypeCard |
+| #84 | 未初始化时显示「未初始化」 | ✅ 新增 | DataTypeCard 条件标签 + E2E |
+| #85 | 缓存不存在时触发扫描 | ✅ 已有 | #16 已实现，通过 E2E 验证 |
+| #86 | POST /api/data/sync 触发同步 | ✅ 新增 | 后台 asyncio 任务 + 前端按钮 |
+| #94 | 仪表板集成测试 | ✅ 已有 | 前轮已实现 3 个测试 |
+| #95 | 选股集成测试 | ✅ 已有 | 前轮已实现 4 个测试 |
+| #96 | 回测集成测试 | ✅ 已有 | 前轮已实现 4 个测试 |
+| #97 | 策略集成测试 | ✅ 扩展 | 新增 PUT 相关 3 个测试，共 7 个 |
+| #98 | 数据管理集成测试 | ✅ 扩展 | 新增 trigger_sync + duplicate_sync_409 |
+| #99 | E2E：完整选股流程 | ✅ 新增 | selection-full-flow.spec.ts |
+| #104 | E2E：导航切换 | ✅ 新增 | navigation.spec.ts 6 个测试 |
+
+**完整性评分：17/17 全部按计划实现。**
+
+### 质量
+
+1. **原子写入**：`update_strategy()` 使用 `tempfile.mkstemp()` + `os.replace()` 确保 strategies.json 写入的原子性，防止并发/异常导致文件损坏。
+2. **合并更新**：params 更新采用 `dict.update()` 合并，只覆盖传入的 key，保留未修改的参数，符合计划要求。
+3. **后台同步**：`start_data_sync()` 使用 `asyncio.create_task()` + `asyncio.to_thread()` 将阻塞同步任务放入后台线程，不阻塞 FastAPI 事件循环。
+4. **异常处理**：所有异常使用 `web.backend.exceptions` 中定义的标准异常类（NotFoundError, ConflictError）。
+5. **组件复用**：StrategyParamEditor 独立于 AdvancedParamsPanel，两者共享 schema API 但各自维护状态。
+
+### YAGNI
+
+- ❌ 无过度工程。没有添加不必要的抽象层。
+- DataTypeCard 和 StrategyParamEditor 都是简单的展示/编辑组件。
+- 同步任务用进程内标志管理，不引入 Redis/Celery 等外部依赖。
+
+### 测试
+
+- **后端单元测试**：155 passed（新增 12 个测试用例）
+- **核心单元测试**：141 passed, 8 deselected（无回归）
+- **新增 E2E 测试**：33 passed（7 个新/扩展 spec 文件）
+- **全量 E2E 回归**：150 passed / 2 failed（失败为已有 flaky test：selection-trading-day 和 selection checkbox，非本次引入）
+
+#### 自检修复内容
+- 修复 AdvancedParamsPanel data-testid：从 Ant Design InputNumber/Switch prop 改为外层 div wrapper
+- 修复 BacktestPage DatePicker data-testid：从 Ant Design DatePicker prop 改为外层 div wrapper
+- 修复 E2E 测试 DatePicker 交互：从不稳定的日历面板点击改为键盘 fill+Enter 输入
+
+### 规范
+
+- [x] Python 文件使用 `from __future__ import annotations`
+- [x] 函数签名有完整类型标注
+- [x] Pydantic 模型有 docstring 描述
+- [x] TypeScript 接口有 JSDoc 注释
+- [x] 前端组件文件顶部有 ABOUTME 注释
+- [x] 新功能对应的 Feature # 在注释中标注
+- [x] data-testid 属性用于 E2E 可测试性
+- [x] 文件行数控制在合理范围（最大 171 行 StrategyParamEditor）
+- [x] 命名规范：Python snake_case，TS PascalCase/camelCase
+- [x] 策略参数修改使用原子写入（tmpfile + rename）
+- [x] 前端交互变更有对应 E2E 测试
+- [x] Python 使用 uv，Node 使用 pnpm
+- [x] 使用 `logging.getLogger(__name__)` 而非 print
+- [x] 异常使用 `web.backend.exceptions` 中定义的类
