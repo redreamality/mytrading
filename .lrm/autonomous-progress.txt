@@ -270,3 +270,8 @@ Progress: 56/107 (52.3%)
   - #82: GET /api/data/status 返回数据状态 (2 E2E + 4 单元测试: data-status-api.spec.ts + test_data.py)
 - Note: 初次运行时因旧服务器进程占用 18066 端口导致新 API 路由未注册（返回 405/HTML），终止旧进程后全部通过。backtest.spec.ts 中 2 个测试失败为 Ant Design DatePicker 点击"28"日时 UI 不稳定，非参数校验逻辑问题。
 - Features remaining (passes: false): #48 (高级参数), #51 (回测执行spinner), #53 (回测结果保存), #54 (策略参数覆盖), #56-61 (回测历史), #62-68 (回测结果展示), #69-73 (回测对比), #75-81 (策略配置UI), #83-93 (数据管理), #94-104 (集成测试/E2E)
+
+=== Iteration 15: PASS ===
+Features: 回归验证（核心模块优化：indicators/kdj.py, strategies/base.py, market_data/scheduler.py）
+Build: ✓  Tests: 311/311  E2E: 19/19  Regressions: None (25/25 回归通过)
+Progress: 56/107 (52.3%) — 无新功能标记（本轮为核心逻辑优化回归验证）
