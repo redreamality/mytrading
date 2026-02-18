@@ -1,3 +1,4 @@
+// ABOUTME: E2E 测试 - 回测完成后结果自动保存并返回 result_id (#53)。
 import { test, expect } from '@playwright/test'
 
 test.describe('Feature #53: 回测结果保存', () => {

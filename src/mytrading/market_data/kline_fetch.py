@@ -1,7 +1,7 @@
+# ABOUTME: K 线数据获取模块，支持 mootdx/akshare 双数据源、缓存一致性校验、增量更新和批量并行抓取。
 from __future__ import annotations
 
 import datetime as dt
-import os
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
@@ -9,28 +9,7 @@ from pathlib import Path
 from typing import Iterable, Literal
 
 
-def _force_disable_proxies() -> None:
-    """
-    强制禁用代理（requests/httpx/urllib3 等通常会读取这些环境变量）。
-
-    说明：很多第三方库默认会信任环境变量里的 HTTP(S)_PROXY / ALL_PROXY。
-    这里在程序启动时清理这些变量，并设置 NO_PROXY='*' 以确保直连。
-    """
-    for key in (
-        "HTTP_PROXY",
-        "HTTPS_PROXY",
-        "ALL_PROXY",
-        "NO_PROXY",
-        "http_proxy",
-        "https_proxy",
-        "all_proxy",
-        "no_proxy",
-    ):
-        os.environ.pop(key, None)
-
-    os.environ["NO_PROXY"] = "*"
-    os.environ["no_proxy"] = "*"
-
+from mytrading.market_data.network import _force_disable_proxies
 
 _force_disable_proxies()
 
@@ -253,6 +232,38 @@ def verify_cache_consistency(
     return True, "consistent", sample_df
 
 
+def _find_mismatch_dates(
+    cached_df: pd.DataFrame, sample_df: pd.DataFrame, tolerance: float
+) -> list[dt.date]:
+    """逐天比对 cached_df 与 sample_df 的 close 价格，返回不一致的日期列表。"""
+    mismatched: list[dt.date] = []
+    for _, row in sample_df.iterrows():
+        sample_date = row["date"]
+        sample_close = row["close"]
+
+        if pd.isna(sample_close) or sample_close <= 0:
+            continue
+
+        cached_row = cached_df[cached_df["date"] == sample_date]
+        if cached_row.empty:
+            continue
+
+        cached_close = cached_row["close"].iloc[0]
+        if pd.isna(cached_close) or cached_close <= 0:
+            continue
+
+        rel_error = abs(sample_close - cached_close) / sample_close
+        if rel_error > tolerance:
+            if isinstance(sample_date, dt.date):
+                mismatched.append(sample_date)
+            else:
+                try:
+                    mismatched.append(pd.to_datetime(sample_date).date())
+                except Exception:
+                    pass
+    return mismatched
+
+
 def find_inconsistency_boundary(
     *,
     code: str,
@@ -311,66 +322,14 @@ def find_inconsistency_boundary(
             if last_sample_df is None or last_sample_df.empty:
                 return None, None
 
-            # 逐天比对找出不一致的最早日期
-            inconsistent_dates: list[dt.date] = []
-            for _, row in last_sample_df.iterrows():
-                sample_date = row["date"]
-                sample_close = row["close"]
-
-                if pd.isna(sample_close) or sample_close <= 0:
-                    continue
-
-                cached_row = cached_df[cached_df["date"] == sample_date]
-                if cached_row.empty:
-                    continue
-
-                cached_close = cached_row["close"].iloc[0]
-                if pd.isna(cached_close) or cached_close <= 0:
-                    continue
-
-                rel_error = abs(sample_close - cached_close) / sample_close
-                if rel_error > tolerance:
-                    if isinstance(sample_date, dt.date):
-                        inconsistent_dates.append(sample_date)
-                    else:
-                        try:
-                            inconsistent_dates.append(pd.to_datetime(sample_date).date())
-                        except Exception:
-                            pass
-
+            inconsistent_dates = _find_mismatch_dates(cached_df, last_sample_df, tolerance)
             if inconsistent_dates:
                 return min(inconsistent_dates), last_sample_df
             return None, last_sample_df
 
     # 达到最大轮数仍不一致，返回最后一次采样的数据
     if last_sample_df is not None and not last_sample_df.empty:
-        # 逐天比对
-        inconsistent_dates = []
-        for _, row in last_sample_df.iterrows():
-            sample_date = row["date"]
-            sample_close = row["close"]
-
-            if pd.isna(sample_close) or sample_close <= 0:
-                continue
-
-            cached_row = cached_df[cached_df["date"] == sample_date]
-            if cached_row.empty:
-                continue
-
-            cached_close = cached_row["close"].iloc[0]
-            if pd.isna(cached_close) or cached_close <= 0:
-                continue
-
-            rel_error = abs(sample_close - cached_close) / sample_close
-            if rel_error > tolerance:
-                if isinstance(sample_date, dt.date):
-                    inconsistent_dates.append(sample_date)
-                else:
-                    try:
-                        inconsistent_dates.append(pd.to_datetime(sample_date).date())
-                    except Exception:
-                        pass
-
+        inconsistent_dates = _find_mismatch_dates(cached_df, last_sample_df, tolerance)
         if inconsistent_dates:
             return min(inconsistent_dates), last_sample_df
 

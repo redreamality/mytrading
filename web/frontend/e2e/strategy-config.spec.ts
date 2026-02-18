@@ -1,3 +1,4 @@
+// ABOUTME: E2E 测试 - 策略配置页面卡片展示和启用/禁用状态 (#75)。
 import { test, expect } from '@playwright/test'
 
 test.describe('Feature #75: 策略配置页面', () => {

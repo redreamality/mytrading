@@ -1,3 +1,4 @@
+// ABOUTME: E2E 测试 - 回测高级参数折叠面板 (#48) 和策略参数临时覆盖 (#54)。
 import { test, expect } from '@playwright/test'
 
 test.describe('Feature #48: 高级参数折叠面板', () => {

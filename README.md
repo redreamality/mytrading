@@ -27,6 +27,38 @@ uv run python -m mytrading backtest --strategy bbi_kdj --start 2024-01-01 --end 
 - [回测系统](docs/backtest.md) - 策略回测与绩效评估
 - [CLI 命令](docs/cli.md) - 命令行接口参考
 
+## Web UI
+
+项目提供基于 React + Ant Design 的 Web 管理界面：
+
+```bash
+# 启动后端 (FastAPI)
+cd web/backend && uv run uvicorn web.backend.main:create_app --factory --reload
+
+# 启动前端 (Vite)
+cd web/frontend && pnpm install && pnpm dev
+```
+
+主要页面：
+
+- **仪表板** - 数据状态概览、策略列表、最近选股/回测
+- **选股** - 在线执行选股策略，查看历史记录
+- **回测** - 策略回测（含高级参数覆盖、实时进度、结果保存）
+- **策略配置** - 以卡片形式展示所有策略及其参数和启用状态
+- **数据管理** - 6 种数据类型的同步状态查看
+
+### API 端点
+
+| 端点 | 说明 |
+|------|------|
+| `GET /api/dashboard/overview` | 仪表板概览 |
+| `GET /api/strategies` | 策略配置列表 |
+| `GET /api/strategies/{name}/schema` | 策略参数 schema |
+| `POST /api/backtest/run` | 提交回测任务 |
+| `GET /api/backtest/status/{task_id}` | SSE 回测状态推送 |
+| `POST /api/selection/run` | 执行选股 |
+| `GET /api/data/status` | 数据同步状态 |
+
 ## 数据目录
 
 数据默认存储在 `data/`（已 gitignore），可通过 `MYTRADING_DATA_ROOT` 环境变量或 `--data-root` 参数指定。

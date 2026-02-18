@@ -57,6 +57,7 @@ class BacktestStatusEvent(BaseModel):
         progress: 当前阶段描述，如 "正在初始化回测引擎..."
         result: 回测完成时的结果数据字典，未完成时为 None
         error: 回测失败时的错误信息，未失败时为 None
+        result_id: 结果文件 ID (Feature #53)，completed 时有值，格式为 {strategy}_{start}_{end}
     """
 
     status: str  # "running" | "completed" | "failed"

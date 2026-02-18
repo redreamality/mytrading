@@ -1,3 +1,4 @@
+// ABOUTME: E2E 测试 - 回测执行期间 spinner、计时器和按钮禁用状态 (#51)。
 import { test, expect } from '@playwright/test'
 
 test.describe('Feature #51: 回测执行 spinner + 计时器', () => {

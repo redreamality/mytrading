@@ -1,3 +1,4 @@
+// ABOUTME: E2E 测试 - 策略参数 schema API 端点验证 (#76)。
 import { test, expect } from '@playwright/test'
 
 test.describe('Feature #76: GET /api/strategies/{name}/schema', () => {
