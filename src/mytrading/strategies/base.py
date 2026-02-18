@@ -1,3 +1,5 @@
+# ABOUTME: 选股策略抽象基类，定义 select/select_single/precompute_signals 等核心接口，
+# 所有策略（如 bbi_kdj, peak_kdj 等）必须继承此类并实现 _validate_params 和 _passes_filters。
 """
 选股策略基类
 """

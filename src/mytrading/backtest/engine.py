@@ -1,3 +1,5 @@
+# ABOUTME: 回测引擎核心模块，包含 BacktestEngine、BacktestConfig、BacktestResult 等核心类，
+# 负责逐日模拟交易、持仓管理、买卖信号处理和收益计算。支持信号预计算快速路径。
 """
 回测引擎模块
 

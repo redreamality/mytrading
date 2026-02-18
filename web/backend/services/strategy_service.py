@@ -1,6 +1,9 @@
+# ABOUTME: 策略配置服务层，读取 configs/strategies.json 返回策略列表，并根据参数值自动推断参数 schema。
 """策略配置服务。
 
 读取 configs/strategies.json 返回所有策略配置。
+Feature #74: 策略列表 API
+Feature #76: 策略参数 Schema API
 """
 from __future__ import annotations
 

@@ -1,3 +1,5 @@
+# ABOUTME: BBI-KDJ（少妇战法）选股策略实现。条件：BBI 导数上升 + KDJ 超卖 + DIF>0。
+# 含基于前缀和的 precompute_signals 预计算优化，将逐日选股提速至摊还 O(1)。
 """
 BBIKDJStrategy - 少妇战法
 

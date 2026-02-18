@@ -1,3 +1,5 @@
+# ABOUTME: 数据同步调度器，管理 mktcap/kline/index/weekly/financial/sector 六类数据的同步。
+# 支持多阶段并行执行、黑名单过滤、失败重试和增量更新。
 """Data sync scheduler for controlling different fetch cycles.
 
 Manages data fetching with appropriate frequencies:

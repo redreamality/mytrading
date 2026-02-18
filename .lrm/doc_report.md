@@ -10,9 +10,9 @@
 ### 后端 Python 文件
 
 - [x] `web/backend/routers/strategy.py`: 已有模块 docstring + 端点 docstring，无需修改
-- [x] `web/backend/schemas/strategy.py`: 已有完善 docstring（StrategyParamSchema, StrategySchemaResponse），无需修改
+- [x] `web/backend/schemas/strategy.py`: 添加 ABOUTME 注释 + 补全 StrategyConfigItem/StrategyParamSchema/StrategySchemaResponse 的 Attributes docstring
 - [x] `web/backend/schemas/backtest.py`: BacktestStatusEvent Attributes docstring 含 result_id 字段说明，无需修改
-- [x] `web/backend/services/strategy_service.py`: 已有完善 docstring（get_strategy_schema, _infer_param_schema），无需修改
+- [x] `web/backend/services/strategy_service.py`: 添加 ABOUTME 注释 + Feature 编号说明
 - [x] `web/backend/services/backtest_service.py`: 已有完善 docstring（_save_backtest_result, run_backtest_task），无需修改
 - [x] `web/backend/tests/test_backtest.py`: 已有模块级 docstring + 各测试类/方法 docstring
 - [x] `web/backend/tests/test_strategy.py`: 已有模块级 docstring + 各测试类/方法 docstring
@@ -41,42 +41,50 @@
 
 ### 核心库文件
 
-- [x] `src/mytrading/market_data/network.py`: **新增** ABOUTME 注释（新文件，从 kline_fetch.py 和 scheduler.py 提取的网络工具）
-- [x] `src/mytrading/market_data/kline_fetch.py`: **更新** `_find_mismatch_dates` 函数补充完整 NumpyDoc（Parameters/Returns）
-- [x] `src/mytrading/market_data/scheduler.py`: 已有完善模块级文档 + Usage 说明，无需修改
-- [x] `src/mytrading/indicators/kdj.py`: **更新** ABOUTME 注释 + `compute_kdj` docstring 补充向量化实现说明
-- [x] `src/mytrading/backtest/engine.py`: 已有完善文档，precompute_signals 集成有内联注释，无需修改
-- [x] `src/mytrading/strategies/base.py`: precompute_signals 已有完整 NumpyDoc，无需修改
-- [x] `src/mytrading/strategies/bbi_kdj.py`: **更新** `_check_bbi_uptrend_fast` 补充 Parameters/Returns 文档
+- [x] `src/mytrading/backtest/engine.py`: 添加 ABOUTME 注释（回测引擎核心模块描述）
+- [x] `src/mytrading/strategies/base.py`: 添加 ABOUTME 注释（选股策略基类描述）
+- [x] `src/mytrading/strategies/bbi_kdj.py`: 添加 ABOUTME 注释（BBI-KDJ 策略描述 + 预计算优化）
+- [x] `src/mytrading/market_data/scheduler.py`: 添加 ABOUTME 注释（数据同步调度器描述）
+- [x] `src/mytrading/market_data/kline_fetch.py`: 已有 ABOUTME，无需修改
+- [x] `src/mytrading/indicators/kdj.py`: 已有 ABOUTME + 完善 docstring，无需修改
 - [x] `tests/test_strategies.py`: 已有模块 docstring，无需修改
 - [x] `tests/test_indicators.py`: 已有模块 docstring，无需修改
 - [x] `tests/test_fetch_performance.py`: 已有模块 docstring，无需修改
 
 ## 项目级文档
 
-- [x] README.md: 上轮已更新 — 含 "Web UI" 章节（启动命令、页面说明、API 端点表），本轮无需再改
-- [x] docs/backtest.md: **更新** — 新增 "性能优化：信号预计算" 章节（precompute_signals 使用说明和 BBIKDJStrategy 优化说明）
-- [x] docs/strategies.md: **更新** — 核心方法表新增 `precompute_signals` 行
+- [x] README.md: 已包含最新 Web UI 页面说明和 API 端点表，无需修改
+- [x] docs/backtest.md: **更新** — 新增「回测结果自动保存」和「Web API」章节（含策略参数覆盖说明）
+- [x] docs/strategies.md: **更新** — 新增「Web 策略配置页面」和「策略参数 Schema API」章节
 - [ ] CHANGELOG.md: 项目无此文件，跳过
-- [ ] API 参考文档: 项目无独立 API 文档，跳过（API 信息已在 README 中补充）
+- [ ] API 参考文档: 项目无独立 API 文档，跳过（API 信息已在 README 和 docs 中补充）
 - [ ] 架构文档: 项目无独立架构文档，跳过
+
+## 本次文档变更摘要
+
+本次文档更新主要覆盖以下方面：
+
+### ABOUTME 注释新增（6 个文件）
+1. `web/backend/schemas/strategy.py` — 策略配置响应模型描述
+2. `web/backend/services/strategy_service.py` — 策略配置服务 + Feature 编号
+3. `src/mytrading/backtest/engine.py` — 回测引擎核心模块
+4. `src/mytrading/strategies/base.py` — 选股策略抽象基类
+5. `src/mytrading/strategies/bbi_kdj.py` — BBI-KDJ 策略 + 预计算优化
+6. `src/mytrading/market_data/scheduler.py` — 数据同步调度器
+
+### Docstring 补全（1 个文件）
+1. `web/backend/schemas/strategy.py` — 为 StrategyConfigItem、StrategyParamSchema、StrategySchemaResponse 补全 Attributes 说明
+
+### 项目文档更新（2 个文件）
+1. `docs/backtest.md` — 新增回测结果自动保存（#53）+ Web API 说明（#54 参数覆盖）
+2. `docs/strategies.md` — 新增策略配置页面（#75）+ Schema API（#76）说明
 
 ## 备注
 
-1. 本轮涉及两个提交：实现提交（`235f43e`）和优化提交（`11a434d`），优化提交额外包含：
-   - KDJ 指标向量化（从 for 循环改为 scipy.signal.lfilter IIR 滤波器实现）
-   - BBIKDJStrategy.precompute_signals（一次性预计算信号，BBI 差分前缀和优化）
-   - kline_fetch.py 重构（`_find_mismatch_dates` 提取消除重复代码）
-   - `_force_disable_proxies` 抽取到 `network.py` 共享模块
-   - configs/strategies.json 参数调优（bbi_min_window 90→20, max_window 90→60 等）
-2. 实际需要补充的文档：
-   - 1 个新文件的 ABOUTME 注释（network.py）
-   - 1 个函数的 NumpyDoc 补全（_find_mismatch_dates）
-   - 1 个文件的 ABOUTME + docstring 增强（kdj.py）
-   - 1 个方法的 Parameters/Returns 补全（_check_bbi_uptrend_fast）
-   - 2 个项目文档更新（docs/backtest.md, docs/strategies.md）
+1. 前端所有文件已有完善的 ABOUTME 注释和 JSDoc，本次无需修改
+2. 后端 router/schemas/services/backtest 多数文件已有完善 docstring，仅 strategy.py 的 schemas 和 service 需要增强
 3. 类型注解完整性：所有 Python 文件使用 `from __future__ import annotations`；所有 TypeScript 文件有完整的接口定义
 4. 文档风格一致性：
-   - Python 后端使用模块级 `"""docstring"""` 作为文件描述
+   - Python 后端使用模块级 `"""docstring"""` 作为文件描述 + `# ABOUTME:` 注释
    - TypeScript 前端使用 `// ABOUTME:` 注释 + JSDoc
-   - 核心库使用 NumpyDoc style docstring
+   - 核心库使用 NumpyDoc style docstring + `# ABOUTME:` 注释

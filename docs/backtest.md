@@ -314,3 +314,43 @@ class MyStrategy(StrategyBase):
 3. 逐日回测时直接查表，跳过 `select()` 调用
 
 目前 `BBIKDJStrategy` 已实现预计算优化，利用 BBI 差分前缀和将窗口内统计从 O(w) 降到摊还 O(1)。
+
+---
+
+## 回测结果自动保存
+
+回测完成后，结果会自动保存到 `output/backtest/` 目录：
+
+- 文件名格式：`{strategy}_{start_date}_{end_date}.json`
+- 例如：`bbi_kdj_2024-01-01_2024-06-30.json`
+
+保存内容包括：
+- `result_id`：结果标识（文件名，不含 .json）
+- `strategy`：策略名称
+- `period`：回测时间范围
+- `params`：回测参数（初始资金、持仓数、仓位比例等）
+- `strategy_params`：策略参数覆盖值（如果用户修改了默认参数）
+- `generated_at`：生成时间
+- 完整的回测指标和交易记录
+
+---
+
+## Web API
+
+通过 Web 界面执行回测时，后端提供以下 API：
+
+| 端点 | 方法 | 说明 |
+|------|------|------|
+| `/api/backtest/run` | POST | 提交回测任务，返回 task_id |
+| `/api/backtest/status/{task_id}` | GET | SSE 实时推送任务状态 |
+| `/api/strategies/{name}/schema` | GET | 获取策略参数 schema（用于高级参数面板） |
+
+### 策略参数覆盖
+
+Web 界面支持通过「高级参数」折叠面板临时覆盖策略默认参数：
+
+1. 选择策略后，展开「高级参数」面板
+2. 面板从 `/api/strategies/{name}/schema` 获取参数定义
+3. 根据参数类型自动渲染控件（float→数字输入、int→整数输入、bool→开关）
+4. 仅将用户修改过的参数（与默认值不同）作为 `strategy_params` 传给后端
+5. 后端将覆盖参数传递给回测引擎，不修改 `configs/strategies.json`

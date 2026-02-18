@@ -300,3 +300,38 @@ from mytrading.config import load_strategy_config
 config = load_strategy_config()
 strategy = get_strategy("bbi_kdj", **config["bbi_kdj"]["params"])
 ```
+
+---
+
+## Web 策略配置页面
+
+Web 界面提供策略配置页面（`/strategy-config`），以卡片形式展示所有策略：
+
+- 每张卡片显示策略名称、描述、启用/禁用状态和参数预览
+- 启用/禁用开关展示当前状态（保存功能待后续实现）
+- 嵌套 dict 类型参数（如 `super_b1` 的 `B1_params`）不在预览中展示
+
+---
+
+## 策略参数 Schema API
+
+`GET /api/strategies/{name}/schema` 返回策略参数的 schema 定义，用于前端动态渲染参数控件。
+
+参数类型从 `configs/strategies.json` 中的实际值自动推断：
+- `int` 值 → `type="int"`, `step=1`
+- `float` 值 → `type="float"`, `step=0.01`（小值）或 `0.1`（大值）
+- `bool` 值 → `type="bool"`
+- `dict` 等复杂类型 → 跳过（不在 schema 中返回）
+
+示例响应：
+```json
+{
+  "name": "bbi_kdj",
+  "description": "少妇战法：BBI导数上升 + KDJ超卖 + DIF>0",
+  "params": [
+    {"name": "j_threshold", "type": "float", "default": -5, "step": 0.1},
+    {"name": "bbi_min_window", "type": "int", "default": 90, "step": 1},
+    {"name": "max_window", "type": "int", "default": 90, "step": 1}
+  ]
+}
+```
