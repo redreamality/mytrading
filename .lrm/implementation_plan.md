@@ -1,613 +1,493 @@
-# 实施计划：回测完善 + 策略配置 UI + 数据管理基础 + 集成测试 + E2E
+# 实施计划: Iteration 15 — 回测补全验证 + 回测历史 + 策略配置完善 + 集成测试/E2E
 
 ## 概述
 
-当前进度 56/107 (52%)。本批计划实现 **17 个功能**，覆盖四大模块和两类测试，预计完成后达到 73/107 (68%)。
+**当前进度**: 56/107 (52%)，剩余 51 个功能
+**本轮目标**: 实现/验证 17 个功能，预计完成后达到 73/107 (68%)
 
-**批次策略：** 优先实现基础功能以解除下游阻塞链。回测 #53 解锁 backtest-history（6 个功能）和 backtest-result（7 个功能）；策略配置 #77/#78 解锁 #79/#80/#81；数据管理 #86 解锁 7 个同步相关功能。
+**关键发现**: 上一轮(Iteration 14)计划的 17 个功能代码已由 Implementer 写入，但 Verifier 尚未运行标记通过。本轮计划分为两部分：
+1. **补完上一轮遗留功能的验证** — #48, #51, #53, #54 的 E2E 需确保通过
+2. **新增回测历史模块** — #56-61（被 #53 阻塞，一旦 #53 通过即可解锁）
+3. **新增后端集成测试和前端 E2E** — #94-98, #99, #104
 
 ---
 
 ## 目标功能列表
 
-### A. 回测完善 (4 个)
+### A. 回测功能补全（4 个，代码已实现，需确保 E2E 通过）
 
-| # | 功能 | 依赖 | 状态 |
-|---|------|------|------|
-| 48 | 高级参数折叠面板展示所选策略的参数 schema | #44✓ | ready |
-| 51 | 回测执行期间界面显示 spinner + 已耗时计时器，按钮禁用不可重复提交 | #50✓ | ready |
-| 53 | 回测完成后结果自动保存到 output/backtest/ 并自动展示结果 | #50✓ | ready |
-| 54 | 策略参数临时覆盖通过 strategy_params 传递，不修改 strategies.json | #48(本批), #49✓ | 本批解锁 |
+| ID | 描述 | 当前状态 | 需要做的事 |
+|----|------|---------|-----------|
+| #48 | 高级参数折叠面板展示所选策略的参数 schema | 代码+测试已有 | 确保 E2E 3/3 通过 |
+| #51 | 回测执行期间 spinner + 已耗时计时器，按钮禁用 | 代码+测试已有 | 确保 E2E 3/3 通过 |
+| #53 | 回测完成后结果自动保存到 output/backtest/ | 代码+测试已有 | **关键**：确保 E2E 通过，解锁 #56-61, #62-68 |
+| #54 | 策略参数临时覆盖通过 strategy_params 传递 | 代码+测试已有 | 确保 E2E 2/2 通过 |
 
-### B. 策略配置 UI (2 个)
+### B. 回测历史模块（6 个，需新增 API + 前端 + E2E）
 
-| # | 功能 | 依赖 | 状态 |
-|---|------|------|------|
-| 77 | 策略参数根据 schema 渲染为对应表单控件 | #76✓ | ready |
-| 78 | PUT /api/strategies/{name} 保存策略配置，JSON 文件正确更新 | #75✓ | ready |
+| ID | 描述 | 依赖 | 状态 |
+|----|------|------|------|
+| #56 | GET /api/backtest/history 返回历史回测记录列表 | #53 | BLOCKED→解锁 |
+| #57 | 历史回测列表支持按策略名称筛选 | #56 | 本批解锁 |
+| #58 | 历史回测列表支持按执行时间排序（默认最新在前） | #56 | 本批解锁 |
+| #59 | DELETE /api/backtest/{id} 删除回测记录，前端有二次确认 | #56 | 本批解锁 |
+| #60 | output/backtest/ 为空时显示「暂无历史回测记录」 | #56 | 本批解锁 |
+| #61 | JSON 文件格式异常时标记「数据损坏」，仍可删除 | #56 | 本批解锁 |
 
-### C. 数据管理基础 (4 个)
+### C. 后端集成测试（5 个）
 
-| # | 功能 | 依赖 | 状态 |
-|---|------|------|------|
-| 83 | 数据管理页面展示各数据类型的统计信息 | #82✓ | ready |
-| 84 | data/ 目录不存在时所有状态显示「未初始化」而非报错 | #82✓ | ready |
-| 85 | data_status.json 缓存不存在时触发后台扫描并生成缓存 | #82✓ | ready |
-| 86 | POST /api/data/sync 触发全量数据同步 | #82✓ | ready |
+| ID | 描述 | 需要做的事 |
+|----|------|-----------|
+| #94 | 仪表板 API 集成测试 | 确保已有测试 class 满足要求 |
+| #95 | 选股 API 集成测试 | 确保已有测试满足要求 |
+| #96 | 回测 API 集成测试 | 已有 TestBacktestIntegration 4个测试 |
+| #97 | 策略 API 集成测试 | 确保 GET/PUT/schema/404 覆盖 |
+| #98 | 数据管理 API 集成测试 | 确保 status/sync/409 覆盖 |
 
-### D. 后端集成测试 (5 个)
+### D. 前端 E2E 测试（2 个）
 
-| # | 功能 | 依赖 | 状态 |
-|---|------|------|------|
-| 94 | 仪表板 API 集成测试 | #10✓ | ready |
-| 95 | 选股 API 集成测试 | #24✓ | ready |
-| 96 | 回测 API 集成测试 | #49✓ | ready |
-| 97 | 策略 API 集成测试 | #74✓ | ready |
-| 98 | 数据管理 API 集成测试 | #82✓ | ready |
-
-### E. 前端 E2E (2 个)
-
-| # | 功能 | 依赖 | 状态 |
-|---|------|------|------|
-| 99 | e2e 测试：完整选股流程 | #34✓ | ready |
-| 104 | e2e 测试：导航切换验证所有页面正确加载 | #1✓ | ready |
+| ID | 描述 | 需要做的事 |
+|----|------|-----------|
+| #99 | 完整选股流程 E2E | 确保 selection-full-flow.spec.ts 通过 |
+| #104 | 导航切换验证所有页面正确加载 | 确保 navigation.spec.ts 通过 |
 
 ---
 
-## 实现步骤
+## 需要修改/创建的文件列表
 
-### Step 1: 后端 — 策略配置 PUT API (#78)
+### 后端新增/修改
 
-**文件修改：**
-- `web/backend/routers/strategy.py` — 新增 PUT `/api/strategies/{name}` 端点
-- `web/backend/services/strategy_service.py` — 新增 `update_strategy()` 函数
-- `web/backend/schemas/strategy.py` — 新增 `StrategyUpdateRequest` 模型
+| 文件 | 操作 | 描述 |
+|------|------|------|
+| `web/backend/routers/backtest.py` | **修改** | 新增 `GET /api/backtest/history`、`DELETE /api/backtest/{result_id}` 端点 |
+| `web/backend/services/backtest_service.py` | **修改** | 新增 `get_backtest_history()`、`delete_backtest_record()` 函数 |
+| `web/backend/schemas/backtest.py` | **修改** | 新增 `BacktestHistoryItem`、`BacktestHistoryResponse` 模型 |
+| `web/backend/tests/test_backtest.py` | **修改** | 新增回测历史 API 测试类 + 确保 #96 集成测试存在 |
 
-**实现方案：**
+### 后端集成测试确认（可能已存在，需检查和补充）
+
+| 文件 | 操作 | 描述 |
+|------|------|------|
+| `web/backend/tests/test_dashboard.py` | 检查/补充 | #94：确保有集成测试类 |
+| `web/backend/tests/test_selection.py` | 检查/补充 | #95：确保有集成测试类 |
+| `web/backend/tests/test_strategy.py` | 检查/补充 | #97：确保有完整的 GET/PUT/schema 测试 |
+| `web/backend/tests/test_data.py` | 检查/补充 | #98：确保有 status/sync/409 测试 |
+
+### 前端新增/修改
+
+| 文件 | 操作 | 描述 |
+|------|------|------|
+| `web/frontend/src/api/backtest.ts` | **修改** | 新增 `fetchBacktestHistory()`、`deleteBacktestRecord()` API |
+| `web/frontend/src/types/backtest.ts` | **修改** | 新增 `BacktestHistoryItem`、`BacktestHistoryResponse` 类型 |
+| `web/frontend/src/pages/BacktestPage.tsx` | **修改** | 在页面底部新增历史记录区域 |
+| `web/frontend/src/components/backtest/BacktestHistoryList.tsx` | **新建** | 回测历史列表组件（Table + 筛选 + 排序 + 删除） |
+
+### 前端 E2E 测试新增/修改
+
+| 文件 | 操作 | 覆盖功能 |
+|------|------|----------|
+| `web/frontend/e2e/backtest-history.spec.ts` | **新建** | #56-61：回测历史列表、筛选、排序、删除、空列表、损坏文件 |
+| `web/frontend/e2e/backtest-advanced.spec.ts` | 检查/修复 | #48, #54：确保现有测试通过 |
+| `web/frontend/e2e/backtest-execution.spec.ts` | 检查/修复 | #51：确保现有测试通过 |
+| `web/frontend/e2e/backtest-save.spec.ts` | 检查/修复 | #53：确保现有测试通过 |
+| `web/frontend/e2e/selection-full-flow.spec.ts` | 检查/修复 | #99：确保现有测试通过 |
+| `web/frontend/e2e/navigation.spec.ts` | 检查/修复 | #104：确保现有测试通过 |
+
+---
+
+## 具体实现方案
+
+### Phase 1: 验证上一轮功能 (#48, #51, #53, #54)
+
+**目标**: 运行已有的 E2E 测试，如果失败则修复。
+
+**检查项**:
+1. `backtest-advanced.spec.ts` — 3 个测试 (#48) + 2 个测试 (#54)
+   - 验证 `[data-testid="advanced-params-panel"]` 可见
+   - 验证 `[data-testid="param-j_threshold"]` 渲染
+   - 验证 strategy_params 传递
+2. `backtest-execution.spec.ts` — 3 个测试 (#51)
+   - 验证 `[data-testid="backtest-spinner"]` 和 `[data-testid="backtest-timer"]`
+   - 验证按钮 disabled
+3. `backtest-save.spec.ts` — 2 个测试 (#53)
+   - 验证 result_id 返回
+   - 验证 `[data-testid="backtest-result-link"]` 显示
+
+**可能的修复方向**:
+- data-testid 属性未正确传递到 Ant Design 内部组件 → 需要外层 div wrapper
+- DatePicker 交互不稳定 → 使用 keyboard fill + Enter
+- API Mock 返回格式与实际不匹配 → 修复 mock 数据
+
+### Phase 2: 回测历史后端 API (#56-61)
+
+#### 2.1 数据模型 (`web/backend/schemas/backtest.py`)
+
+新增以下模型：
 
 ```python
-# web/backend/schemas/strategy.py 新增
-class StrategyUpdateRequest(BaseModel):
-    """PUT /api/strategies/{name} 请求体。"""
-    enabled: bool | None = None
-    params: dict[str, Any] | None = None
+class BacktestHistoryItem(BaseModel):
+    """历史回测记录摘要。
+
+    Attributes:
+        result_id: 结果文件 ID（不含 .json 后缀）
+        strategy: 策略名称
+        start_date: 回测开始日期
+        end_date: 回测结束日期
+        total_return: 总收益率（损坏文件为 None）
+        max_drawdown: 最大回撤（损坏文件为 None）
+        generated_at: 生成时间 ISO 格式
+        is_corrupted: JSON 解析失败时为 True (#61)
+    """
+    result_id: str
+    strategy: str
+    start_date: str = ""
+    end_date: str = ""
+    total_return: float | None = None
+    max_drawdown: float | None = None
+    generated_at: str = ""
+    is_corrupted: bool = False
+
+class BacktestHistoryResponse(BaseModel):
+    """GET /api/backtest/history 响应。"""
+    records: list[BacktestHistoryItem]
+    total: int
 ```
 
+#### 2.2 服务层 (`web/backend/services/backtest_service.py`)
+
+新增两个函数：
+
 ```python
-# web/backend/services/strategy_service.py 新增
-def update_strategy(name: str, update: StrategyUpdateRequest) -> StrategyConfigItem:
-    """更新策略配置并写回 strategies.json。
+def get_backtest_history(
+    strategy: str | None = None,
+    sort_by: str = "generated_at",
+    order: str = "desc",
+) -> list[dict[str, Any]]:
+    """扫描 output/backtest/*.json 获取历史记录列表。
 
-    1. 读取当前 strategies.json
-    2. 验证策略名存在 → 不存在抛 NotFoundError
-    3. 合并更新：
-       - enabled 不为 None 时覆盖
-       - params 不为 None 时合并（保留未传递的参数键值）
-    4. 写回 JSON 文件（先写临时文件再 rename，保证原子性）
-    5. 返回更新后的 StrategyConfigItem
+    Feature #56: 扫描文件并解析
+    Feature #57: 按 strategy 参数筛选（query param）
+    Feature #58: 按 generated_at 或 total_return 排序
+    Feature #61: JSON 解析失败时设 is_corrupted=True，保留 result_id
 
-    注意：合并 params 时，只覆盖传入的 key，不删除未传入的 key。
-    这保证 B1_params 等嵌套参数不被意外覆盖。
+    流程:
+    1. 扫描 output/backtest/*.json
+    2. 逐个读取 JSON，提取 result_id, strategy, period, metrics, generated_at
+    3. JSON 异常时创建 is_corrupted=True 的记录，result_id 从文件名提取
+    4. strategy 不为 None 时过滤
+    5. 按 sort_by 字段和 order 方向排序
+    6. 返回记录列表
+    """
+
+def delete_backtest_record(result_id: str) -> bool:
+    """删除回测记录文件。
+
+    Feature #59: 根据 result_id 定位并删除 output/backtest/{result_id}.json
+
+    Raises:
+        NotFoundError: 文件不存在
     """
 ```
 
+#### 2.3 路由层 (`web/backend/routers/backtest.py`)
+
+新增两个端点：
+
 ```python
-# web/backend/routers/strategy.py 新增
-@router.put("/api/strategies/{name}", response_model=StrategyConfigItem)
-async def update_strategy_api(name: str, request: StrategyUpdateRequest) -> StrategyConfigItem:
-    """Feature #78: 保存策略配置，JSON 文件正确更新。"""
-    return update_strategy(name, request)
+@router.get("/history", response_model=BacktestHistoryResponse)
+async def get_history(
+    strategy: str | None = Query(default=None, description="按策略筛选"),
+    sort_by: str = Query(default="generated_at", description="排序字段"),
+    order: str = Query(default="desc", description="排序方向 asc/desc"),
+) -> BacktestHistoryResponse:
+    """Feature #56-58: 获取回测历史列表。"""
+    records = get_backtest_history(strategy=strategy, sort_by=sort_by, order=order)
+    return BacktestHistoryResponse(records=records, total=len(records))
+
+@router.delete("/{result_id}")
+async def delete_record(result_id: str) -> dict:
+    """Feature #59: 删除回测记录。"""
+    delete_backtest_record(result_id)
+    return {"deleted": True, "result_id": result_id}
 ```
 
-**关键点：**
-- 写入时使用临时文件 + rename 保证原子性
-- 合并 params 时保留未修改的参数键值
-- 不影响 B1_params 等嵌套字典（除非显式传入）
+**注意**: 路由注册顺序很重要。`/history` 必须在 `/{result_id}` 之前，否则 "history" 会被当作 result_id 匹配。
 
-**单元测试新增**（追加到 `web/backend/tests/test_strategy.py`）：
-- `test_update_strategy_enabled` — 更新 enabled 字段
-- `test_update_strategy_params` — 合并更新参数
-- `test_update_nonexistent_404` — 不存在策略返回 404
-- `test_update_preserves_other_keys` — 更新后不影响其他参数键
-- `test_update_file_written` — JSON 文件确实被修改
+#### 2.4 后端单元测试 (`web/backend/tests/test_backtest.py`)
 
----
+新增测试类：
 
-### Step 2: 前端 — 策略参数 Schema 渲染 (#77) + 保存 (#78)
+```python
+class TestBacktestHistory:
+    """Feature #56-58: 回测历史列表。"""
 
-**文件修改：**
-- `web/frontend/src/pages/StrategyConfigPage.tsx` — 扩展为支持参数编辑和保存
-- `web/frontend/src/components/strategy/StrategyCard.tsx` — 扩展：展开编辑面板
-- `web/frontend/src/components/strategy/StrategyParamEditor.tsx` — **新建**：参数 schema 表单
-- `web/frontend/src/api/strategy.ts` — 新增 `fetchStrategySchema()`, `updateStrategy()` API
-- `web/frontend/src/types/strategy.ts` — 新增 schema 相关类型
+    @pytest.mark.asyncio
+    async def test_history_returns_200(self, client):
+        """GET /api/backtest/history 返回 200。"""
 
-**新增 TypeScript 类型**（`web/frontend/src/types/strategy.ts`）：
+    @pytest.mark.asyncio
+    async def test_history_empty_returns_empty_list(self, client):
+        """output/backtest/ 为空时返回空列表。"""
+
+    @pytest.mark.asyncio
+    async def test_history_returns_records(self, client):
+        """有回测记录时返回列表。先提交一个回测，等完成，再查历史。"""
+
+    @pytest.mark.asyncio
+    async def test_history_filter_by_strategy(self, client):
+        """按策略名称筛选。"""
+
+    @pytest.mark.asyncio
+    async def test_history_sort_by_generated_at(self, client):
+        """按执行时间排序。"""
+
+class TestDeleteBacktest:
+    """Feature #59: 删除回测记录。"""
+
+    @pytest.mark.asyncio
+    async def test_delete_existing_record(self, client):
+        """删除已有记录返回 200。"""
+
+    @pytest.mark.asyncio
+    async def test_delete_nonexistent_returns_404(self, client):
+        """删除不存在的记录返回 404。"""
+
+class TestCorruptedBacktest:
+    """Feature #61: 损坏的 JSON 文件。"""
+
+    @pytest.mark.asyncio
+    async def test_corrupted_json_marked(self, client):
+        """JSON 格式异常的文件标记为 is_corrupted。"""
+
+    @pytest.mark.asyncio
+    async def test_corrupted_file_can_be_deleted(self, client):
+        """损坏的文件仍可删除。"""
+```
+
+### Phase 3: 回测历史前端 (#56-61)
+
+#### 3.1 API 客户端 (`web/frontend/src/api/backtest.ts`)
+
+新增：
 ```typescript
-export interface StrategyParamSchema {
-  name: string
-  type: 'float' | 'int' | 'bool'
-  default: any
-  description: string
-  min?: number
-  max?: number
-  step?: number
+export interface BacktestHistoryItem {
+  result_id: string
+  strategy: string
+  start_date: string
+  end_date: string
+  total_return: number | null
+  max_drawdown: number | null
+  generated_at: string
+  is_corrupted: boolean
 }
 
-export interface StrategySchemaResponse {
-  name: string
-  description: string
-  params: StrategyParamSchema[]
+export interface BacktestHistoryResponse {
+  records: BacktestHistoryItem[]
+  total: number
 }
 
-export interface StrategyUpdateRequest {
-  enabled?: boolean
-  params?: Record<string, any>
+export async function fetchBacktestHistory(params?: {
+  strategy?: string
+  sort_by?: string
+  order?: string
+}): Promise<BacktestHistoryResponse> {
+  const query = new URLSearchParams()
+  if (params?.strategy) query.set('strategy', params.strategy)
+  if (params?.sort_by) query.set('sort_by', params.sort_by)
+  if (params?.order) query.set('order', params.order)
+  const url = `/api/backtest/history${query.toString() ? '?' + query : ''}`
+  const resp = await fetch(url)
+  if (!resp.ok) throw new Error(`获取回测历史失败: ${resp.status}`)
+  return resp.json()
+}
+
+export async function deleteBacktestRecord(resultId: string): Promise<void> {
+  const resp = await fetch(`/api/backtest/${resultId}`, { method: 'DELETE' })
+  if (!resp.ok) throw new Error(`删除回测记录失败: ${resp.status}`)
 }
 ```
 
-**新增 API 调用**（`web/frontend/src/api/strategy.ts`）：
+#### 3.2 历史列表组件 (`web/frontend/src/components/backtest/BacktestHistoryList.tsx`)
+
+**新建组件**，约 150-200 行：
+
 ```typescript
-export async function fetchStrategySchema(name: string): Promise<StrategySchemaResponse> {
-  const response = await fetch(`/api/strategies/${name}/schema`)
-  if (!response.ok) throw new Error(`获取策略 schema 失败: ${response.status}`)
-  return response.json()
+// ABOUTME: 回测历史记录列表组件。
+// Features: #56(历史列表), #57(策略筛选), #58(时间排序), #59(删除), #60(空列表提示), #61(损坏标记)
+
+interface BacktestHistoryListProps {
+  refreshTrigger?: number  // 回测完成后触发刷新
 }
 
-export async function updateStrategy(name: string, data: StrategyUpdateRequest): Promise<StrategyConfigItem> {
-  const response = await fetch(`/api/strategies/${name}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  })
-  if (!response.ok) throw new Error(`保存策略配置失败: ${response.status}`)
-  return response.json()
+function BacktestHistoryList({ refreshTrigger }: BacktestHistoryListProps) {
+  // 状态：records, loading, filterStrategy, sortOrder
+  // useEffect 加载历史记录
+  // Table columns: 策略名, 日期区间, 收益率, 最大回撤, 执行时间, 状态, 操作
+  // 筛选: Select 组件过滤策略名
+  // 排序: Table sorter 或 Select 切换
+  // 删除: Modal.confirm 确认后调用 deleteBacktestRecord
+  // 空列表: Empty 组件 + data-testid="empty-history"
+  // 损坏: Tag color="red" + data-testid="corrupted-tag"
 }
 ```
 
-**StrategyParamEditor 组件设计**（新建文件）：
-- 接收 strategyName，调用 `GET /api/strategies/{name}/schema` 获取参数 schema
-- 根据 schema 类型渲染控件：
-  - `int` → InputNumber (step=1)
-  - `float` → InputNumber (step=schema.step)
-  - `bool` → Switch
-- `data-testid="param-editor-{name}"` 容器
-- `data-testid="param-input-{paramName}"` 各控件
-- 支持重置为默认值按钮
-- dirty 状态追踪，仅在有变更时启用保存按钮
+**关键 data-testid**:
+- `data-testid="backtest-history-list"` — 列表容器
+- `data-testid="history-strategy-filter"` — 策略筛选 Select
+- `data-testid="empty-history"` — 空列表提示
+- `data-testid="corrupted-tag"` — 损坏标记
+- `data-testid="delete-btn-{result_id}"` — 删除按钮
+- `data-testid="history-row-{result_id}"` — 行元素
 
-**StrategyCard 扩展**：
-- 启用/禁用开关改为可操作（调用 `PUT /api/strategies/{name}` 保存 enabled 状态）
-- 新增「编辑参数」展开区域
-- 展开后加载 StrategyParamEditor
-- 保存按钮调用 `PUT /api/strategies/{name}` 保存 params
+#### 3.3 页面集成 (`web/frontend/src/pages/BacktestPage.tsx`)
 
-**StrategyConfigPage 扩展**：
-- 保存成功后刷新策略列表
-- 保存失败显示错误 Toast
+在页面底部（提交按钮区域之后）新增：
+```tsx
+<Card title="历史记录" style={{ marginTop: 16 }}>
+  <BacktestHistoryList refreshTrigger={refreshCounter} />
+</Card>
+```
 
----
+其中 `refreshCounter` 在回测完成后递增，触发历史列表刷新。
 
-### Step 3: 回测高级参数面板 E2E 验证 (#48)
+### Phase 4: 确保集成测试覆盖 (#94-98)
 
-**文件修改/新建：**
-- `web/frontend/e2e/backtest-advanced.spec.ts` — E2E 测试
+**检查现有测试文件中是否已有足够的集成测试类**：
 
-**注意：** `AdvancedParamsPanel.tsx` 组件已在上一轮实现（见当前代码）。本步骤主要补充 E2E 测试以验证行为。
+- `test_dashboard.py` — 需要确认有 `TestDashboardIntegration` 类，包含 GET /api/dashboard/overview 的正常+无数据测试
+- `test_selection.py` — 需要确认有 `TestSelectionIntegration` 类
+- `test_backtest.py` — 已有 `TestBacktestIntegration` 4 个测试
+- `test_strategy.py` — 需要确认有完整的 GET/GET schema/PUT 测试
+- `test_data.py` — 需要确认有 GET status/POST sync/409 测试
 
-**E2E 测试用例：**
+**如果缺失**，按以下模式补充（使用已有的 httpx AsyncClient fixture）：
+
+```python
+class TestXxxIntegration:
+    """Feature #xx: xxx API 集成测试。"""
+
+    @pytest.mark.asyncio
+    async def test_xxx_returns_200(self, client):
+        """xxx 正常响应。"""
+        resp = await client.get("/api/xxx")
+        assert resp.status_code == 200
+```
+
+### Phase 5: 前端 E2E 确认/修复 (#99, #104)
+
+#### #99: `selection-full-flow.spec.ts`
+已有文件，需确保测试覆盖完整选股流程：
+1. 打开页面 → 选择策略 → 点击执行 → 等待完成 → 验证结果
+
+#### #104: `navigation.spec.ts`
+已有文件，需确保测试覆盖：
+1. 所有 5 个页面可通过导航访问
+2. 直接 URL 访问正确加载
+3. 页面标题/testid 正确
+
+### Phase 6: E2E 测试 — 回测历史 (#56-61)
+
+**新建 `web/frontend/e2e/backtest-history.spec.ts`**:
+
 ```typescript
-test.describe('Feature #48: 高级参数折叠面板', () => {
-  test('选择策略后可展开高级参数面板', async ({ page }) => {
-    // 导航到回测页面，选择策略，展开面板
-    // 验证 GET /api/strategies/{name}/schema 被调用
-    // 验证参数控件渲染
+import { test, expect } from '@playwright/test'
+
+// 辅助：通过 API 创建回测记录（直接操作文件或调用 API）
+async function createBacktestRecord(request: any, data: object) {
+  // POST /api/backtest/run + 等待完成
+}
+
+test.describe('Feature #56: 回测历史列表', () => {
+  test('历史列表区域可见', async ({ page }) => {
+    await page.goto('/backtest')
+    await expect(page.locator('[data-testid="backtest-history-list"]')).toBeVisible()
   })
 
-  test('参数 schema 正确渲染各类型控件', async ({ page }) => {
-    // float 参数 → InputNumber
-    // int 参数 → InputNumber step=1
-    // bool 参数 → Switch
+  test('有记录时显示列表', async ({ page, request }) => {
+    // 先通过 API 创建回测记录
+    // 刷新页面
+    // 验证列表行存在
+  })
+})
+
+test.describe('Feature #57: 按策略筛选', () => {
+  test('选择策略后列表只显示该策略的记录', async ({ page }) => {
+    // 选择策略筛选
+    // 验证结果只包含该策略
+  })
+})
+
+test.describe('Feature #58: 按时间排序', () => {
+  test('默认按执行时间降序', async ({ page }) => {
+    // 验证第一条记录的 generated_at >= 第二条
+  })
+})
+
+test.describe('Feature #59: 删除回测记录', () => {
+  test('点击删除弹出确认框', async ({ page }) => {
+    // 点击删除按钮
+    // 验证 Modal 出现
   })
 
-  test('未选策略时面板不显示', async ({ page }) => {
-    // 验证 advanced-params-panel 不可见或 null
+  test('确认删除后记录消失', async ({ page }) => {
+    // 确认删除
+    // 验证记录从列表消失
+  })
+})
+
+test.describe('Feature #60: 空列表提示', () => {
+  test('无记录时显示提示', async ({ page }) => {
+    // 清空 output/backtest/
+    // 验证 [data-testid="empty-history"] 可见
+    // 验证文字包含"暂无历史回测记录"
+  })
+})
+
+test.describe('Feature #61: 损坏文件', () => {
+  test('损坏 JSON 显示标记', async ({ page }) => {
+    // 创建损坏的 JSON 文件
+    // 验证 [data-testid="corrupted-tag"] 可见
   })
 
-  test('切换策略时参数面板重新加载', async ({ page }) => {
-    // 选择 bbi_kdj → 查看参数 → 切换 peak_kdj → 验证参数变化
+  test('损坏记录可删除', async ({ page }) => {
+    // 点击损坏记录的删除按钮
+    // 确认删除
+    // 验证记录消失
   })
 })
 ```
-
----
-
-### Step 4: 回测 Spinner + 计时器 E2E 验证 (#51)
-
-**文件修改/新建：**
-- `web/frontend/e2e/backtest-execution.spec.ts` — E2E 测试
-
-**注意：** `BacktestPage.tsx` 中的 `BacktestProgress` 组件已实现 spinner + 计时器逻辑。本步骤补充 E2E 测试。
-
-**E2E 测试用例：**
-```typescript
-test.describe('Feature #51: 回测执行 spinner + 计时器', () => {
-  test('提交后显示 spinner 和计时器', async ({ page }) => {
-    // Mock 回测 API 使其慢速返回（route.fulfill 延迟）
-    // 验证 [data-testid="backtest-spinner"] 可见
-    // 验证 [data-testid="backtest-timer"] 显示 mm:ss 格式
-  })
-
-  test('计时器秒数递增', async ({ page }) => {
-    // 提交后等待 2 秒
-    // 验证计时器文字变化（00:01 → 00:02）
-  })
-
-  test('执行期间按钮禁用', async ({ page }) => {
-    // 验证 [data-testid="run-backtest-btn"] disabled
-  })
-
-  test('完成后 spinner 消失', async ({ page }) => {
-    // Mock 回测快速完成
-    // 验证 spinner 消失，显示成功 Alert
-  })
-})
-```
-
----
-
-### Step 5: 回测结果自动保存验证 (#53)
-
-**文件修改/新建：**
-- `web/frontend/e2e/backtest-save.spec.ts` — E2E 测试
-
-**注意：** `_save_backtest_result()` 已在 `backtest_service.py` 中实现。本步骤验证完整流程。
-
-**E2E 测试用例：**
-```typescript
-test.describe('Feature #53: 回测结果保存', () => {
-  test('回测完成后 SSE 包含 result_id', async ({ request }) => {
-    // 1. POST /api/backtest/run 提交
-    // 2. GET /api/backtest/status/{id} 获取 SSE
-    // 3. 等待 completed 事件
-    // 4. 验证 result_id 非空
-  })
-
-  test('结果保存到 output/backtest/', async ({ request }) => {
-    // 通过 API 验证，或通过检查 result_id 格式
-  })
-
-  test('前端显示结果 ID', async ({ page }) => {
-    // 回测完成后验证 [data-testid="backtest-result-link"] 可见
-  })
-})
-```
-
----
-
-### Step 6: 策略参数临时覆盖验证 (#54)
-
-**文件修改/新建：**
-- `web/frontend/e2e/backtest-advanced.spec.ts` — 扩展测试用例
-
-**E2E 测试用例：**
-```typescript
-test.describe('Feature #54: 策略参数临时覆盖', () => {
-  test('修改参数后提交请求包含 strategy_params', async ({ page }) => {
-    // 1. 选择策略、日期
-    // 2. 展开高级参数，修改 j_threshold
-    // 3. 拦截 POST /api/backtest/run
-    // 4. 验证请求 body.strategy_params 包含修改的参数
-  })
-
-  test('未修改参数时 strategy_params 为 null', async ({ page }) => {
-    // 展开面板但不修改任何参数
-    // 提交时验证 strategy_params = null
-  })
-
-  test('参数覆盖不修改 strategies.json', async ({ request }) => {
-    // 1. 提交带 strategy_params 的回测
-    // 2. GET /api/strategies 检查配置未变
-  })
-})
-```
-
----
-
-### Step 7: 数据管理页面 (#83, #84, #85)
-
-**文件修改/新建：**
-- `web/frontend/src/pages/DataManagementPage.tsx` — 重写为完整数据管理页面
-- `web/frontend/src/components/data/DataTypeCard.tsx` — **新建**：数据类型状态卡片
-- `web/frontend/src/api/data.ts` — 新增 `fetchDataStatus()` API
-- `web/frontend/src/types/data.ts` — **新建**：数据管理类型定义
-
-**DataManagementPage 重写：**
-1. 调用 `GET /api/data/status` 获取六种数据类型状态
-2. 以卡片网格形式展示（Row/Col，类似仪表板 DataStatusCards）
-3. 每张卡片显示：数据类型名称(中文)、同步状态、文件数量、最新日期
-4. `data-testid="data-management-page"` 容器
-5. `data-testid="data-type-card-{type}"` 各卡片
-
-**数据类型名称映射：**
-```typescript
-const DATA_TYPE_NAMES: Record<string, string> = {
-  kline: '日K线',
-  weekly: '周K线',
-  index: '指数数据',
-  financial: '财务数据',
-  sector: '板块数据',
-  mktcap: '市值数据',
-}
-```
-
-**DataTypeCard 组件：**
-```typescript
-interface DataTypeCardProps {
-  name: string          // 中文名，如 "日K线"
-  typeName: string      // 键名，如 "kline"
-  synced: boolean
-  count: number
-  latestDate: string | null
-}
-```
-- synced=true → 绿色标签 "已同步"
-- synced=false && count===0 → 灰色标签 "未初始化" (#84)
-- 显示文件数量和最新日期
-
-**#85 缓存后台扫描逻辑：**
-- 后端 `read_data_status_cache()` 已有缓存回退到实时扫描的逻辑（#16）
-- 本功能确保缓存不存在时，`GET /api/data/status` 触发扫描并生成缓存
-- 无需额外代码修改，需 E2E 验证
-
----
-
-### Step 8: 数据同步 API (#86)
-
-**文件修改：**
-- `web/backend/routers/data.py` — 新增 POST `/api/data/sync` 端点
-- `web/backend/services/data_service.py` — 新增 `start_data_sync()` 函数
-- `web/backend/schemas/data.py` — 新增 `SyncTriggerResponse` 模型
-- `web/frontend/src/pages/DataManagementPage.tsx` — 新增同步按钮
-- `web/frontend/src/api/data.ts` — 新增 `triggerDataSync()` API
-
-**后端实现：**
-
-```python
-# web/backend/schemas/data.py 新增
-class SyncTriggerResponse(BaseModel):
-    """POST /api/data/sync 响应。"""
-    started: bool
-    message: str
-```
-
-```python
-# web/backend/services/data_service.py 新增
-async def start_data_sync() -> SyncTriggerResponse:
-    """触发全量数据同步。
-
-    1. 检查 is_syncing() → True 时抛 ConflictError("SYNC_RUNNING")
-    2. 设置 _sync_in_progress = True
-    3. asyncio.create_task() 启动后台同步
-    4. 返回 SyncTriggerResponse(started=True)
-
-    后台任务：
-    - 调用 asyncio.to_thread(_run_sync_blocking)
-    - _run_sync_blocking() 中调用 scheduler.run_sync()
-    - 完成后 set_sync_status(False)
-    - 异常时也确保 set_sync_status(False)（finally 块）
-    """
-```
-
-```python
-# web/backend/routers/data.py 新增
-@router.post("/sync", response_model=SyncTriggerResponse)
-async def trigger_data_sync() -> SyncTriggerResponse:
-    """Feature #86: 触发全量数据同步。"""
-    return await start_data_sync()
-```
-
-**前端同步按钮：**
-- DataManagementPage 新增「开始同步」按钮
-- `data-testid="start-sync-btn"`
-- 点击调用 `POST /api/data/sync`
-- 同步中按钮 disabled
-
----
-
-### Step 9: 后端集成测试 (#94-#98)
-
-**文件修改：**
-- `web/backend/tests/test_dashboard.py` — 补充 #94 集成测试
-- `web/backend/tests/test_selection.py` — 补充 #95 集成测试
-- `web/backend/tests/test_backtest.py` — 补充 #96 集成测试
-- `web/backend/tests/test_strategy.py` — 补充 #97 集成测试（含 PUT 测试）
-- `web/backend/tests/test_data.py` — 补充 #98 集成测试
-
-**使用已有的 httpx AsyncClient + ASGITransport 测试模式。**
-
-**#94 仪表板集成测试**：
-```python
-class TestDashboardIntegration:
-    def test_overview_returns_200(self, client):
-        """GET /api/dashboard/overview 正常响应。"""
-    def test_overview_fields_complete(self, client):
-        """响应包含所有必要字段。"""
-    def test_overview_no_data_response(self, client):
-        """data/ 不存在时返回空状态。"""
-```
-
-**#95 选股集成测试**：
-```python
-class TestSelectionIntegration:
-    def test_run_missing_params_422(self, client):
-        """POST /api/selection/run 缺少参数返回 422。"""
-    def test_run_invalid_strategy_422(self, client):
-        """无效策略名返回 422。"""
-    def test_history_returns_list(self, client):
-        """GET /api/selection/history 返回列表。"""
-```
-
-**#96 回测集成测试**：
-```python
-class TestBacktestIntegration:
-    def test_submit_returns_task_id(self, client):
-        """POST /api/backtest/run 返回 task_id。"""
-    def test_duplicate_submit_409(self, client):
-        """已有任务时重复提交返回 409。"""
-    def test_status_not_found_404(self, client):
-        """不存在的 task_id 返回 404。"""
-```
-
-**#97 策略集成测试**：
-```python
-class TestStrategyIntegration:
-    def test_list_returns_all(self, client):
-        """GET /api/strategies 返回完整列表。"""
-    def test_schema_returns_params(self, client):
-        """GET /api/strategies/bbi_kdj/schema 返回参数。"""
-    def test_schema_unknown_404(self, client):
-        """未知策略返回 404。"""
-    def test_update_enabled(self, client):
-        """PUT /api/strategies/bbi_kdj 更新 enabled。"""
-    def test_update_params(self, client):
-        """PUT /api/strategies/bbi_kdj 更新参数。"""
-    def test_update_nonexistent_404(self, client):
-        """PUT /api/strategies/xxx 返回 404。"""
-```
-
-**#98 数据管理集成测试**：
-```python
-class TestDataManagementIntegration:
-    def test_status_returns_all_types(self, client):
-        """GET /api/data/status 返回 6 种类型。"""
-    def test_sync_status_default(self, client):
-        """GET /api/data/sync-status 默认非同步。"""
-    def test_trigger_sync(self, client):
-        """POST /api/data/sync 触发同步。"""
-    def test_duplicate_sync_409(self, client):
-        """同步中重复触发返回 409。"""
-```
-
----
-
-### Step 10: 前端 E2E 测试 (#99, #104)
-
-**文件新建：**
-- `web/frontend/e2e/selection-full-flow.spec.ts` — 完整选股流程 E2E (#99)
-- `web/frontend/e2e/navigation.spec.ts` — 导航切换测试 (#104)
-- `web/frontend/e2e/strategy-config.spec.ts` — 策略配置页面 E2E (#77, #78)
-- `web/frontend/e2e/data-management.spec.ts` — 数据管理页面 E2E (#83, #84, #85, #86)
-
-**#99 完整选股流程测试：**
-```typescript
-test.describe('Feature #99: 完整选股流程', () => {
-  test('完整选股流程：打开→选策略→执行→验证结果', async ({ page }) => {
-    // 1. 导航到 /selection
-    // 2. 选择策略（checkbox）
-    // 3. 确认日期已默认设置（最近交易日）
-    // 4. 点击"开始选股"
-    // 5. 等待执行完成
-    // 6. 验证结果区域出现（策略分组）
-    // 7. 验证结果条目包含代码、名称、涨跌幅
-  })
-})
-```
-
-**#104 导航切换测试：**
-```typescript
-test.describe('Feature #104: 导航切换', () => {
-  test('所有页面均可通过菜单导航', async ({ page }) => {
-    // 遍历 dashboard, selection, backtest, strategy-config, data-management
-    // 验证每个页面 data-testid 存在
-  })
-
-  test('直接访问 URL 正确加载', async ({ page }) => {
-    // 直接打开 /backtest → 验证回测页面加载
-    // 直接打开 /selection → 验证选股页面加载
-  })
-
-  test('菜单高亮状态正确', async ({ page }) => {
-    // 点击不同菜单项后验证 active/selected 状态
-  })
-})
-```
-
----
-
-## 需要修改/创建的文件清单
-
-### 后端（修改）
-| # | 文件 | 修改内容 |
-|---|------|----------|
-| 1 | `web/backend/routers/strategy.py` | 新增 PUT `/api/strategies/{name}` 端点 |
-| 2 | `web/backend/services/strategy_service.py` | 新增 `update_strategy()` 函数 |
-| 3 | `web/backend/schemas/strategy.py` | 新增 `StrategyUpdateRequest` 模型 |
-| 4 | `web/backend/routers/data.py` | 新增 POST `/api/data/sync` 端点 |
-| 5 | `web/backend/services/data_service.py` | 新增 `start_data_sync()` + 后台同步任务 |
-| 6 | `web/backend/schemas/data.py` | 新增 `SyncTriggerResponse` 模型 |
-| 7 | `web/backend/tests/test_dashboard.py` | 补充 #94 集成测试 |
-| 8 | `web/backend/tests/test_selection.py` | 补充 #95 集成测试 |
-| 9 | `web/backend/tests/test_backtest.py` | 补充 #96 集成测试 |
-| 10 | `web/backend/tests/test_strategy.py` | 补充 #97 集成测试 + PUT 单元测试 |
-| 11 | `web/backend/tests/test_data.py` | 补充 #98 集成测试 + sync 单元测试 |
-
-### 前端（修改）
-| # | 文件 | 修改内容 |
-|---|------|----------|
-| 12 | `web/frontend/src/pages/StrategyConfigPage.tsx` | 扩展支持参数编辑和保存 |
-| 13 | `web/frontend/src/pages/DataManagementPage.tsx` | 重写为完整数据管理页面 |
-| 14 | `web/frontend/src/components/strategy/StrategyCard.tsx` | 扩展：编辑面板 + 可操作开关 |
-| 15 | `web/frontend/src/api/strategy.ts` | 新增 `fetchStrategySchema()`, `updateStrategy()` |
-| 16 | `web/frontend/src/api/data.ts` | 新增 `fetchDataStatus()`, `triggerDataSync()` |
-| 17 | `web/frontend/src/types/strategy.ts` | 新增 schema + update 类型 |
-
-### 前端（新建）
-| # | 文件 | 用途 |
-|---|------|------|
-| 18 | `web/frontend/src/components/strategy/StrategyParamEditor.tsx` | 参数 schema 编辑器组件 |
-| 19 | `web/frontend/src/components/data/DataTypeCard.tsx` | 数据类型状态卡片组件 |
-| 20 | `web/frontend/src/types/data.ts` | 数据管理类型定义 |
-
-### E2E 测试（新建/扩展）
-| # | 文件 | 覆盖功能 |
-|---|------|----------|
-| 21 | `web/frontend/e2e/backtest-advanced.spec.ts` | #48, #54 |
-| 22 | `web/frontend/e2e/backtest-execution.spec.ts` | #51 |
-| 23 | `web/frontend/e2e/backtest-save.spec.ts` | #53 |
-| 24 | `web/frontend/e2e/strategy-config.spec.ts` | #77, #78 |
-| 25 | `web/frontend/e2e/data-management.spec.ts` | #83, #84, #85, #86 |
-| 26 | `web/frontend/e2e/selection-full-flow.spec.ts` | #99 |
-| 27 | `web/frontend/e2e/navigation.spec.ts` | #104 |
 
 ---
 
 ## TDD 测试策略
 
-### 优先级排序
-1. **先写后端单元测试** — PUT API + sync API + 集成测试 (#94-#98)
-2. **实现后端功能** — `update_strategy()`, `start_data_sync()`
-3. **运行后端测试验证** — `uv run pytest web/backend/tests/ -v`
-4. **实现前端功能** — StrategyParamEditor, DataManagementPage 重写
-5. **前端构建** — `cd web/frontend && pnpm install && pnpm build`
-6. **写 E2E 测试并运行** — 各 spec 文件
-7. **全量回归** — `cd web/frontend && pnpm exec playwright test`
+### 执行顺序
+1. **先运行已有 E2E** — 确认 #48, #51, #53, #54 的测试是否通过
+2. **修复失败的 E2E** — 如有必要
+3. **写回测历史后端测试** — test_backtest.py 新增 TestBacktestHistory 等
+4. **实现回测历史后端** — router + service + schema
+5. **运行后端测试** — `uv run pytest web/backend/tests/ -v`
+6. **检查/补充集成测试** — #94-98
+7. **实现回测历史前端** — BacktestHistoryList + API + types
+8. **构建前端** — `cd web/frontend && pnpm build`
+9. **写 backtest-history.spec.ts** — #56-61 E2E
+10. **全量回归** — 所有 E2E
 
-### 测试运行命令
+### 测试命令
 ```bash
-# 1. 后端单元测试
+# 后端测试
 uv run pytest web/backend/tests/ -v
 
-# 2. 核心单元测试（回归）
+# 核心测试（回归）
 uv run pytest tests/ -v
 
-# 3. 前端构建
+# 前端构建
 cd web/frontend && pnpm install && pnpm build
 
-# 4. 定向 E2E
-cd web/frontend && pnpm exec playwright test e2e/strategy-config.spec.ts e2e/data-management.spec.ts e2e/backtest-advanced.spec.ts e2e/backtest-execution.spec.ts e2e/backtest-save.spec.ts e2e/selection-full-flow.spec.ts e2e/navigation.spec.ts
+# 定向 E2E（本轮新增/修改）
+cd web/frontend && pnpm exec playwright test backtest-history.spec.ts backtest-advanced.spec.ts backtest-execution.spec.ts backtest-save.spec.ts
 
-# 5. 全量 E2E 回归
+# 全量 E2E 回归
 cd web/frontend && pnpm exec playwright test
 ```
 
@@ -616,136 +496,60 @@ cd web/frontend && pnpm exec playwright test
 ## 编码规范检查清单
 
 - [ ] Python 文件使用 `from __future__ import annotations`
-- [ ] 函数签名有完整类型标注
-- [ ] Pydantic 模型有 docstring 描述
-- [ ] TypeScript 接口有 JSDoc 注释
+- [ ] 函数签名有完整类型标注和 docstring
+- [ ] Pydantic 模型有 docstring + Field 描述
+- [ ] TypeScript 接口有注释
 - [ ] 前端组件文件顶部有 ABOUTME 注释
-- [ ] 新功能对应的 Feature # 在注释中标注
-- [ ] data-testid 属性用于 E2E 可测试性
-- [ ] 文件行数控制在合理范围（< 300 行）
-- [ ] 命名规范：Python snake_case，TS PascalCase/camelCase
-- [ ] 策略参数修改写入使用原子写操作（临时文件 + rename）
+- [ ] 新功能对应的 Feature # 在代码注释中标注
+- [ ] 所有交互元素有 `data-testid` 属性
+- [ ] 文件行数合理（BacktestPage.tsx 已 477 行，新增历史列表必须拆为独立组件）
+- [ ] 命名规范：Python snake_case / TypeScript camelCase/PascalCase
+- [ ] 使用 `web.backend.exceptions` 中的异常类（NotFoundError, ConflictError）
+- [ ] logging.getLogger(__name__) 而非 print
 - [ ] 前端交互变更有对应 E2E 测试（CLAUDE.md 约定）
-- [ ] Python 使用 uv，Node 使用 pnpm
-- [ ] 使用 `logging.getLogger(__name__)` 而非 print
-- [ ] 异常使用 `web.backend.exceptions` 中定义的类
-
----
-
-## 技术决策
-
-1. **策略 PUT API 原子写入**：使用 `pathlib.Path.write_text()` + `tempfile` → `os.replace()` 确保 strategies.json 写入原子性，防止并发请求或异常导致文件损坏。
-
-2. **数据同步触发方式**：`asyncio.create_task()` + `asyncio.to_thread()` 将同步任务放入后台线程。同步状态通过内存标志 `_sync_in_progress` 管理。不使用 Celery/Redis 等外部任务队列，保持项目轻量。
-
-3. **StrategyParamEditor 复用 backtest 类型**：策略 schema 类型 `StrategyParamSchema` 和 `StrategySchemaResponse` 已在 `types/backtest.ts` 定义，将在 `types/strategy.ts` 中重新定义一份独立类型以保持模块清晰。
-
-4. **数据管理页面 data_status.json 缓存**：复用 `dashboard_service.read_data_status_cache()` 已有的缓存回退逻辑。#85 的缓存不存在时触发扫描功能已在 #16 中实现，本步骤通过 E2E 验证即可。
-
-5. **集成测试追加到已有文件**：不创建独立的集成测试文件，追加 `TestXxxIntegration` 类到各模块的 `test_xxx.py`，保持测试内聚性。
+- [ ] Python 用 uv，Node 用 pnpm
 
 ---
 
 ## 回归风险评估
 
-### 高风险区域
-1. **configs/strategies.json 写入** (#78) — PUT API 修改共享配置文件，可能影响选股/回测模块读取
-   - 缓解：原子写入 + 测试后恢复文件内容
-   - 回归验证：strategy-api.spec.ts, selection.spec.ts
+### 高风险
+1. **`web/backend/routers/backtest.py` 路由修改** — 新增 history/delete 端点可能影响现有 /run 和 /status 端点
+   - 缓解：路由前缀 `/api/backtest` 一致，新端点 GET/DELETE 不会与 POST /run 或 GET /status/{id} 冲突
+   - **关键**：`/history` 端点必须在 `/{result_id}` 之前注册（固定路由优先于动态路由）
+   - 回归验证：backtest-api.spec.ts, backtest.spec.ts
 
-2. **data_service.py 同步扩展** (#86) — 新增同步功能可能影响现有 `is_syncing()` 检查
-   - 缓解：`start_data_sync()` 使用相同的 `_sync_in_progress` 标志
-   - 回归验证：selection-nodata.spec.ts, backtest.spec.ts 同步禁用测试
+2. **`web/frontend/src/pages/BacktestPage.tsx` 修改** — 页面已 477 行，增加内容需谨慎
+   - 缓解：新增内容仅为导入 + 一个 Card wrapper，实际逻辑在 BacktestHistoryList 组件中
+   - 回归验证：backtest.spec.ts, backtest-execution.spec.ts
 
-### 中风险区域
-3. **StrategyCard 扩展** — 添加编辑功能可能影响现有卡片展示
-   - 回归验证：strategy-config.spec.ts（如果存在旧版）
+### 中风险
+3. **`web/backend/services/backtest_service.py` 新增函数** — 文件扫描 output/backtest/ 可能有路径问题
+   - 缓解：使用 `_get_project_root()` 已有函数
+   - 回归验证：test_backtest.py 所有现有测试
 
-4. **DataManagementPage 重写** — 全新页面替换占位内容
-   - 回归验证：navigation.spec.ts
+### 低风险
+4. **集成测试 (#94-98)** — 只读测试不影响业务
+5. **前端 E2E 确认 (#99, #104)** — 不修改代码
 
-### 低风险区域
-5. **回测 E2E (#48, #51, #53)** — 补测试，不修改功能代码
-6. **后端集成测试 (#94-#98)** — 只读测试，不影响业务逻辑
-7. **前端 E2E (#99, #104)** — 不修改功能代码
-
-### 需要回归的 E2E spec 文件
-- `web-server.spec.ts` (4 tests)
-- `dashboard-api.spec.ts` (5 tests)
-- `selection.spec.ts` (10 tests)
-- `strategy-api.spec.ts` (3 tests)
-- `backtest.spec.ts` (现有测试)
-- `backtest-api.spec.ts` (现有测试)
-- `data-status-api.spec.ts` (2 tests)
-- `selection-nodata.spec.ts` (3 tests) — 验证同步禁用逻辑未受影响
+### 需要回归验证的测试文件
+- `web/backend/tests/test_backtest.py` — 全部（核心回测 API）
+- `web/frontend/e2e/backtest.spec.ts` — 回测页面基础
+- `web/frontend/e2e/backtest-api.spec.ts` — 回测 API
+- `web/frontend/e2e/backtest-execution.spec.ts` — 回测执行
+- `web/frontend/e2e/backtest-save.spec.ts` — 结果保存
+- `web/frontend/e2e/backtest-advanced.spec.ts` — 高级参数
+- `web/frontend/e2e/selection.spec.ts` — 选股（回归）
+- `web/frontend/e2e/dashboard-api.spec.ts` — 仪表板（回归）
+- `web/frontend/e2e/web-server.spec.ts` — 服务器（回归）
 
 ---
 
-## 自审报告
+## 技术决策
 
-### 完整性
-
-| 功能 # | 计划描述 | 实现状态 | 说明 |
-|--------|---------|---------|------|
-| #48 | 高级参数折叠面板展示策略参数 schema | ✅ 已有 | 前轮已实现 AdvancedParamsPanel，E2E 测试验证 |
-| #51 | 回测 Spinner + 计时器 + 按钮禁用 | ✅ 已有 | 前轮已实现 BacktestProgress，E2E 测试验证 |
-| #53 | 回测结果自动保存到 output/backtest/ | ✅ 已有 | 前轮已实现，E2E 测试验证 |
-| #54 | 策略参数临时覆盖 strategy_params | ✅ 已有 | 前轮已实现，E2E 测试验证 |
-| #77 | 策略参数根据 schema 渲染表单控件 | ✅ 新增 | StrategyParamEditor 组件 + E2E |
-| #78 | PUT /api/strategies/{name} 保存配置 | ✅ 新增 | 后端原子写入 + 前端保存 + E2E |
-| #83 | 数据管理页面展示 6 种数据类型 | ✅ 新增 | DataManagementPage + DataTypeCard |
-| #84 | 未初始化时显示「未初始化」 | ✅ 新增 | DataTypeCard 条件标签 + E2E |
-| #85 | 缓存不存在时触发扫描 | ✅ 已有 | #16 已实现，通过 E2E 验证 |
-| #86 | POST /api/data/sync 触发同步 | ✅ 新增 | 后台 asyncio 任务 + 前端按钮 |
-| #94 | 仪表板集成测试 | ✅ 已有 | 前轮已实现 3 个测试 |
-| #95 | 选股集成测试 | ✅ 已有 | 前轮已实现 4 个测试 |
-| #96 | 回测集成测试 | ✅ 已有 | 前轮已实现 4 个测试 |
-| #97 | 策略集成测试 | ✅ 扩展 | 新增 PUT 相关 3 个测试，共 7 个 |
-| #98 | 数据管理集成测试 | ✅ 扩展 | 新增 trigger_sync + duplicate_sync_409 |
-| #99 | E2E：完整选股流程 | ✅ 新增 | selection-full-flow.spec.ts |
-| #104 | E2E：导航切换 | ✅ 新增 | navigation.spec.ts 6 个测试 |
-
-**完整性评分：17/17 全部按计划实现。**
-
-### 质量
-
-1. **原子写入**：`update_strategy()` 使用 `tempfile.mkstemp()` + `os.replace()` 确保 strategies.json 写入的原子性，防止并发/异常导致文件损坏。
-2. **合并更新**：params 更新采用 `dict.update()` 合并，只覆盖传入的 key，保留未修改的参数，符合计划要求。
-3. **后台同步**：`start_data_sync()` 使用 `asyncio.create_task()` + `asyncio.to_thread()` 将阻塞同步任务放入后台线程，不阻塞 FastAPI 事件循环。
-4. **异常处理**：所有异常使用 `web.backend.exceptions` 中定义的标准异常类（NotFoundError, ConflictError）。
-5. **组件复用**：StrategyParamEditor 独立于 AdvancedParamsPanel，两者共享 schema API 但各自维护状态。
-
-### YAGNI
-
-- ❌ 无过度工程。没有添加不必要的抽象层。
-- DataTypeCard 和 StrategyParamEditor 都是简单的展示/编辑组件。
-- 同步任务用进程内标志管理，不引入 Redis/Celery 等外部依赖。
-
-### 测试
-
-- **后端单元测试**：155 passed（新增 12 个测试用例）
-- **核心单元测试**：141 passed, 8 deselected（无回归）
-- **新增 E2E 测试**：33 passed（7 个新/扩展 spec 文件）
-- **全量 E2E 回归**：150 passed / 2 failed（失败为已有 flaky test：selection-trading-day 和 selection checkbox，非本次引入）
-
-#### 自检修复内容
-- 修复 AdvancedParamsPanel data-testid：从 Ant Design InputNumber/Switch prop 改为外层 div wrapper
-- 修复 BacktestPage DatePicker data-testid：从 Ant Design DatePicker prop 改为外层 div wrapper
-- 修复 E2E 测试 DatePicker 交互：从不稳定的日历面板点击改为键盘 fill+Enter 输入
-
-### 规范
-
-- [x] Python 文件使用 `from __future__ import annotations`
-- [x] 函数签名有完整类型标注
-- [x] Pydantic 模型有 docstring 描述
-- [x] TypeScript 接口有 JSDoc 注释
-- [x] 前端组件文件顶部有 ABOUTME 注释
-- [x] 新功能对应的 Feature # 在注释中标注
-- [x] data-testid 属性用于 E2E 可测试性
-- [x] 文件行数控制在合理范围（最大 171 行 StrategyParamEditor）
-- [x] 命名规范：Python snake_case，TS PascalCase/camelCase
-- [x] 策略参数修改使用原子写入（tmpfile + rename）
-- [x] 前端交互变更有对应 E2E 测试
-- [x] Python 使用 uv，Node 使用 pnpm
-- [x] 使用 `logging.getLogger(__name__)` 而非 print
-- [x] 异常使用 `web.backend.exceptions` 中定义的类
+1. **路由注册顺序**: `/history` 在 `/{result_id}` 之前，避免 "history" 被当作 result_id。
+2. **历史记录不分页**: 回测记录通常不多（<100 个），不引入分页机制，保持简单。
+3. **损坏文件处理**: JSON 解析异常时 `is_corrupted=True`，从文件名提取 result_id，保留删除能力。
+4. **历史列表集成到 BacktestPage**: 不新建独立路由，在回测页面底部添加区域，保持导航简洁。
+5. **删除确认**: Ant Design `Modal.confirm()`，不新建组件。
+6. **刷新机制**: 回测完成后递增 `refreshTrigger` prop，触发 BacktestHistoryList 重新加载。
