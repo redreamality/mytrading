@@ -130,28 +130,48 @@ export interface BacktestTradeItem {
 
 /** Feature #62: 完整的 11 个绩效指标。 */
 export interface BacktestMetricsDetail {
+  /** 总收益率 */
   total_return: number
+  /** 年化收益率 */
   annualized_return: number
+  /** 胜率 */
   win_rate: number
+  /** 最大回撤 */
   max_drawdown: number
+  /** 夏普比率 */
   sharpe_ratio: number
+  /** 总交易次数 */
   total_trades: number
+  /** 盈利交易数 */
   winning_trades: number
+  /** 亏损交易数 */
   losing_trades: number
+  /** 平均每笔收益率 */
   avg_return_per_trade: number
+  /** 平均持仓天数 */
   avg_holding_days: number
+  /** 盈亏比 */
   profit_factor: number
 }
 
 /** Feature #62: GET /api/backtest/{result_id}/result 响应。 */
 export interface BacktestResultDetail {
+  /** 结果文件 ID（不含 .json 后缀） */
   result_id: string
+  /** 策略名称 */
   strategy: string
+  /** 回测开始日期 */
   start_date: string
+  /** 回测结束日期 */
   end_date: string
+  /** 生成时间 ISO 格式 */
   generated_at: string
+  /** 完整的 11 个绩效指标 */
   metrics: BacktestMetricsDetail
+  /** 交易明细列表 */
   trades: BacktestTradeItem[]
+  /** 权益曲线数据 [[date, value], ...] */
   equity_curve: [string, number][]
+  /** 回测参数（初始资金、持仓数等） */
   params: Record<string, any>
 }

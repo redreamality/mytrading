@@ -1,42 +1,63 @@
 # Documentation Report
 
 ## 变更范围
-- 涉及文件（本轮 HEAD~1 变更）:
-  - `src/mytrading/backtest/engine.py`: 新增 precompute_signals 快速路径（信号预计算优化）
-  - `src/mytrading/indicators/kdj.py`: KDJ 计算重构为 scipy.signal.lfilter 向量化 + 添加 ABOUTME 注释
-  - `src/mytrading/market_data/scheduler.py`: `_force_disable_proxies` 提取到 network.py 模块（重构）
-  - `src/mytrading/strategies/base.py`: 新增 `precompute_signals()` 模板方法
-  - `交易策略.md`: 策略文档大幅更新（入场点、过滤条件、止损/止盈/仓位规则补全）
+
+本轮实现 Iteration 16，涉及 **回测结果展示** (#62-68) 和 **策略配置完善** (#75-81) 两大模块。
+
+涉及文件:
+- **后端**: `web/backend/routers/backtest.py`, `web/backend/services/backtest_service.py`, `web/backend/schemas/backtest.py`, `web/backend/tests/test_backtest.py`
+- **前端（新增）**: `BacktestResultPage.tsx`, `MetricsCards.tsx`, `EquityCurveChart.tsx`, `DrawdownChart.tsx`, `MonthlyHeatmap.tsx`, `TradeTable.tsx`
+- **前端（修改）**: `App.tsx`, `backtest.ts` (api), `backtest.ts` (types), `BacktestHistoryList.tsx`, `StrategyParamEditor.tsx`, `StrategyCard.tsx`, `StrategyConfigPage.tsx`
+- **核心模块**: `src/mytrading/indicators/kdj.py`, `src/mytrading/market_data/scheduler.py`, `src/mytrading/strategies/base.py`
+- **E2E 测试（新增）**: `backtest-result.spec.ts`, `strategy-validation.spec.ts`, `strategy-toast.spec.ts`, `strategy-task-warning.spec.ts`
 
 ## 代码级文档
 
-### Python 核心模块
-- [x] `src/mytrading/backtest/engine.py`: ABOUTME 已有（含"支持信号预计算快速路径"说明）；**本次补充** `run()` 方法 docstring，增加预计算信号快速路径的行为说明；预计算信号逻辑有清晰内联注释（"尝试预计算信号（快速路径）"、"转换为 date -> list[code] 索引"）；类型注解完整（`dict[date, list[str]]`）
-- [x] `src/mytrading/indicators/kdj.py`: ABOUTME 已有（"KDJ 指标计算模块，提供 KDJ 随机指标计算和超卖验证。使用 scipy.signal.lfilter 向量化实现 EMA 递推"）；`compute_kdj()` docstring 已补充 lfilter 向量化公式说明；内联注释详细解释了 IIR 滤波器参数选择（b=[1/3], a=[1, -2/3]）和首项初始值技巧（x[0]=150 → 输出 50）
-- [x] `src/mytrading/market_data/scheduler.py`: ABOUTME 已有；变更仅为将 `_force_disable_proxies` 函数提取到 `network.py` 并改为导入，无需文档变更
-- [x] `src/mytrading/strategies/base.py`: ABOUTME 已更新（含 `precompute_signals` 说明）；`precompute_signals()` 方法有完整 NumpyDoc docstring（描述、Parameters、Returns），包含 fallback 行为说明；类型注解完整（`dict[str, list[date]] | None`）
-- [x] `src/mytrading/market_data/network.py`: ABOUTME + docstring 已有（上一轮已完成）
+### 后端 Python
+- [x] `web/backend/services/backtest_service.py`: 更新模块 docstring，补充 Feature #62 说明
+- [x] `web/backend/tests/test_backtest.py`: 更新模块 docstring，补充 Feature #62 说明
+- [x] `web/backend/routers/backtest.py`: 已有完善的模块 docstring 和端点 docstring，无需修改
+- [x] `web/backend/schemas/backtest.py`: 新增的 `BacktestTradeItem`, `BacktestMetricsDetail`, `BacktestResultDetail` 均已有 docstring + Attributes 描述，无需修改
 
-### 文档质量检查
-- [x] 所有新增/修改的公共函数均有 docstring
-- [x] 类型注解完整（Python type hints）
-- [x] 复杂逻辑有内联注释（lfilter 参数选择、预计算快速路径分支）
-- [x] 无过度注释
+### 核心 Python 模块
+- [x] `src/mytrading/indicators/kdj.py`: 已有 ABOUTME + 详细 docstring（含 lfilter 向量化说明），无需修改
+- [x] `src/mytrading/strategies/base.py`: 已有 ABOUTME + `precompute_signals` 方法 docstring，无需修改
+- [x] `src/mytrading/market_data/scheduler.py`: 变更仅为提取 `_force_disable_proxies` 到 network 模块（import 重构），无需额外文档
+
+### 前端 TypeScript
+- [x] `web/frontend/src/types/backtest.ts`: 为 `BacktestMetricsDetail` 11 个字段补充 JSDoc 注释，为 `BacktestResultDetail` 9 个字段补充 JSDoc 注释
+- [x] `web/frontend/src/pages/BacktestResultPage.tsx`: 已有 ABOUTME + JSDoc，无需修改
+- [x] `web/frontend/src/components/backtest/MetricsCards.tsx`: 已有 ABOUTME + JSDoc，无需修改
+- [x] `web/frontend/src/components/backtest/EquityCurveChart.tsx`: 已有 ABOUTME + JSDoc，无需修改
+- [x] `web/frontend/src/components/backtest/DrawdownChart.tsx`: 已有 ABOUTME + JSDoc，无需修改
+- [x] `web/frontend/src/components/backtest/MonthlyHeatmap.tsx`: 已有 ABOUTME + JSDoc，无需修改
+- [x] `web/frontend/src/components/backtest/TradeTable.tsx`: 已有 ABOUTME + JSDoc，无需修改
+- [x] `web/frontend/src/components/backtest/BacktestHistoryList.tsx`: 已有 ABOUTME + JSDoc，无需修改
+- [x] `web/frontend/src/components/strategy/StrategyParamEditor.tsx`: 已有 ABOUTME + JSDoc，无需修改
+- [x] `web/frontend/src/components/strategy/StrategyCard.tsx`: 已有 ABOUTME + JSDoc，无需修改
+- [x] `web/frontend/src/pages/StrategyConfigPage.tsx`: 已有 ABOUTME + JSDoc，无需修改
+- [x] `web/frontend/src/api/backtest.ts`: 已有 ABOUTME + 完整 JSDoc（含 @param、@returns、@throws），无需修改
+- [x] `web/frontend/src/App.tsx`: 路由文件，仅新增一行路由注册，无需额外文档
 
 ## 项目级文档
-- [x] `docs/backtest.md`: 已有「性能优化：信号预计算」章节（第291-316行），完整描述了 precompute_signals 的用法和原理
-- [x] `docs/indicators.md`: 已有 KDJ lfilter 向量化实现说明（第72-73行）
-- [x] `docs/strategies.md`: 已在核心方法表中列出 `precompute_signals(data, trading_days)` 方法
+
+- [x] `README.md`: 更新了 Web UI 主要页面描述（回测页面增加"结果详情展示"、策略配置增加"参数校验和任务运行提示"），API 端点表新增 `GET /api/backtest/{result_id}/result`
+- [x] `docs/backtest.md`: 更新了 Web API 表格（新增 history/result/delete 端点），新增"回测结果详情页"章节（涵盖绩效指标卡片、权益曲线图、回撤曲线图、月度收益热力图、交易明细表、无交易提示）
 - [ ] `CHANGELOG.md`: 项目无此文件，跳过
 
-## 本次 Documenter 变更摘要
+## 本次 Documenter 实际变更摘要
 
-1. `src/mytrading/backtest/engine.py` — 补充 `run()` 方法 docstring，增加预计算信号快速路径（`precompute_signals`）的行为说明
-2. `.lrm/doc_report.md` — 本文件（更新为本轮的文档审查报告）
+1. `web/backend/services/backtest_service.py` — 模块 docstring 补充 Feature #62 说明
+2. `web/backend/tests/test_backtest.py` — 模块 docstring 补充 Feature #62 说明
+3. `web/frontend/src/types/backtest.ts` — 为 `BacktestMetricsDetail` (11 字段) 和 `BacktestResultDetail` (9 字段) 补充 JSDoc 注释
+4. `README.md` — 更新页面功能描述和 API 端点表
+5. `docs/backtest.md` — 更新 Web API 表，新增回测结果详情页文档章节
+6. `.lrm/doc_report.md` — 本文件
 
 ## 备注
 
-1. **代码文档质量高**：Implementer 已为绝大多数新增代码添加了完善的 ABOUTME、docstring 和内联注释。Documenter 仅需补充 `run()` 方法的 docstring，说明预计算信号快速路径的调用逻辑。
-2. **重构变更不影响文档**：scheduler.py 的变更仅为函数提取重构（`_force_disable_proxies` → `network.py`），不改变对外接口，无需文档更新。
-3. **项目文档已覆盖**：信号预计算和 KDJ 向量化两项优化在 docs/backtest.md、docs/indicators.md、docs/strategies.md 中已有详细描述，无需额外更新。
-4. **交易策略.md 为需求文档**：该文件的变更属于需求/策略规格补全，不属于代码文档范畴，不做修改。
+1. **代码文档质量高**：Implementer 已为绝大多数新增代码添加了完善的 ABOUTME、docstring、JSDoc 和内联注释。Documenter 仅需做少量补充（模块 docstring 更新 + 类型接口字段注释）。
+2. **6 个新前端组件无需修改**：BacktestResultPage、MetricsCards、EquityCurveChart、DrawdownChart、MonthlyHeatmap、TradeTable 在实现时已包含完善的 ABOUTME + JSDoc + Feature # 标注。
+3. **3 个新 Pydantic 模型无需修改**：BacktestTradeItem、BacktestMetricsDetail、BacktestResultDetail 在实现时已包含完整的 docstring + Attributes 描述。
+4. **E2E 测试文件**：4 个新增 E2E 测试文件以 `test.describe` 分组标注了对应 Feature #，无需额外文档。
+5. **核心模块变更较小**：kdj.py（向量化优化）、scheduler.py（import 重构）、base.py（precompute_signals 方法）上一轮已有完善文档，本轮仅为增量变更确认。

@@ -7,6 +7,7 @@ Feature #55: 数据同步期间拒绝提交
 Feature #56-58: 回测历史列表 (GET /api/backtest/history)
 Feature #59: 删除回测记录 (DELETE /api/backtest/{result_id})
 Feature #61: 损坏 JSON 文件标记
+Feature #62: 回测结果详情 (GET /api/backtest/{result_id}/result)
 """
 from __future__ import annotations
 

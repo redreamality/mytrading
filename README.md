@@ -43,8 +43,8 @@ cd web/frontend && pnpm install && pnpm dev
 
 - **仪表板** - 数据状态概览、策略列表、最近选股/回测
 - **选股** - 在线执行选股策略，查看历史记录
-- **回测** - 策略回测（含高级参数覆盖、实时进度、结果保存、历史记录管理）
-- **策略配置** - 以卡片形式展示所有策略及其参数和启用状态
+- **回测** - 策略回测（含高级参数覆盖、实时进度、结果保存、历史记录管理、结果详情展示）
+- **策略配置** - 以卡片形式展示所有策略及其参数和启用状态，支持参数校验和任务运行提示
 - **数据管理** - 6 种数据类型的同步状态查看
 
 ### API 端点
@@ -58,6 +58,7 @@ cd web/frontend && pnpm install && pnpm dev
 | `POST /api/backtest/run` | 提交回测任务 |
 | `GET /api/backtest/status/{task_id}` | SSE 回测状态推送 |
 | `GET /api/backtest/history` | 回测历史记录列表（支持筛选/排序） |
+| `GET /api/backtest/{result_id}/result` | 回测结果详情（指标、交易、权益曲线） |
 | `DELETE /api/backtest/{result_id}` | 删除回测记录 |
 | `POST /api/selection/run` | 执行选股 |
 | `GET /api/data/status` | 数据同步状态 |
