@@ -64,10 +64,13 @@ is_oversold = validate_kdj_oversold(
 
 **公式：**
 ```
-K(t) = 2/3 × K(t-1) + 1/3 × RSV(t)
-D(t) = 2/3 × D(t-1) + 1/3 × K(t)
+K(t) = 2/3 × K(t-1) + 1/3 × RSV(t)，K(0) = 50
+D(t) = 2/3 × D(t-1) + 1/3 × K(t)，D(0) = 50
 J(t) = 3K - 2D
 ```
+
+**实现说明：** 使用 `scipy.signal.lfilter` IIR 滤波器向量化实现 EMA 递推，
+将初始值 x[0] 设为 150 使得首项输出 (1/3)×150 = 50，避免 Python for 循环，性能显著提升。
 
 ---
 

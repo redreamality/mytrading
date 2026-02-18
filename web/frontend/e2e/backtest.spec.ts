@@ -1,3 +1,5 @@
+// ABOUTME: E2E 测试 - 回测页面核心功能，包括策略下拉框 (#44)、日期范围 (#45)、
+// 参数默认值 (#46)、参数校验 (#47) 和数据同步禁用 (#55)。
 import { test, expect, type Page } from '@playwright/test'
 
 /** 辅助函数：通过键盘输入日期（避免 DatePicker 日历面板交互不稳定） */

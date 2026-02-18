@@ -66,10 +66,10 @@ class MyStrategy(StrategyBase):
 ```python
 strategy = get_strategy("bbi_kdj",
     j_threshold=-5,
-    bbi_min_window=90,
-    max_window=90,
-    price_range_pct=100.0,
-    bbi_q_threshold=0.05,
+    bbi_min_window=20,
+    max_window=60,
+    price_range_pct=0.5,
+    bbi_q_threshold=0.1,
     j_q_threshold=0.10,
 )
 ```
@@ -78,10 +78,10 @@ strategy = get_strategy("bbi_kdj",
 | 参数 | 默认值 | 说明 |
 |------|--------|------|
 | `j_threshold` | -5 | J 值绝对阈值 |
-| `bbi_min_window` | 90 | BBI 上升检测最小窗口 |
-| `max_window` | 90 | 历史数据窗口 |
-| `price_range_pct` | 100.0 | 价格波动范围限制 (%) |
-| `bbi_q_threshold` | 0.05 | BBI 差分分位数阈值 |
+| `bbi_min_window` | 20 | BBI 上升检测最小窗口 |
+| `max_window` | 60 | 历史数据窗口 |
+| `price_range_pct` | 0.5 | 价格波动范围限制 (50%) |
+| `bbi_q_threshold` | 0.1 | BBI 差分分位数阈值 |
 | `j_q_threshold` | 0.10 | J 值分位数阈值 |
 
 ---
@@ -286,7 +286,11 @@ strategy = get_strategy("my_custom")
     "description": "少妇战法",
     "params": {
       "j_threshold": -5,
-      "bbi_min_window": 90
+      "bbi_min_window": 20,
+      "max_window": 60,
+      "price_range_pct": 0.5,
+      "bbi_q_threshold": 0.1,
+      "j_q_threshold": 0.1
     }
   }
 }
@@ -330,8 +334,11 @@ Web 界面提供策略配置页面（`/strategy-config`），以卡片形式展�
   "description": "少妇战法：BBI导数上升 + KDJ超卖 + DIF>0",
   "params": [
     {"name": "j_threshold", "type": "float", "default": -5, "step": 0.1},
-    {"name": "bbi_min_window", "type": "int", "default": 90, "step": 1},
-    {"name": "max_window", "type": "int", "default": 90, "step": 1}
+    {"name": "bbi_min_window", "type": "int", "default": 20, "step": 1},
+    {"name": "max_window", "type": "int", "default": 60, "step": 1},
+    {"name": "price_range_pct", "type": "float", "default": 0.5, "step": 0.1},
+    {"name": "bbi_q_threshold", "type": "float", "default": 0.1, "step": 0.01},
+    {"name": "j_q_threshold", "type": "float", "default": 0.1, "step": 0.01}
   ]
 }
 ```
