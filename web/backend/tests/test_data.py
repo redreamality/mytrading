@@ -1,4 +1,10 @@
-"""数据同步状态 API 测试。"""
+# ABOUTME: 数据管理 API 测试，覆盖同步状态查询、数据类型状态查询、触发同步和重复同步拒绝。
+"""数据同步状态 API 测试。
+
+Feature #82: 数据状态查询
+Feature #86: 数据同步触发
+Feature #98: 数据管理 API 集成测试
+"""
 from __future__ import annotations
 
 import pytest

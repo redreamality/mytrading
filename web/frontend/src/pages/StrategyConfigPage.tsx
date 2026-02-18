@@ -9,6 +9,10 @@ import type { StrategyConfigItem } from '../types/strategy'
 import { fetchStrategies } from '../api/strategy'
 import StrategyCard from '../components/strategy/StrategyCard'
 
+/**
+ * Feature #75/#77/#78: 策略配置页面。
+ * 以卡片形式展示所有策略，支持编辑参数和启用/禁用操作，保存后自动刷新。
+ */
 function StrategyConfigPage() {
   const [strategies, setStrategies] = useState<StrategyConfigItem[]>([])
   const [loading, setLoading] = useState(true)

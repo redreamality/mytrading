@@ -1,4 +1,9 @@
-"""数据同步状态响应模型。"""
+# ABOUTME: 数据管理 API 的 Pydantic 响应模型，包括同步状态、数据类型状态项和同步触发响应。
+"""数据同步状态响应模型。
+
+Feature #82: 数据状态查询
+Feature #86: 数据同步触发
+"""
 from __future__ import annotations
 
 from pydantic import BaseModel

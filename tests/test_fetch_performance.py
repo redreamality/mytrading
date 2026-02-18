@@ -1,3 +1,4 @@
+# ABOUTME: 数据获取性能测试（集成测试），验证单股/批量数据获取速度、CSV 读取性能和连接稳定性。
 """数据获取性能测试脚本"""
 
 from __future__ import annotations
@@ -6,8 +7,10 @@ import time
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 
+@pytest.mark.integration
 def test_fetch_single_stock_speed():
     """测试单只股票数据获取速度"""
     from mytrading.market_data.kline_fetch import fetch_kline_mootdx
@@ -26,6 +29,7 @@ def test_fetch_single_stock_speed():
         print(f"[mootdx] {code}: {len(df)} 行, 耗时 {elapsed:.3f}s")
 
 
+@pytest.mark.integration
 def test_fetch_batch_speed():
     """测试批量获取速度"""
     from mytrading.market_data.kline_fetch import fetch_kline_batch
@@ -42,7 +46,7 @@ def test_fetch_batch_speed():
     prov = ProvenanceStore(paths.provenance_path)
 
     start_time = time.perf_counter()
-    results = fetch_kline_batch(
+    results, failed = fetch_kline_batch(
         codes=codes,
         start="2020-01-01",
         end="2024-12-31",
@@ -51,7 +55,9 @@ def test_fetch_batch_speed():
         prov=prov,
         force_update=True,
         incremental=False,
-        max_workers=4,
+        workers=4,
+        max_null_ratio=0.3,
+        min_rows_threshold=1,
     )
     elapsed = time.perf_counter() - start_time
 
@@ -64,6 +70,7 @@ def test_fetch_batch_speed():
         print(f"  {r.code}: {status}, source={r.source}")
 
 
+@pytest.mark.integration
 def test_csv_read_speed():
     """测试 CSV 读取速度对比"""
     from mytrading.market_data.kline_fetch import _csv_first_last_date
@@ -96,6 +103,7 @@ def test_csv_read_speed():
     print(f"  加速比: {full_elapsed / fast_elapsed:.1f}x")
 
 
+@pytest.mark.integration
 def test_mootdx_connection():
     """测试 mootdx 连接稳定性"""
     from mytrading.market_data.kline_fetch import _mootdx_client
@@ -115,6 +123,7 @@ def test_mootdx_connection():
     print(f"  是否同一对象: {client is client2}")
 
 
+@pytest.mark.integration
 def test_proxy_env():
     """检查代理环境变量"""
     import os
@@ -131,6 +140,7 @@ def test_proxy_env():
         print("  未设置代理环境变量")
 
 
+@pytest.mark.integration
 def test_batch_with_workers():
     """测试不同 worker 数量的批量获取速度"""
     from mytrading.market_data.kline_fetch import fetch_kline_batch
@@ -176,6 +186,7 @@ def test_batch_with_workers():
                     print(f"        {r.code}: {r.reason}")
 
 
+@pytest.mark.integration
 def test_akshare_speed():
     """测试 akshare 数据源速度"""
     from mytrading.market_data.kline_fetch import fetch_kline_akshare, fetch_kline_mootdx
@@ -200,6 +211,7 @@ def test_akshare_speed():
         print(f"  akshare: 请求失败 - {type(e).__name__}: {e}")
 
 
+@pytest.mark.integration
 def test_fetch_one_detailed():
     """详细测试 fetch_one_kline 各阶段耗时"""
     from mytrading.market_data.kline_fetch import (

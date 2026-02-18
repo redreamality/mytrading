@@ -1,3 +1,4 @@
+# ABOUTME: 技术指标模块测试，覆盖 KDJ（含向量化等价验证）、BBI、DIF 指标计算及超卖判定。
 """
 技术指标模块测试
 """
@@ -71,6 +72,41 @@ class TestKDJ:
         # 使用分位数阈值
         result = validate_kdj_oversold(kdj, j_threshold=-100, j_q_threshold=0.5, max_window=90)
         assert isinstance(result, bool)
+
+
+    def test_compute_kdj_vectorized_equivalence(self):
+        """验证向量化 KDJ 实现与原始 for 循环实现完全等价"""
+
+        def _compute_kdj_loop(df, n=9):
+            """原始 for 循环实现（参考基准）"""
+            low_n = df["low"].rolling(window=n, min_periods=1).min()
+            high_n = df["high"].rolling(window=n, min_periods=1).max()
+            rsv = (df["close"] - low_n) / (high_n - low_n + 1e-9) * 100
+            K = np.zeros(len(df), dtype=float)
+            D = np.zeros(len(df), dtype=float)
+            for i in range(len(df)):
+                if i == 0:
+                    K[i] = D[i] = 50.0
+                else:
+                    K[i] = 2 / 3 * K[i - 1] + 1 / 3 * rsv.iloc[i]
+                    D[i] = 2 / 3 * D[i - 1] + 1 / 3 * K[i]
+            J = 3 * K - 2 * D
+            return df.assign(K=K, D=D, J=J)
+
+        for seed in [42, 123, 999]:
+            for n_rows in [10, 50, 200, 500]:
+                df = make_kline_df(n_rows, seed=seed)
+                old = _compute_kdj_loop(df)
+                new = compute_kdj(df)
+                assert np.allclose(old["K"].values, new["K"].values, atol=1e-10), (
+                    f"K mismatch: seed={seed}, n={n_rows}"
+                )
+                assert np.allclose(old["D"].values, new["D"].values, atol=1e-10), (
+                    f"D mismatch: seed={seed}, n={n_rows}"
+                )
+                assert np.allclose(old["J"].values, new["J"].values, atol=1e-10), (
+                    f"J mismatch: seed={seed}, n={n_rows}"
+                )
 
 
 class TestBBI:

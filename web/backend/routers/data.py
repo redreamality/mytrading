@@ -1,7 +1,10 @@
+# ABOUTME: 数据管理 API 路由，提供同步状态查询、数据类型状态查询和触发全量同步端点。
 """数据管理 API 路由。
 
 提供数据同步状态查询和各数据类型（kline/weekly/index/financial/sector/mktcap）
 的同步状态信息。
+Feature #82: 数据状态查询 API
+Feature #86: 触发全量数据同步 API
 """
 from __future__ import annotations
 

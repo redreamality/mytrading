@@ -1,4 +1,10 @@
-"""策略配置 API 路由。"""
+# ABOUTME: 策略配置 API 路由，提供策略列表查询、参数 schema 查询和策略配置更新端点。
+"""策略配置 API 路由。
+
+Feature #74: GET /api/strategies 返回策略列表
+Feature #76: GET /api/strategies/{name}/schema 返回参数 schema
+Feature #78: PUT /api/strategies/{name} 更新策略配置
+"""
 from __future__ import annotations
 
 from fastapi import APIRouter

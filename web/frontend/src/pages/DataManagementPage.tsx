@@ -23,6 +23,10 @@ const DATA_TYPE_NAMES: Record<string, string> = {
 
 const DATA_TYPE_KEYS = ['kline', 'weekly', 'index', 'financial', 'sector', 'mktcap'] as const
 
+/**
+ * Feature #83/#84/#85/#86: 数据管理页面。
+ * 展示六种数据类型的同步状态卡片，支持触发全量数据同步。
+ */
 function DataManagementPage() {
   const [dataStatus, setDataStatus] = useState<DataStatusResponse | null>(null)
   const [loading, setLoading] = useState(true)
