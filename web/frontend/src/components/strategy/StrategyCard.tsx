@@ -2,6 +2,7 @@
 // Feature #75: 策略配置页面以卡片形式展示。
 // Feature #77: 策略参数根据 schema 渲染为对应表单控件。
 // Feature #78: 保存策略配置。
+// Feature #81: 有任务运行时显示提示。
 
 import { useState } from 'react'
 import { Card, Switch, Tag, Typography, Button, message } from 'antd'
@@ -14,13 +15,15 @@ interface StrategyCardProps {
   strategy: StrategyConfigItem
   /** 策略更新后的回调 */
   onUpdated?: () => void
+  /** Feature #81: 是否有任务正在运行 */
+  isTaskRunning?: boolean
 }
 
 /**
  * Feature #75/#77/#78: 策略卡片组件。
  * 展示策略基本信息、启用/禁用可操作开关、参数预览和参数编辑面板。
  */
-function StrategyCard({ strategy, onUpdated }: StrategyCardProps) {
+function StrategyCard({ strategy, onUpdated, isTaskRunning }: StrategyCardProps) {
   const [enabled, setEnabled] = useState(strategy.enabled)
   const [switching, setSwitching] = useState(false)
   const [expanded, setExpanded] = useState(false)
@@ -94,7 +97,7 @@ function StrategyCard({ strategy, onUpdated }: StrategyCardProps) {
         </div>
       </div>
 
-      <div style={{ marginTop: 12 }}>
+      <div style={{ marginTop: 12, display: 'flex', alignItems: 'center' }}>
         <Button
           data-testid={`edit-params-btn-${strategy.name}`}
           type="link"
@@ -104,6 +107,15 @@ function StrategyCard({ strategy, onUpdated }: StrategyCardProps) {
         >
           {expanded ? '收起参数' : '编辑参数'}
         </Button>
+        {isTaskRunning && (
+          <Typography.Text
+            data-testid="task-running-warning"
+            type="warning"
+            style={{ fontSize: 12, marginLeft: 8 }}
+          >
+            配置修改不影响正在执行的任务
+          </Typography.Text>
+        )}
       </div>
 
       {expanded && (

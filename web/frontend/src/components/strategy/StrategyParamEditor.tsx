@@ -1,6 +1,7 @@
 // ABOUTME: 策略参数编辑器组件，根据 schema 渲染表单控件并支持保存。
 // Feature #77: 策略参数根据 schema 渲染为对应表单控件。
 // Feature #78: 保存策略配置。
+// Feature #79: 参数超出 schema 范围时表单校验红色提示。
 
 import { useState, useEffect } from 'react'
 import { InputNumber, Switch, Button, Spin, Typography, Row, Col, message } from 'antd'
@@ -49,6 +50,11 @@ function StrategyParamEditor({ strategyName, onSaved }: StrategyParamEditorProps
 
   // 计算是否有变更
   const isDirty = Object.keys(paramValues).some(key => paramValues[key] !== defaults[key])
+
+  // Feature #79: 检查是否有任何参数校验失败
+  const hasValidationErrors = schema
+    ? schema.params.some(p => validateParam(paramValues[p.name], p) !== null)
+    : false
 
   const handleSave = async () => {
     // 只保存变更的参数
@@ -102,7 +108,7 @@ function StrategyParamEditor({ strategyName, onSaved }: StrategyParamEditorProps
           data-testid={`save-params-${strategyName}`}
           type="primary"
           size="small"
-          disabled={!isDirty}
+          disabled={!isDirty || hasValidationErrors}
           loading={saving}
           onClick={handleSave}
         >
@@ -121,6 +127,23 @@ function StrategyParamEditor({ strategyName, onSaved }: StrategyParamEditorProps
   )
 }
 
+/**
+ * Feature #79: 校验参数值是否在 schema 定义的范围内。
+ * 超出范围时返回错误提示字符串，否则返回 null。
+ */
+function validateParam(value: any, param: StrategyParamSchema): string | null {
+  if (value === null || value === undefined) return null
+  if (param.type === 'int' || param.type === 'float') {
+    if (param.min !== null && param.min !== undefined && value < param.min) {
+      return `不能小于 ${param.min}`
+    }
+    if (param.max !== null && param.max !== undefined && value > param.max) {
+      return `不能大于 ${param.max}`
+    }
+  }
+  return null
+}
+
 /** 根据参数类型渲染对应控件。 */
 function ParamControl({
   param,
@@ -133,7 +156,7 @@ function ParamControl({
 }) {
   if (param.type === 'bool') {
     return (
-      <div>
+      <div data-testid={`param-field-${param.name}`}>
         <div style={{ marginBottom: 4, fontSize: 13 }}>{param.name}</div>
         <Switch
           data-testid={`param-input-${param.name}`}
@@ -148,20 +171,31 @@ function ParamControl({
     )
   }
 
+  // Feature #79: 校验并显示错误提示
+  const errorMsg = validateParam(value, param)
+
   return (
-    <div>
+    <div data-testid={`param-field-${param.name}`}>
       <div style={{ marginBottom: 4, fontSize: 13 }}>{param.name}</div>
       <InputNumber
         data-testid={`param-input-${param.name}`}
         style={{ width: '100%' }}
         size="small"
+        status={errorMsg ? 'error' : undefined}
         value={value ?? param.default}
         onChange={onChange}
-        min={param.min ?? undefined}
-        max={param.max ?? undefined}
         step={param.step ?? (param.type === 'int' ? 1 : 0.01)}
       />
-      {param.description && (
+      {errorMsg && (
+        <Typography.Text
+          data-testid={`param-error-${param.name}`}
+          type="danger"
+          style={{ fontSize: 11, display: 'block', marginTop: 2 }}
+        >
+          {errorMsg}
+        </Typography.Text>
+      )}
+      {!errorMsg && param.description && (
         <div style={{ fontSize: 11, color: '#999' }}>{param.description}</div>
       )}
     </div>

@@ -102,3 +102,95 @@ class BacktestHistoryResponse(BaseModel):
 
     records: list[BacktestHistoryItem]
     total: int
+
+
+class BacktestTradeItem(BaseModel):
+    """单笔交易记录。
+
+    Feature #62: 回测结果详情中的交易明细。
+
+    Attributes:
+        code: 股票代码
+        buy_date: 买入日期
+        buy_price: 买入价格
+        sell_date: 卖出日期
+        sell_price: 卖出价格
+        shares: 交易股数
+        return_pct: 收益率（JSON 中 key 为 "return"）
+        holding_days: 持仓天数
+        exit_reason: 退出原因
+        strategy_name: 策略名称
+    """
+
+    code: str
+    buy_date: str
+    buy_price: float
+    sell_date: str
+    sell_price: float
+    shares: int
+    return_pct: float = Field(default=0.0, alias="return")
+    holding_days: int = 0
+    exit_reason: str = ""
+    strategy_name: str = ""
+
+    model_config = {"populate_by_name": True}
+
+
+class BacktestMetricsDetail(BaseModel):
+    """完整的 11 个绩效指标。
+
+    Feature #62: 回测结果绩效指标卡片展示。
+
+    Attributes:
+        total_return: 总收益率
+        annualized_return: 年化收益率
+        win_rate: 胜率
+        max_drawdown: 最大回撤
+        sharpe_ratio: 夏普比率
+        total_trades: 总交易次数
+        winning_trades: 盈利交易数
+        losing_trades: 亏损交易数
+        avg_return_per_trade: 平均每笔收益
+        avg_holding_days: 平均持仓天数
+        profit_factor: 盈亏比
+    """
+
+    total_return: float = 0.0
+    annualized_return: float = 0.0
+    win_rate: float = 0.0
+    max_drawdown: float = 0.0
+    sharpe_ratio: float = 0.0
+    total_trades: int = 0
+    winning_trades: int = 0
+    losing_trades: int = 0
+    avg_return_per_trade: float = 0.0
+    avg_holding_days: float = 0.0
+    profit_factor: float = 0.0
+
+
+class BacktestResultDetail(BaseModel):
+    """GET /api/backtest/{result_id}/result 响应。
+
+    Feature #62: 完整回测结果包含 metrics + trades + equity_curve。
+
+    Attributes:
+        result_id: 结果文件 ID
+        strategy: 策略名称
+        start_date: 回测开始日期
+        end_date: 回测结束日期
+        generated_at: 生成时间
+        metrics: 完整绩效指标
+        trades: 交易明细列表
+        equity_curve: 权益曲线数据 [[date, value], ...]
+        params: 回测参数
+    """
+
+    result_id: str
+    strategy: str
+    start_date: str = ""
+    end_date: str = ""
+    generated_at: str = ""
+    metrics: BacktestMetricsDetail = Field(default_factory=BacktestMetricsDetail)
+    trades: list[BacktestTradeItem] = []
+    equity_curve: list[list] = []
+    params: dict[str, Any] = {}

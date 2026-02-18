@@ -103,3 +103,55 @@ export interface BacktestHistoryResponse {
   records: BacktestHistoryItem[]
   total: number
 }
+
+/** Feature #62: 单笔交易记录。 */
+export interface BacktestTradeItem {
+  /** 股票代码 */
+  code: string
+  /** 买入日期 */
+  buy_date: string
+  /** 买入价格 */
+  buy_price: number
+  /** 卖出日期 */
+  sell_date: string
+  /** 卖出价格 */
+  sell_price: number
+  /** 交易股数 */
+  shares: number
+  /** 收益率 */
+  return: number
+  /** 持仓天数 */
+  holding_days: number
+  /** 退出原因 */
+  exit_reason: string
+  /** 策略名称 */
+  strategy_name: string
+}
+
+/** Feature #62: 完整的 11 个绩效指标。 */
+export interface BacktestMetricsDetail {
+  total_return: number
+  annualized_return: number
+  win_rate: number
+  max_drawdown: number
+  sharpe_ratio: number
+  total_trades: number
+  winning_trades: number
+  losing_trades: number
+  avg_return_per_trade: number
+  avg_holding_days: number
+  profit_factor: number
+}
+
+/** Feature #62: GET /api/backtest/{result_id}/result 响应。 */
+export interface BacktestResultDetail {
+  result_id: string
+  strategy: string
+  start_date: string
+  end_date: string
+  generated_at: string
+  metrics: BacktestMetricsDetail
+  trades: BacktestTradeItem[]
+  equity_curve: [string, number][]
+  params: Record<string, any>
+}

@@ -574,3 +574,182 @@ class TestCorruptedBacktest:
         resp = await client.delete("/api/backtest/corrupted_file")
         assert resp.status_code == 200
         assert not (output_dir / "corrupted_file.json").exists()
+
+
+# ---------------------------------------------------------------------------
+# Feature #62: 回测结果详情 API 测试
+# ---------------------------------------------------------------------------
+
+def _create_full_backtest_file(
+    output_dir: Path,
+    result_id: str,
+    strategy: str = "bbi_kdj",
+    start_date: str = "2024-01-01",
+    end_date: str = "2024-06-30",
+    generated_at: str = "2024-07-01T12:00:00",
+) -> Path:
+    """辅助：创建包含完整字段的回测结果文件（含 trades + equity_curve）。"""
+    output_dir.mkdir(parents=True, exist_ok=True)
+    filepath = output_dir / f"{result_id}.json"
+    data = {
+        "result_id": result_id,
+        "strategy": strategy,
+        "period": {"start": start_date, "end": end_date},
+        "params": {
+            "initial_capital": 100000,
+            "max_positions": 5,
+            "position_size": 0.2,
+            "holding_days": 5,
+        },
+        "strategy_params": None,
+        "generated_at": generated_at,
+        "metrics": {
+            "total_return": 0.15,
+            "annualized_return": 0.16,
+            "win_rate": 0.55,
+            "max_drawdown": 0.12,
+            "sharpe_ratio": 1.2,
+            "total_trades": 2,
+            "winning_trades": 1,
+            "losing_trades": 1,
+            "avg_return_per_trade": 0.003,
+            "avg_holding_days": 4.8,
+            "profit_factor": 1.6,
+        },
+        "trades": [
+            {
+                "code": "000001",
+                "buy_date": "2024-01-15",
+                "buy_price": 10.5,
+                "sell_date": "2024-01-22",
+                "sell_price": 11.2,
+                "shares": 1000,
+                "return": 0.067,
+                "holding_days": 5,
+                "exit_reason": "time_stop",
+                "strategy_name": "bbi_kdj",
+            },
+            {
+                "code": "000002",
+                "buy_date": "2024-02-10",
+                "buy_price": 20.0,
+                "sell_date": "2024-02-15",
+                "sell_price": 19.0,
+                "shares": 500,
+                "return": -0.05,
+                "holding_days": 4,
+                "exit_reason": "stop_loss",
+                "strategy_name": "bbi_kdj",
+            },
+        ],
+        "equity_curve": [
+            ["2024-01-02", 100000.0],
+            ["2024-01-03", 100150.0],
+            ["2024-01-04", 100300.0],
+        ],
+    }
+    filepath.write_text(json.dumps(data, ensure_ascii=False, indent=2))
+    return filepath
+
+
+class TestBacktestResultDetail:
+    """Feature #62: GET /api/backtest/{result_id}/result 获取回测结果详情。"""
+
+    @pytest.mark.asyncio
+    async def test_get_result_returns_200(self, client, tmp_path, monkeypatch):
+        """请求存在的回测结果返回 200。"""
+        monkeypatch.setattr(
+            backtest_service, "_get_project_root", lambda: tmp_path,
+        )
+        output_dir = tmp_path / "output" / "backtest"
+        _create_full_backtest_file(output_dir, "bbi_kdj_2024-01-01_2024-06-30")
+
+        resp = await client.get(
+            "/api/backtest/bbi_kdj_2024-01-01_2024-06-30/result",
+        )
+        assert resp.status_code == 200
+
+    @pytest.mark.asyncio
+    async def test_get_result_contains_metrics(self, client, tmp_path, monkeypatch):
+        """响应包含完整的 11 个指标。"""
+        monkeypatch.setattr(
+            backtest_service, "_get_project_root", lambda: tmp_path,
+        )
+        output_dir = tmp_path / "output" / "backtest"
+        _create_full_backtest_file(output_dir, "bbi_kdj_2024-01-01_2024-06-30")
+
+        resp = await client.get(
+            "/api/backtest/bbi_kdj_2024-01-01_2024-06-30/result",
+        )
+        data = resp.json()
+        metrics = data["metrics"]
+        assert metrics["total_return"] == 0.15
+        assert metrics["annualized_return"] == 0.16
+        assert metrics["win_rate"] == 0.55
+        assert metrics["max_drawdown"] == 0.12
+        assert metrics["sharpe_ratio"] == 1.2
+        assert metrics["total_trades"] == 2
+        assert metrics["winning_trades"] == 1
+        assert metrics["losing_trades"] == 1
+        assert metrics["profit_factor"] == 1.6
+
+    @pytest.mark.asyncio
+    async def test_get_result_contains_trades(self, client, tmp_path, monkeypatch):
+        """响应包含交易明细。"""
+        monkeypatch.setattr(
+            backtest_service, "_get_project_root", lambda: tmp_path,
+        )
+        output_dir = tmp_path / "output" / "backtest"
+        _create_full_backtest_file(output_dir, "bbi_kdj_2024-01-01_2024-06-30")
+
+        resp = await client.get(
+            "/api/backtest/bbi_kdj_2024-01-01_2024-06-30/result",
+        )
+        data = resp.json()
+        assert len(data["trades"]) == 2
+        assert data["trades"][0]["code"] == "000001"
+        assert data["trades"][1]["code"] == "000002"
+
+    @pytest.mark.asyncio
+    async def test_get_result_contains_equity_curve(
+        self, client, tmp_path, monkeypatch,
+    ):
+        """响应包含权益曲线。"""
+        monkeypatch.setattr(
+            backtest_service, "_get_project_root", lambda: tmp_path,
+        )
+        output_dir = tmp_path / "output" / "backtest"
+        _create_full_backtest_file(output_dir, "bbi_kdj_2024-01-01_2024-06-30")
+
+        resp = await client.get(
+            "/api/backtest/bbi_kdj_2024-01-01_2024-06-30/result",
+        )
+        data = resp.json()
+        assert len(data["equity_curve"]) == 3
+        assert data["equity_curve"][0][0] == "2024-01-02"
+
+    @pytest.mark.asyncio
+    async def test_get_nonexistent_result_returns_404(
+        self, client, tmp_path, monkeypatch,
+    ):
+        """请求不存在的回测结果返回 404。"""
+        monkeypatch.setattr(
+            backtest_service, "_get_project_root", lambda: tmp_path,
+        )
+        resp = await client.get("/api/backtest/nonexistent_id/result")
+        assert resp.status_code == 404
+
+    @pytest.mark.asyncio
+    async def test_get_corrupted_result_returns_404(
+        self, client, tmp_path, monkeypatch,
+    ):
+        """请求损坏的 JSON 文件返回 404。"""
+        monkeypatch.setattr(
+            backtest_service, "_get_project_root", lambda: tmp_path,
+        )
+        output_dir = tmp_path / "output" / "backtest"
+        output_dir.mkdir(parents=True, exist_ok=True)
+        (output_dir / "corrupted.json").write_text("NOT VALID JSON")
+
+        resp = await client.get("/api/backtest/corrupted/result")
+        assert resp.status_code == 404

@@ -2,8 +2,9 @@
 // Features: #56(历史列表), #57(策略筛选), #58(时间排序), #59(删除), #60(空列表提示), #61(损坏标记)
 
 import { useState, useEffect, useCallback } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Table, Select, Tag, Button, Modal, Empty, Space, message } from 'antd'
-import { DeleteOutlined, ExclamationCircleOutlined } from '@ant-design/icons'
+import { DeleteOutlined, ExclamationCircleOutlined, EyeOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import type { BacktestHistoryItem } from '../../types/backtest'
 import { fetchBacktestHistory, deleteBacktestRecord } from '../../api/backtest'
@@ -20,6 +21,7 @@ interface BacktestHistoryListProps {
  * 空列表提示、损坏文件标记。
  */
 function BacktestHistoryList({ refreshTrigger }: BacktestHistoryListProps) {
+  const navigate = useNavigate()
   const [records, setRecords] = useState<BacktestHistoryItem[]>([])
   const [loading, setLoading] = useState(false)
   const [filterStrategy, setFilterStrategy] = useState<string | undefined>(undefined)
@@ -117,15 +119,27 @@ function BacktestHistoryList({ refreshTrigger }: BacktestHistoryListProps) {
       title: '操作',
       key: 'action',
       render: (_: any, record: BacktestHistoryItem) => (
-        <Button
-          data-testid={`delete-btn-${record.result_id}`}
-          type="link"
-          danger
-          icon={<DeleteOutlined />}
-          onClick={() => handleDelete(record.result_id)}
-        >
-          删除
-        </Button>
+        <Space>
+          {!record.is_corrupted && (
+            <Button
+              data-testid={`view-result-${record.result_id}`}
+              type="link"
+              icon={<EyeOutlined />}
+              onClick={() => navigate(`/backtest/result/${record.result_id}`)}
+            >
+              详情
+            </Button>
+          )}
+          <Button
+            data-testid={`delete-btn-${record.result_id}`}
+            type="link"
+            danger
+            icon={<DeleteOutlined />}
+            onClick={() => handleDelete(record.result_id)}
+          >
+            删除
+          </Button>
+        </Space>
       ),
     },
   ]

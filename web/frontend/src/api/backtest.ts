@@ -7,6 +7,7 @@ import type {
   BacktestTaskResponse,
   BacktestStatusEvent,
   BacktestHistoryResponse,
+  BacktestResultDetail,
 } from '../types/backtest'
 
 /**
@@ -124,4 +125,18 @@ export async function fetchBacktestHistory(params?: {
 export async function deleteBacktestRecord(resultId: string): Promise<void> {
   const resp = await fetch(`/api/backtest/${resultId}`, { method: 'DELETE' })
   if (!resp.ok) throw new Error(`删除回测记录失败: ${resp.status}`)
+}
+
+/**
+ * 获取回测结果详情。
+ * 对应后端 Feature #62: GET /api/backtest/{result_id}/result。
+ *
+ * @param resultId - 回测结果 ID
+ * @returns 完整回测结果（指标、交易明细、权益曲线）
+ * @throws Error 当请求失败时（404 表示结果不存在）
+ */
+export async function fetchBacktestResult(resultId: string): Promise<BacktestResultDetail> {
+  const resp = await fetch(`/api/backtest/${resultId}/result`)
+  if (!resp.ok) throw new Error(`获取回测结果失败: ${resp.status}`)
+  return resp.json()
 }

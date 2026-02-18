@@ -294,6 +294,37 @@ def get_backtest_history(
     return records
 
 
+def get_backtest_result(result_id: str) -> dict[str, Any]:
+    """获取回测结果的完整详情。
+
+    Feature #62: 读取 output/backtest/{result_id}.json 完整内容。
+
+    Args:
+        result_id: 结果文件 ID（不含 .json 后缀）
+
+    Returns:
+        回测结果的完整字典
+
+    Raises:
+        NotFoundError: 文件不存在或已损坏
+    """
+    output_dir = _get_project_root() / "output" / "backtest"
+    filepath = output_dir / f"{result_id}.json"
+
+    if not filepath.exists():
+        raise NotFoundError(message="回测结果不存在", detail=result_id)
+
+    try:
+        raw = json.loads(filepath.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        raise NotFoundError(
+            message="回测结果文件已损坏",
+            detail=f"{result_id}: {e}",
+        )
+
+    return raw
+
+
 def delete_backtest_record(result_id: str) -> bool:
     """删除回测记录文件。
 

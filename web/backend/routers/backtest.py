@@ -4,6 +4,7 @@ Feature #49: POST /api/backtest/run 提交回测任务
 Feature #50: GET /api/backtest/status/{task_id} SSE 状态推送
 Feature #56-58: GET /api/backtest/history 回测历史列表
 Feature #59: DELETE /api/backtest/{result_id} 删除回测记录
+Feature #62: GET /api/backtest/{result_id}/result 回测结果详情
 """
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ from web.backend.schemas.backtest import (
 from web.backend.services.backtest_service import (
     delete_backtest_record,
     get_backtest_history,
+    get_backtest_result,
     get_task_status,
     submit_backtest,
 )
@@ -49,6 +51,16 @@ async def get_history(
     )
     records = [BacktestHistoryItem(**r) for r in records_raw]
     return BacktestHistoryResponse(records=records, total=len(records))
+
+
+@router.get("/{result_id}/result")
+async def get_result_detail(result_id: str) -> dict:
+    """Feature #62: 获取回测结果详情。
+
+    返回完整回测结果，包含 metrics、trades、equity_curve。
+    """
+    result = get_backtest_result(result_id)
+    return result
 
 
 @router.delete("/{result_id}")

@@ -7,6 +7,7 @@ import SelectionPage from './pages/SelectionPage'
 import BacktestPage from './pages/BacktestPage'
 import StrategyConfigPage from './pages/StrategyConfigPage'
 import DataManagementPage from './pages/DataManagementPage'
+import BacktestResultPage from './pages/BacktestResultPage'
 
 /** Feature #107: 测试专用错误组件，仅在 dev 模式可用。 */
 function TestErrorPage(): React.ReactNode {
@@ -22,6 +23,7 @@ function App() {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/selection" element={<SelectionPage />} />
           <Route path="/backtest" element={<BacktestPage />} />
+          <Route path="/backtest/result/:id" element={<BacktestResultPage />} />
           <Route path="/strategy-config" element={<StrategyConfigPage />} />
           <Route path="/data-management" element={<DataManagementPage />} />
         </Route>
