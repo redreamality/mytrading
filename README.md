@@ -54,10 +54,12 @@ cd web/frontend && pnpm install && pnpm dev
 | `GET /api/dashboard/overview` | 仪表板概览 |
 | `GET /api/strategies` | 策略配置列表 |
 | `GET /api/strategies/{name}/schema` | 策略参数 schema |
+| `PUT /api/strategies/{name}` | 保存策略配置（enabled/params） |
 | `POST /api/backtest/run` | 提交回测任务 |
 | `GET /api/backtest/status/{task_id}` | SSE 回测状态推送 |
 | `POST /api/selection/run` | 执行选股 |
 | `GET /api/data/status` | 数据同步状态 |
+| `POST /api/data/sync` | 触发全量数据同步 |
 
 ## 数据目录
 

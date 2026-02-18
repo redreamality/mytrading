@@ -312,8 +312,10 @@ strategy = get_strategy("bbi_kdj", **config["bbi_kdj"]["params"])
 Web 界面提供策略配置页面（`/strategy-config`），以卡片形式展示所有策略：
 
 - 每张卡片显示策略名称、描述、启用/禁用状态和参数预览
-- 启用/禁用开关展示当前状态（保存功能待后续实现）
-- 嵌套 dict 类型参数（如 `super_b1` 的 `B1_params`）不在预览中展示
+- 启用/禁用开关可操作，通过 `PUT /api/strategies/{name}` 保存状态
+- 展开编辑面板后，根据策略 schema 动态渲染参数表单控件（int→数字输入、float→数字输入、bool→开关）
+- 修改参数后点击保存，通过 `PUT /api/strategies/{name}` 合并更新 `configs/strategies.json`（仅覆盖传入的 key，保留未修改参数）
+- 嵌套 dict 类型参数（如 `super_b1` 的 `B1_params`）不在预览和编辑中展示
 
 ---
 
