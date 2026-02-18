@@ -1,21 +1,10 @@
 {
-  "plan_name": "Iteration 15: 回测补全验证 + 回测历史 + 集成测试/E2E — 冲刺 73/107 (68%)",
-  "target_features": [48, 51, 53, 54, 56, 57, 58, 59, 60, 61, 94, 95, 96, 97, 98, 99, 104],
+  "plan_name": "Iteration 16: 回测结果展示 (#62-68) + 策略配置完善 (#75-81)",
+  "target_features": [62, 63, 64, 65, 66, 67, 68, 75, 76, 77, 78, 79, 80, 81],
   "steps": [
     {
       "step": 1,
-      "description": "Phase 1: 验证上一轮功能 (#48, #51, #53, #54) — 运行已有 E2E 测试，修复失败项。高级参数面板、Spinner+计时器、结果保存、参数覆盖",
-      "files": [
-        "web/frontend/e2e/backtest-advanced.spec.ts",
-        "web/frontend/e2e/backtest-execution.spec.ts",
-        "web/frontend/e2e/backtest-save.spec.ts",
-        "web/frontend/src/pages/BacktestPage.tsx",
-        "web/frontend/src/components/backtest/AdvancedParamsPanel.tsx"
-      ]
-    },
-    {
-      "step": 2,
-      "description": "Phase 2: 回测历史后端 API (#56-61) — 新增 GET /api/backtest/history、DELETE /api/backtest/{result_id}，支持策略筛选、时间排序、损坏文件标记",
+      "description": "后端: 新增 GET /api/backtest/{result_id}/result 端点，返回完整回测结果（metrics + trades + equity_curve）",
       "files": [
         "web/backend/routers/backtest.py",
         "web/backend/services/backtest_service.py",
@@ -24,55 +13,115 @@
       ]
     },
     {
-      "step": 3,
-      "description": "Phase 3: 回测历史前端 (#56-61) — BacktestHistoryList 组件（Table + 筛选 + 排序 + 删除确认 + 空列表提示 + 损坏标记）",
+      "step": 2,
+      "description": "前端: 安装 ECharts 依赖 (echarts + echarts-for-react)，新增回测结果 API 客户端和类型定义",
       "files": [
-        "web/frontend/src/components/backtest/BacktestHistoryList.tsx",
+        "web/frontend/package.json",
         "web/frontend/src/api/backtest.ts",
-        "web/frontend/src/types/backtest.ts",
-        "web/frontend/src/pages/BacktestPage.tsx"
+        "web/frontend/src/types/backtest.ts"
+      ]
+    },
+    {
+      "step": 3,
+      "description": "前端: 新建绩效指标卡片组件 MetricsCards (#62, #67, #68)，展示 11 个指标，网格布局，盈利绿色/亏损红色",
+      "files": [
+        "web/frontend/src/components/backtest/MetricsCards.tsx"
       ]
     },
     {
       "step": 4,
-      "description": "Phase 4: 确保后端集成测试覆盖 (#94-98) — 检查/补充仪表板、选股、回测、策略、数据管理 5 个模块的集成测试类",
+      "description": "前端: 新建权益曲线图 EquityCurveChart (#63)，ECharts 折线图 + dataZoom 缩放 + tooltip hover",
       "files": [
-        "web/backend/tests/test_dashboard.py",
-        "web/backend/tests/test_selection.py",
-        "web/backend/tests/test_backtest.py",
-        "web/backend/tests/test_strategy.py",
-        "web/backend/tests/test_data.py"
+        "web/frontend/src/components/backtest/EquityCurveChart.tsx"
       ]
     },
     {
       "step": 5,
-      "description": "Phase 5: 前端 E2E 确认/修复 (#99, #104) — 完整选股流程 E2E + 导航切换验证",
+      "description": "前端: 新建回撤曲线图 DrawdownChart (#64)，前端从 equity_curve 计算回撤，红色面积图",
       "files": [
-        "web/frontend/e2e/selection-full-flow.spec.ts",
-        "web/frontend/e2e/navigation.spec.ts"
+        "web/frontend/src/components/backtest/DrawdownChart.tsx"
       ]
     },
     {
       "step": 6,
-      "description": "Phase 6: 回测历史 E2E 测试 (#56-61) — 新建 backtest-history.spec.ts，覆盖列表展示、策略筛选、时间排序、删除确认、空列表提示、损坏文件标记",
+      "description": "前端: 新建月度收益热力图 MonthlyHeatmap (#65)，年份×月份矩阵，红亏绿盈颜色编码",
       "files": [
-        "web/frontend/e2e/backtest-history.spec.ts"
+        "web/frontend/src/components/backtest/MonthlyHeatmap.tsx"
       ]
     },
     {
       "step": 7,
-      "description": "Phase 7: 全量回归测试 — 运行所有后端单元测试 + 全量 E2E，确保无回归",
+      "description": "前端: 新建交易明细表 TradeTable (#66)，支持按收益率/日期/持仓天数排序，筛选盈利/亏损",
+      "files": [
+        "web/frontend/src/components/backtest/TradeTable.tsx"
+      ]
+    },
+    {
+      "step": 8,
+      "description": "前端: 新建回测结果详情页 BacktestResultPage，路由 /backtest/result/:id，整合全部图表组件",
+      "files": [
+        "web/frontend/src/pages/BacktestResultPage.tsx",
+        "web/frontend/src/App.tsx"
+      ]
+    },
+    {
+      "step": 9,
+      "description": "前端: 修改 StrategyParamEditor 添加参数校验红色提示 (#79)，超出 min/max 时 InputNumber status=error",
+      "files": [
+        "web/frontend/src/components/strategy/StrategyParamEditor.tsx"
+      ]
+    },
+    {
+      "step": 10,
+      "description": "前端: 修改 StrategyCard (#81) 添加任务运行时提示，修改 StrategyConfigPage 检查 is_syncing 状态",
+      "files": [
+        "web/frontend/src/components/strategy/StrategyCard.tsx",
+        "web/frontend/src/pages/StrategyConfigPage.tsx"
+      ]
+    },
+    {
+      "step": 11,
+      "description": "前端: 修改 BacktestHistoryList 添加「查看详情」链接，跳转到 /backtest/result/:id",
+      "files": [
+        "web/frontend/src/components/backtest/BacktestHistoryList.tsx"
+      ]
+    },
+    {
+      "step": 12,
+      "description": "构建前端并运行单元测试验证",
+      "files": []
+    },
+    {
+      "step": 13,
+      "description": "E2E: 新建 backtest-result.spec.ts 覆盖 #62-68（指标卡片、权益曲线、回撤、热力图、交易表、无交易提示、网格布局颜色）",
+      "files": [
+        "web/frontend/e2e/backtest-result.spec.ts"
+      ]
+    },
+    {
+      "step": 14,
+      "description": "E2E: 新建 strategy-validation.spec.ts (#79) + strategy-toast.spec.ts (#80) + strategy-task-warning.spec.ts (#81)",
+      "files": [
+        "web/frontend/e2e/strategy-validation.spec.ts",
+        "web/frontend/e2e/strategy-toast.spec.ts",
+        "web/frontend/e2e/strategy-task-warning.spec.ts"
+      ]
+    },
+    {
+      "step": 15,
+      "description": "全量回归: 运行所有 E2E 和单元测试，确保无回归",
       "files": []
     }
   ],
-  "test_strategy": "分阶段测试：1)先运行已有E2E验证#48/#51/#53/#54 2)TDD写回测历史后端测试→实现→验证 3)检查补充集成测试#94-98 4)实现回测历史前端→构建→E2E 5)全量回归。命令：uv run pytest web/backend/tests/ -v → pnpm build → playwright test backtest-history.spec.ts → playwright test（全量）",
+  "test_strategy": "TDD: 先写后端测试 → 实现后端 → 写前端组件 → 写 E2E → 回归验证。回测结果使用 page.route mock API 避免真实数据依赖。策略配置使用 mock PUT API。命令：uv run pytest web/backend/tests/ -v → pnpm build → playwright test backtest-result.spec.ts strategy-validation.spec.ts strategy-toast.spec.ts strategy-task-warning.spec.ts → playwright test（全量）",
   "tech_decisions": [
-    "路由注册顺序：/history 必须在 /{result_id} 之前（固定路由优先于动态路由）",
-    "历史记录不分页：回测记录通常 <100 个，保持简单",
-    "损坏文件处理：JSON 解析异常时 is_corrupted=True，从文件名提取 result_id，保留删除能力",
-    "历史列表集成到 BacktestPage 底部：不新建路由，保持导航简洁",
-    "删除确认用 Ant Design Modal.confirm()，不新建组件",
-    "刷新机制：回测完成后递增 refreshTrigger prop 触发 BacktestHistoryList 重新加载",
-    "集成测试追加到已有 test_xxx.py 文件，保持测试内聚性"
+    "使用 ECharts (echarts-for-react) 实现交互式图表，支持 dataZoom 缩放和 tooltip hover",
+    "回撤曲线由前端从 equity_curve 计算 drawdown = (peak - current) / peak，不新增后端 API",
+    "月度收益热力图使用 HTML table + 内联样式实现，不引入额外热力图库",
+    "回测结果详情页使用独立路由 /backtest/result/:id 而非 Modal，便于分享和直接访问",
+    "BacktestHistoryList 新增查看详情链接，使用 React Router Link 导航",
+    "策略参数校验使用 schema 的 min/max 字段，InputNumber 的 status='error' 属性显示红色提示",
+    "任务运行检测仅检查 is_syncing 状态（通过现有 GET /api/data/sync-status API）",
+    "GET /{result_id}/result 路由放在 DELETE /{result_id} 之前，路径段 /result 避免冲突"
   ]
 }
