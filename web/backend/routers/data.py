@@ -1,9 +1,15 @@
 """数据管理 API 路由。"""
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import APIRouter
 
-from web.backend.schemas.data import SyncStatusResponse
+from web.backend.schemas.data import DataStatusItem, DataStatusResponse, SyncStatusResponse
+from web.backend.services.dashboard_service import (
+    read_data_status_cache,
+    get_latest_trading_date,
+)
 from web.backend.services.data_service import is_syncing
 
 router = APIRouter(prefix="/api/data", tags=["data"])
@@ -20,3 +26,32 @@ async def get_sync_status() -> SyncStatusResponse:
         is_syncing=syncing,
         message="数据同步中，请等待同步完成后再执行选股" if syncing else "",
     )
+
+
+def _get_project_root() -> Path:
+    """获取项目根目录。"""
+    return Path(__file__).resolve().parents[3]
+
+
+@router.get("/status", response_model=DataStatusResponse)
+async def get_data_status() -> DataStatusResponse:
+    """Feature #82: 返回各数据类型同步状态。"""
+    data_root = _get_project_root() / "data"
+    data_status = read_data_status_cache(data_root)
+    latest_trading_date = get_latest_trading_date(data_status)
+
+    # 将 dashboard 的 DataTypeStatus 转换为 data 模块的 DataStatusItem
+    result = DataStatusResponse(latest_trading_date=latest_trading_date)
+    for key in ("kline", "weekly", "index", "financial", "sector", "mktcap"):
+        status = data_status.get(key)
+        if status:
+            item = DataStatusItem(
+                synced=status.synced,
+                count=status.count,
+                latest_date=status.latest_date,
+            )
+        else:
+            item = DataStatusItem()
+        setattr(result, key, item)
+
+    return result

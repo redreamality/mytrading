@@ -62,3 +62,36 @@ class TestSyncStatus:
         resp = client.get("/api/data/sync-status")
         data = resp.json()
         assert data["is_syncing"] is False
+
+
+class TestDataStatus:
+    """Feature #82: GET /api/data/status 各数据类型同步状态。"""
+
+    def test_returns_200(self, client):
+        """接口返回 200 状态码。"""
+        resp = client.get("/api/data/status")
+        assert resp.status_code == 200
+
+    def test_contains_all_data_types(self, client):
+        """响应包含 6 种数据类型。"""
+        resp = client.get("/api/data/status")
+        data = resp.json()
+        for key in ("kline", "weekly", "index", "financial", "sector", "mktcap"):
+            assert key in data
+            assert "synced" in data[key]
+            assert "count" in data[key]
+            assert "latest_date" in data[key]
+
+    def test_contains_latest_trading_date(self, client):
+        """响应包含 latest_trading_date 字段。"""
+        resp = client.get("/api/data/status")
+        data = resp.json()
+        assert "latest_trading_date" in data
+
+    def test_counts_are_non_negative(self, client):
+        """每种数据类型的 count 为非负整数。"""
+        resp = client.get("/api/data/status")
+        data = resp.json()
+        for key in ("kline", "weekly", "index", "financial", "sector", "mktcap"):
+            assert data[key]["count"] >= 0
+            assert isinstance(data[key]["count"], int)

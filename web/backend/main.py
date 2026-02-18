@@ -117,6 +117,14 @@ def create_app() -> FastAPI:
     from web.backend.routers.kline import router as kline_router
     app.include_router(kline_router)
 
+    # Feature 74: 策略配置 API
+    from web.backend.routers.strategy import router as strategy_router
+    app.include_router(strategy_router)
+
+    # Feature 49/50/52/55: 回测 API
+    from web.backend.routers.backtest import router as backtest_router
+    app.include_router(backtest_router)
+
     # ----------------------------------------------------------
     # Feature 7: Static file serving (production mode)
     # ----------------------------------------------------------

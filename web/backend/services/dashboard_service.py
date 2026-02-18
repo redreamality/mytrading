@@ -25,34 +25,45 @@ def _get_project_root() -> Path:
     return Path(__file__).parent.parent.parent.parent
 
 
+def _extract_last_date(file: Path) -> str | None:
+    """从单个 CSV 文件最后一行提取日期。"""
+    try:
+        text = file.read_text(encoding="utf-8").strip()
+        if not text:
+            return None
+        last_line = text.split("\n")[-1]
+        first_field = last_line.split(",")[0].strip()
+
+        if len(first_field) == 10 and "-" in first_field:
+            datetime.strptime(first_field, "%Y-%m-%d")
+            return first_field
+        if len(first_field) == 8 and first_field.isdigit():
+            dt = datetime.strptime(first_field, "%Y%m%d")
+            return dt.strftime("%Y-%m-%d")
+    except Exception:
+        pass
+    return None
+
+
 def _get_latest_date_from_csvs(csv_files: list[Path]) -> str | None:
     """从 CSV 文件列表中提取最新日期。
 
-    选取最近修改的 CSV 文件，读取最后一行提取日期字段。
+    跨步抽样最多 30 个文件（均匀分布），返回其中最大的日期。
     """
     if not csv_files:
         return None
 
     try:
-        # 选取最近修改的文件
-        latest_file = max(csv_files, key=lambda f: f.stat().st_mtime)
-        text = latest_file.read_text(encoding="utf-8").strip()
-        if not text:
-            return None
-
-        last_line = text.split("\n")[-1]
-        first_field = last_line.split(",")[0].strip()
-
-        # 尝试解析 YYYY-MM-DD 格式
-        if len(first_field) == 10 and "-" in first_field:
-            datetime.strptime(first_field, "%Y-%m-%d")
-            return first_field
-
-        # 尝试解析 YYYYMMDD 格式
-        if len(first_field) == 8 and first_field.isdigit():
-            dt = datetime.strptime(first_field, "%Y%m%d")
-            return dt.strftime("%Y-%m-%d")
-
+        n = len(csv_files)
+        sample_size = min(n, 30)
+        step = max(1, n // sample_size)
+        candidates = csv_files[::step][:sample_size]
+        best: str | None = None
+        for f in candidates:
+            d = _extract_last_date(f)
+            if d and (best is None or d > best):
+                best = d
+        return best
     except Exception:
         logger.debug("Failed to extract date from CSV files")
 
@@ -131,7 +142,7 @@ def _check_data_outdated(latest_trading_date: str | None) -> tuple[bool, int]:
         return False, 0
 
 
-def _read_data_status_cache(data_root: Path) -> dict[str, DataTypeStatus]:
+def read_data_status_cache(data_root: Path) -> dict[str, DataTypeStatus]:
     """读取 data/meta/data_status.json 缓存。
 
     如果缓存不存在，返回空状态（后续由 Feature #16 实现实时扫描回退）。
@@ -171,7 +182,7 @@ def _read_data_status_cache(data_root: Path) -> dict[str, DataTypeStatus]:
     return result
 
 
-def _get_latest_trading_date(data_status: dict[str, DataTypeStatus]) -> str | None:
+def get_latest_trading_date(data_status: dict[str, DataTypeStatus]) -> str | None:
     """从数据状态中提取最近交易日。
 
     优先使用 kline 的 latest_date，其次 index。
@@ -291,10 +302,10 @@ def get_dashboard_overview() -> DashboardOverviewResponse:
     data_root = project_root / "data"
 
     # 1. 数据状态
-    data_status = _read_data_status_cache(data_root)
+    data_status = read_data_status_cache(data_root)
 
     # 2. 最近交易日
-    latest_trading_date = _get_latest_trading_date(data_status)
+    latest_trading_date = get_latest_trading_date(data_status)
 
     # 3. 策略信息
     strategies = _load_strategies_info(project_root)

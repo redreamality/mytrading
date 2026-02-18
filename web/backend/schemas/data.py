@@ -9,3 +9,23 @@ class SyncStatusResponse(BaseModel):
 
     is_syncing: bool = False
     message: str = ""
+
+
+class DataStatusItem(BaseModel):
+    """单个数据类型的同步状态。"""
+
+    synced: bool = False
+    count: int = 0
+    latest_date: str | None = None
+
+
+class DataStatusResponse(BaseModel):
+    """Feature #82: GET /api/data/status 响应 — 各数据类型同步状态。"""
+
+    kline: DataStatusItem = DataStatusItem()
+    weekly: DataStatusItem = DataStatusItem()
+    index: DataStatusItem = DataStatusItem()
+    financial: DataStatusItem = DataStatusItem()
+    sector: DataStatusItem = DataStatusItem()
+    mktcap: DataStatusItem = DataStatusItem()
+    latest_trading_date: str | None = None

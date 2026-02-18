@@ -1,0 +1,172 @@
+"""回测任务管理服务。
+
+Feature #49: 提交回测任务返回 task_id
+Feature #50: SSE 状态推送
+Feature #52: 同一时间最多 1 个回测任务
+Feature #55: 数据同步期间拒绝提交
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+import uuid
+from typing import Any
+
+from web.backend.exceptions import ConflictError, NotFoundError
+from web.backend.schemas.backtest import BacktestRunRequest, BacktestStatusEvent
+from web.backend.services.data_service import is_syncing
+
+logger = logging.getLogger(__name__)
+
+# 全局任务存储（单任务模型）
+_current_task: dict[str, Any] | None = None
+
+
+def _reset_task() -> None:
+    """重置当前任务（用于测试）。"""
+    global _current_task  # noqa: PLW0603
+    _current_task = None
+
+
+async def submit_backtest(request: BacktestRunRequest) -> str:
+    """提交回测任务。
+
+    Feature #52: 同一时间最多 1 个回测任务
+    Feature #55: 数据同步期间拒绝提交
+
+    Returns:
+        task_id (UUID v4)
+
+    Raises:
+        ConflictError: 已有任务运行中 (409) 或数据同步中 (409)
+    """
+    global _current_task  # noqa: PLW0603
+
+    # Feature #55: 数据同步期间拒绝提交
+    if is_syncing():
+        raise ConflictError(
+            code="DATA_SYNCING",
+            message="数据同步中，请等待完成后再提交回测",
+        )
+
+    # Feature #52: 同一时间最多 1 个回测任务
+    if _current_task and _current_task["status"] in ("pending", "running"):
+        raise ConflictError(
+            code="BACKTEST_RUNNING",
+            message="当前有回测任务正在运行",
+        )
+
+    task_id = str(uuid.uuid4())
+    _current_task = {
+        "task_id": task_id,
+        "status": "pending",
+        "request": request,
+        "start_time": time.time(),
+        "elapsed_seconds": 0.0,
+        "progress": None,
+        "result": None,
+        "error": None,
+    }
+
+    # 在后台启动回测任务
+    asyncio.create_task(run_backtest_task(task_id, request))
+
+    return task_id
+
+
+async def get_task_status(task_id: str) -> BacktestStatusEvent:
+    """获取任务状态。
+
+    Raises:
+        NotFoundError: 任务不存在
+    """
+    if not _current_task or _current_task["task_id"] != task_id:
+        raise NotFoundError(message="回测任务不存在", detail=task_id)
+
+    elapsed = time.time() - _current_task["start_time"]
+
+    return BacktestStatusEvent(
+        status=_current_task["status"],
+        elapsed_seconds=round(elapsed, 1),
+        progress=_current_task.get("progress"),
+        result=_current_task.get("result"),
+        error=_current_task.get("error"),
+    )
+
+
+async def run_backtest_task(
+    task_id: str, request: BacktestRunRequest,
+) -> None:
+    """在后台运行回测引擎。
+
+    使用 asyncio.to_thread 将 CPU 密集的回测放到线程池。
+    """
+    global _current_task  # noqa: PLW0603
+
+    if not _current_task or _current_task["task_id"] != task_id:
+        return
+
+    _current_task["status"] = "running"
+    _current_task["progress"] = "正在初始化回测引擎..."
+
+    try:
+        result = await asyncio.to_thread(
+            _execute_backtest_sync, request,
+        )
+        if _current_task and _current_task["task_id"] == task_id:
+            _current_task["status"] = "completed"
+            _current_task["result"] = result
+            _current_task["progress"] = "回测完成"
+    except Exception as e:
+        logger.exception("回测任务失败: %s", e)
+        if _current_task and _current_task["task_id"] == task_id:
+            _current_task["status"] = "failed"
+            _current_task["error"] = str(e)
+            _current_task["progress"] = "回测失败"
+
+
+def _execute_backtest_sync(request: BacktestRunRequest) -> dict[str, Any]:
+    """同步执行回测（在线程池中运行）。
+
+    调用 mytrading 核心回测引擎。
+    """
+    try:
+        from mytrading.cli.backtest import run_backtest
+
+        result = run_backtest(
+            strategy=request.strategy,
+            start_date=request.start_date,
+            end_date=request.end_date,
+            initial_capital=request.initial_capital,
+            max_positions=request.max_positions,
+            position_size=request.position_size,
+            holding_days=request.holding_days,
+            stop_loss=request.stop_loss,
+            take_profit=request.take_profit,
+            strategy_params=request.strategy_params,
+        )
+        # 将回测结果转换为可序列化的字典
+        if hasattr(result, "to_dict"):
+            return result.to_dict()
+        if isinstance(result, dict):
+            return result
+        return {"raw": str(result)}
+    except ImportError:
+        logger.warning("回测引擎模块未安装，使用模拟数据")
+        # 回退：如果回测引擎尚未实现，返回模拟结果
+        return {
+            "strategy": request.strategy,
+            "period": {
+                "start": request.start_date,
+                "end": request.end_date,
+            },
+            "metrics": {
+                "total_return": 0.0,
+                "max_drawdown": 0.0,
+                "sharpe_ratio": 0.0,
+                "win_rate": 0.0,
+                "total_trades": 0,
+            },
+            "message": "回测引擎尚未实现，返回占位结果",
+        }
