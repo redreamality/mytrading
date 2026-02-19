@@ -1,6 +1,6 @@
 // ABOUTME: E2E 测试 - 回测对比功能（勾选、对比按钮、对比页面、权益曲线、指标表）。
 // Features: #69(对比API), #70(权益曲线叠加), #71(指标对比表), #72(勾选按钮), #73(日期范围), #103(对比E2E)
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 
 // 示例回测历史记录
 const RECORD_A = {
@@ -103,8 +103,9 @@ const COMPARE_RESPONSE = {
   ],
 }
 
-function mockHistoryApi(page: any, records: any[]) {
-  return page.route('/api/backtest/history*', (route: any) =>
+/** 设置回测历史列表 API mock，返回指定的历史记录数组 */
+function mockHistoryApi(page: Page, records: Record<string, unknown>[]) {
+  return page.route('/api/backtest/history*', route =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -113,8 +114,9 @@ function mockHistoryApi(page: any, records: any[]) {
   )
 }
 
-function mockCompareApi(page: any, response = COMPARE_RESPONSE) {
-  return page.route('/api/backtest/compare', (route: any) =>
+/** 设置回测对比 API mock，返回指定的对比结果（默认使用 COMPARE_RESPONSE） */
+function mockCompareApi(page: Page, response = COMPARE_RESPONSE) {
+  return page.route('/api/backtest/compare', route =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',

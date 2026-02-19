@@ -60,6 +60,7 @@ cd web/frontend && pnpm install && pnpm dev
 | `GET /api/backtest/history` | 回测历史记录列表（支持筛选/排序） |
 | `GET /api/backtest/{result_id}/result` | 回测结果详情（指标、交易、权益曲线） |
 | `DELETE /api/backtest/{result_id}` | 删除回测记录 |
+| `POST /api/backtest/compare` | 多回测结果对比（权益曲线+指标） |
 | `POST /api/selection/run` | 执行选股 |
 | `GET /api/data/status` | 数据同步状态 |
 | `POST /api/data/sync` | 触发全量数据同步 |
