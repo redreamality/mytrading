@@ -1483,7 +1483,7 @@
       "Step 4: 验证显示已耗时计时器",
       "Step 5: 尝试再次点击验证不会触发重复同步"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       86
     ],
@@ -1506,7 +1506,7 @@
       "Step 3: 验证页面数据状态卡片自动刷新为最新",
       "Step 4: 验证 data/meta/data_status.json 的 updated_at 已更新"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       86
     ],
@@ -1530,7 +1530,7 @@
       "Step 4: 验证两处均显示「数据同步中，请等待完成」提示",
       "Step 5: 同步完成后验证按钮恢复可用"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       86,
       24,
@@ -1555,7 +1555,7 @@
       "Step 3: 验证仪表板正常加载和交互",
       "Step 4: 切换到策略配置页面验证正常加载"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       86
     ],
@@ -1578,7 +1578,7 @@
       "Step 3: 验证显示同步失败信息",
       "Step 4: 验证包含具体失败原因（如网络连接超时）"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       86
     ],
@@ -1602,7 +1602,7 @@
       "Step 4: 验证页面通过 GET /api/data/sync/status 检测到同步仍在进行",
       "Step 5: 验证页面恢复显示同步进度"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       86
     ],
@@ -1793,7 +1793,7 @@
       "Step 4: 等待同步完成",
       "Step 5: 验证数据状态更新"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       86
     ],
@@ -1816,7 +1816,7 @@
       "Step 3: 点击「对比分析」",
       "Step 4: 验证对比图表展示"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       69
     ],
