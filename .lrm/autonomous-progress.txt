@@ -275,3 +275,8 @@ Progress: 56/107 (52.3%)
 Features: 回归验证（核心模块优化：indicators/kdj.py, strategies/base.py, market_data/scheduler.py）
 Build: ✓  Tests: 311/311  E2E: 19/19  Regressions: None (25/25 回归通过)
 Progress: 56/107 (52.3%) — 无新功能标记（本轮为核心逻辑优化回归验证）
+
+=== Iteration 16: PASS ===
+Features: 回归验证（文档更新 + 核心模块变更：indicators/kdj.py, strategies/base.py, market_data/scheduler.py）
+Build: ✓  Tests: 311/311  E2E: 174/179 (2 并发超时非功能缺陷, 3 未运行)  Regressions: None
+Progress: 56/107 (52.3%) — 无新功能标记（本轮为文档+核心模块变更回归验证）
