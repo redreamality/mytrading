@@ -1,110 +1,72 @@
 {
-  "plan_name": "Iteration 19: 回测对比 + 数据管理增强 + 集成 E2E (最终冲刺 100%)",
-  "target_features": [69, 70, 71, 72, 73, 87, 88, 89, 90, 91, 92, 100, 101, 102, 103],
+  "plan_name": "Iteration 20 — 最终 10 个功能验证与补全 (#87-92, #100-103)",
+  "target_features": [87, 88, 89, 90, 91, 92, 100, 101, 102, 103],
   "steps": [
     {
       "step": 1,
-      "description": "后端回测对比 API: 新增 POST /api/backtest/compare 端点 + Schema + Service",
+      "description": "运行全量构建验证（pnpm build + 后端单元测试）",
       "files": [
-        "web/backend/schemas/backtest.py",
-        "web/backend/services/backtest_service.py",
-        "web/backend/routers/backtest.py",
-        "web/backend/tests/test_backtest.py"
+        "web/frontend/package.json",
+        "web/frontend/vite.config.ts"
       ]
     },
     {
       "step": 2,
-      "description": "前端回测历史勾选: 在 BacktestHistoryList 添加 Checkbox + 对比按钮",
+      "description": "运行数据同步 E2E 测试验证 #87-92 功能（data-sync-progress.spec.ts, data-sync-cross-page.spec.ts）",
       "files": [
-        "web/frontend/src/components/backtest/BacktestHistoryList.tsx"
-      ]
-    },
-    {
-      "step": 3,
-      "description": "前端对比类型和 API 函数: 新增 comparison 类型 + compareBacktestResults()",
-      "files": [
-        "web/frontend/src/types/comparison.ts",
-        "web/frontend/src/api/backtest.ts",
-        "web/frontend/src/types/backtest.ts"
-      ]
-    },
-    {
-      "step": 4,
-      "description": "前端回测对比页面: 新建 BacktestComparisonPage + ComparisonEquityCurve + ComparisonMetricsTable",
-      "files": [
-        "web/frontend/src/pages/BacktestComparisonPage.tsx",
-        "web/frontend/src/components/backtest/ComparisonEquityCurve.tsx",
-        "web/frontend/src/components/backtest/ComparisonMetricsTable.tsx",
-        "web/frontend/src/App.tsx"
-      ]
-    },
-    {
-      "step": 5,
-      "description": "回测对比 E2E 测试: 勾选/按钮/对比页面/权益曲线/指标表/高亮/日期范围",
-      "files": [
-        "web/frontend/e2e/backtest-compare.spec.ts"
-      ]
-    },
-    {
-      "step": 6,
-      "description": "后端同步状态增强: SyncStatusResponse 增加 stage/elapsed/error 字段 + 状态管理改进",
-      "files": [
-        "web/backend/schemas/data.py",
-        "web/backend/services/data_service.py",
-        "web/backend/routers/data.py",
-        "web/backend/tests/test_data.py"
-      ]
-    },
-    {
-      "step": 7,
-      "description": "前端同步进度 UI: DataManagementPage 增加进度显示/轮询/自动刷新/错误提示",
-      "files": [
-        "web/frontend/src/types/data.ts",
-        "web/frontend/src/api/data.ts",
+        "web/frontend/e2e/data-sync-progress.spec.ts",
+        "web/frontend/e2e/data-sync-cross-page.spec.ts",
         "web/frontend/src/pages/DataManagementPage.tsx",
-        "web/frontend/src/components/data/DataTypeCard.tsx"
-      ]
-    },
-    {
-      "step": 8,
-      "description": "跨页面同步禁用: SelectionPage + BacktestPage 同步期间显示禁用提示",
-      "files": [
         "web/frontend/src/pages/SelectionPage.tsx",
         "web/frontend/src/pages/BacktestPage.tsx"
       ]
     },
     {
-      "step": 9,
-      "description": "数据管理增强 E2E: 同步进度/跨页禁用/状态恢复/错误显示测试",
+      "step": 3,
+      "description": "修复 data-sync-cross-page.spec.ts 可能缺失的 Mock 路由（选股页需 Mock dashboard/overview 和 strategies，回测页需 Mock strategies 和 history）",
       "files": [
-        "web/frontend/e2e/data-sync-progress.spec.ts",
-        "web/frontend/e2e/data-sync-cross-page.spec.ts",
-        "web/frontend/e2e/data-sync-flow.spec.ts"
+        "web/frontend/e2e/data-sync-cross-page.spec.ts"
       ]
     },
     {
-      "step": 10,
-      "description": "集成 E2E 测试: 完整回测流程/策略持久化/数据同步流程",
+      "step": 4,
+      "description": "运行集成 E2E 测试验证 #100-103（backtest-full-flow.spec.ts, strategy-persist.spec.ts, data-sync-flow.spec.ts, backtest-compare.spec.ts）",
       "files": [
         "web/frontend/e2e/backtest-full-flow.spec.ts",
-        "web/frontend/e2e/strategy-persist.spec.ts"
+        "web/frontend/e2e/strategy-persist.spec.ts",
+        "web/frontend/e2e/data-sync-flow.spec.ts",
+        "web/frontend/e2e/backtest-compare.spec.ts"
       ]
     },
     {
-      "step": 11,
-      "description": "全量回归测试: 运行所有单元测试 + 全量 E2E，确认无回归",
-      "files": []
+      "step": 5,
+      "description": "修复失败的测试：补全 Mock 路由、修正 data-testid、调整超时设置",
+      "files": [
+        "web/frontend/e2e/data-sync-cross-page.spec.ts",
+        "web/frontend/e2e/backtest-full-flow.spec.ts",
+        "web/frontend/e2e/backtest-compare.spec.ts"
+      ]
+    },
+    {
+      "step": 6,
+      "description": "运行全量 E2E 回归测试确保无已通过功能回归",
+      "files": [
+        "web/frontend/e2e/backtest-history.spec.ts",
+        "web/frontend/e2e/data-management.spec.ts",
+        "web/frontend/e2e/selection-nodata.spec.ts",
+        "web/frontend/e2e/backtest.spec.ts",
+        "web/frontend/e2e/selection.spec.ts",
+        "web/frontend/e2e/web-server.spec.ts",
+        "web/frontend/e2e/navigation.spec.ts"
+      ]
     }
   ],
-  "test_strategy": "后端先行（pytest 311+ 全通过），前端构建验证（pnpm build），E2E 逐模块验证（backtest-compare → data-sync-* → integration），最终全量回归（所有 E2E spec 文件）",
+  "test_strategy": "验证优先：先运行已有测试确认通过状态，再修复失败测试。逐文件运行 6 个 E2E spec 文件验证 10 个功能，最后全量回归。",
   "tech_decisions": [
-    "POST /api/backtest/compare 而非 GET（result_ids 可能很长）",
-    "ECharts xAxis.type='time' 处理不同日期范围曲线叠加",
-    "预定义 4 色调色板 (#1890ff, #52c41a, #faad14, #ff4d4f) 区分曲线",
-    "同步进度用轮询 (2s interval) 而非 SSE（跨页面持续性更好）",
-    "SyncStatusResponse 新字段全部有默认值，保持向后兼容",
-    "文件锁 (.sync_lock) 实现进程重启后状态恢复 (#92)",
-    "勾选上限在点击对比按钮时校验（而非禁止第 5 个勾选），UX 更友好",
-    "指标高亮：max_drawdown/losing_trades 越小越好，其余越大越好"
+    "验证优先：先运行已有测试确认通过状态，再决定是否需要修改",
+    "最小修改原则：尽量不修改已有实现代码，只修复测试中的 Mock 不完整问题",
+    "Mock 路由完整性：每个 E2E 测试必须 Mock 该页面加载所需的所有 API",
+    "Selector 稳定性：优先使用 data-testid 而非 CSS class selector",
+    "所有 10 个功能的代码和测试已由上一轮 Implementer 完成，本轮重点是验证和修复"
   ]
 }
