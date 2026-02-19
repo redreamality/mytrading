@@ -152,3 +152,98 @@ class TestDataManagementIntegration:
             assert resp.status_code == 409
         finally:
             data_service.set_sync_status(False)
+
+
+# ---------------------------------------------------------------------------
+# Feature #87, #91, #92: 同步进度/错误/恢复测试
+# ---------------------------------------------------------------------------
+
+class TestSyncStatusEnhanced:
+    """Feature #87/#91/#92: 增强版同步状态 API。"""
+
+    def test_sync_status_has_stage_field(self, client):
+        """Feature #87: 响应包含 stage 字段。"""
+        data_service.set_sync_status(False)
+        resp = client.get("/api/data/sync-status")
+        data = resp.json()
+        assert "stage" in data
+
+    def test_sync_status_has_elapsed_field(self, client):
+        """Feature #87: 响应包含 elapsed_seconds 字段。"""
+        resp = client.get("/api/data/sync-status")
+        data = resp.json()
+        assert "elapsed_seconds" in data
+        assert isinstance(data["elapsed_seconds"], (int, float))
+
+    def test_sync_status_has_error_fields(self, client):
+        """Feature #91: 响应包含 error 和 failed_reason 字段。"""
+        resp = client.get("/api/data/sync-status")
+        data = resp.json()
+        assert "error" in data
+        assert "failed_reason" in data
+
+    def test_sync_status_stage_when_syncing(self, client):
+        """Feature #87: 同步中返回当前阶段。"""
+        data_service.set_sync_status(True)
+        data_service.set_sync_stage("正在同步数据...")
+        try:
+            resp = client.get("/api/data/sync-status")
+            data = resp.json()
+            assert data["is_syncing"] is True
+            assert data["stage"] == "正在同步数据..."
+        finally:
+            data_service.set_sync_status(False)
+
+    def test_sync_status_elapsed_when_syncing(self, client):
+        """Feature #87: 同步中返回已耗时。"""
+        import time
+        data_service.set_sync_status(True)
+        data_service._sync_state["start_time"] = time.time() - 5.0
+        try:
+            resp = client.get("/api/data/sync-status")
+            data = resp.json()
+            assert data["elapsed_seconds"] >= 4.0
+        finally:
+            data_service.set_sync_status(False)
+
+    def test_sync_status_error_fields_after_failure(self, client):
+        """Feature #91: 同步失败后返回错误信息。"""
+        data_service._sync_state["error"] = "Connection timeout"
+        data_service._sync_state["failed_reason"] = "网络连接失败，请检查网络设置"
+        try:
+            resp = client.get("/api/data/sync-status")
+            data = resp.json()
+            assert data["error"] == "Connection timeout"
+            assert "网络" in data["failed_reason"]
+        finally:
+            data_service._sync_state["error"] = None
+            data_service._sync_state["failed_reason"] = None
+
+    def test_sync_status_recovery_with_lock_file(
+        self, client, tmp_path, monkeypatch,
+    ):
+        """Feature #92: 文件锁存在时恢复同步状态。"""
+        lock_path = tmp_path / ".sync_lock"
+        lock_path.write_text("lock")
+        monkeypatch.setattr(
+            data_service, "_get_sync_lock_path", lambda: lock_path,
+        )
+        data_service.set_sync_status(False)
+
+        resp = client.get("/api/data/sync-status")
+        data = resp.json()
+        assert data["is_syncing"] is True
+
+    def test_classify_error_network(self):
+        """Feature #91: 网络错误分类。"""
+        result = data_service._classify_error(
+            Exception("Connection timeout"),
+        )
+        assert "网络连接失败" in result
+
+    def test_classify_error_generic(self):
+        """Feature #91: 通用错误分类。"""
+        result = data_service._classify_error(
+            Exception("Unknown error"),
+        )
+        assert "同步失败" in result

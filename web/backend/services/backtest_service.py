@@ -223,6 +223,41 @@ def _save_backtest_result(
     return result_id
 
 
+def compare_backtest_results(result_ids: list[str]) -> dict[str, Any]:
+    """获取多个回测结果用于对比。
+
+    Feature #69: 接受 2~4 个 result_id，返回每个结果的 metrics + equity_curve。
+
+    Args:
+        result_ids: 回测结果 ID 列表（2~4 个）
+
+    Returns:
+        包含 items 和 metric_keys 的字典
+
+    Raises:
+        NotFoundError: 任意 result_id 不存在
+    """
+    items = []
+    for rid in result_ids:
+        result = get_backtest_result(rid)
+        items.append({
+            "result_id": rid,
+            "strategy": result.get("strategy", ""),
+            "start_date": result.get("period", {}).get("start", ""),
+            "end_date": result.get("period", {}).get("end", ""),
+            "metrics": result.get("metrics", {}),
+            "equity_curve": result.get("equity_curve", []),
+            "params": result.get("params"),
+        })
+
+    metric_keys = [
+        "total_return", "annualized_return", "win_rate", "max_drawdown",
+        "sharpe_ratio", "total_trades", "winning_trades", "losing_trades",
+        "avg_return_per_trade", "avg_holding_days", "profit_factor",
+    ]
+    return {"items": items, "metric_keys": metric_keys}
+
+
 def get_backtest_history(
     strategy: str | None = None,
     sort_by: str = "generated_at",

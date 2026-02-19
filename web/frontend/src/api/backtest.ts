@@ -1,4 +1,4 @@
-// ABOUTME: 回测模块的前端 API 调用封装，包括策略配置获取、回测任务提交、SSE 状态订阅、历史记录查询和删除。
+// ABOUTME: 回测模块的前端 API 调用封装，包括策略配置获取、回测任务提交、SSE 状态订阅、历史记录查询、删除和对比。
 
 import type {
   StrategyConfigItem,
@@ -9,6 +9,7 @@ import type {
   BacktestHistoryResponse,
   BacktestResultDetail,
 } from '../types/backtest'
+import type { BacktestCompareResponse } from '../types/comparison'
 
 /**
  * 获取所有策略配置列表。
@@ -138,5 +139,25 @@ export async function deleteBacktestRecord(resultId: string): Promise<void> {
 export async function fetchBacktestResult(resultId: string): Promise<BacktestResultDetail> {
   const resp = await fetch(`/api/backtest/${resultId}/result`)
   if (!resp.ok) throw new Error(`获取回测结果失败: ${resp.status}`)
+  return resp.json()
+}
+
+/**
+ * 对比多个回测结果。
+ * Feature #69: POST /api/backtest/compare。
+ *
+ * @param resultIds - 回测结果 ID 列表（2~4 个）
+ * @returns 对比数据（各结果的 metrics + equity_curve）
+ * @throws Error 当请求失败时
+ */
+export async function compareBacktestResults(
+  resultIds: string[],
+): Promise<BacktestCompareResponse> {
+  const resp = await fetch('/api/backtest/compare', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ result_ids: resultIds }),
+  })
+  if (!resp.ok) throw new Error(`回测对比失败: ${resp.status}`)
   return resp.json()
 }

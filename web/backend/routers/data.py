@@ -22,7 +22,11 @@ from web.backend.services.dashboard_service import (
     read_data_status_cache,
     get_latest_trading_date,
 )
-from web.backend.services.data_service import is_syncing, start_data_sync
+from web.backend.services.data_service import (
+    get_sync_status_detail,
+    is_syncing,
+    start_data_sync,
+)
 
 router = APIRouter(prefix="/api/data", tags=["data"])
 
@@ -32,11 +36,18 @@ async def get_sync_status() -> SyncStatusResponse:
     """获取当前数据同步状态。
 
     Feature #31: 选股页面需要知道同步是否在进行中。
+    Feature #87: 返回同步阶段和已耗时信息。
+    Feature #91: 返回错误信息和失败原因。
+    Feature #92: 支持进程重启后恢复状态。
     """
-    syncing = is_syncing()
+    status = get_sync_status_detail()
     return SyncStatusResponse(
-        is_syncing=syncing,
-        message="数据同步中，请等待同步完成后再执行选股" if syncing else "",
+        is_syncing=status["is_syncing"],
+        message="数据同步中，请等待同步完成后再执行选股" if status["is_syncing"] else "",
+        stage=status.get("stage"),
+        elapsed_seconds=status.get("elapsed_seconds", 0.0),
+        error=status.get("error"),
+        failed_reason=status.get("failed_reason"),
     )
 
 

@@ -3,6 +3,9 @@
 
 Feature #82: 数据状态查询
 Feature #86: 数据同步触发
+Feature #87: 同步进度显示
+Feature #91: 网络错误信息
+Feature #92: 状态恢复
 """
 from __future__ import annotations
 
@@ -10,10 +13,27 @@ from pydantic import BaseModel
 
 
 class SyncStatusResponse(BaseModel):
-    """数据同步状态。"""
+    """数据同步状态（增强版）。
+
+    Feature #87: 新增 stage、elapsed_seconds 字段。
+    Feature #91: 新增 error、failed_reason 字段。
+    Feature #92: 支持进程重启后状态恢复。
+
+    Attributes:
+        is_syncing: 是否正在同步
+        message: 状态消息
+        stage: 当前同步阶段名称
+        elapsed_seconds: 已耗时秒数
+        error: 错误信息（同步失败时有值）
+        failed_reason: 用户友好的失败原因描述
+    """
 
     is_syncing: bool = False
     message: str = ""
+    stage: str | None = None
+    elapsed_seconds: float = 0.0
+    error: str | None = None
+    failed_reason: str | None = None
 
 
 class DataStatusItem(BaseModel):

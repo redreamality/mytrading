@@ -169,6 +169,56 @@ class BacktestMetricsDetail(BaseModel):
     profit_factor: float = 0.0
 
 
+class BacktestCompareRequest(BaseModel):
+    """POST /api/backtest/compare 请求体。
+
+    Feature #69: 接受 2~4 个回测 ID，返回对比数据。
+
+    Attributes:
+        result_ids: 回测结果 ID 列表（2~4 个）
+    """
+
+    result_ids: list[str] = Field(..., min_length=2, max_length=4)
+
+
+class BacktestCompareItem(BaseModel):
+    """对比中的单个回测结果。
+
+    Feature #69: 用于回测对比响应的单条数据。
+
+    Attributes:
+        result_id: 结果文件 ID
+        strategy: 策略名称
+        start_date: 回测开始日期
+        end_date: 回测结束日期
+        metrics: 绩效指标键值对
+        equity_curve: 权益曲线数据 [[date, value], ...]
+        params: 回测参数（可选）
+    """
+
+    result_id: str
+    strategy: str
+    start_date: str
+    end_date: str
+    metrics: dict[str, Any]
+    equity_curve: list[list[Any]]
+    params: dict[str, Any] | None = None
+
+
+class BacktestCompareResponse(BaseModel):
+    """POST /api/backtest/compare 响应。
+
+    Feature #69: 回测对比数据。
+
+    Attributes:
+        items: 各回测结果对比数据列表
+        metric_keys: 指标名称列表（用于前端生成表头）
+    """
+
+    items: list[BacktestCompareItem]
+    metric_keys: list[str]
+
+
 class BacktestResultDetail(BaseModel):
     """GET /api/backtest/{result_id}/result 响应。
 

@@ -1,10 +1,10 @@
-// ABOUTME: 回测历史记录列表组件。
-// Features: #56(历史列表), #57(策略筛选), #58(时间排序), #59(删除), #60(空列表提示), #61(损坏标记)
+// ABOUTME: 回测历史记录列表组件，支持勾选对比。
+// Features: #56(历史列表), #57(策略筛选), #58(时间排序), #59(删除), #60(空列表提示), #61(损坏标记), #72(勾选对比)
 
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Table, Select, Tag, Button, Modal, Empty, Space, message } from 'antd'
-import { DeleteOutlined, ExclamationCircleOutlined, EyeOutlined } from '@ant-design/icons'
+import { DeleteOutlined, ExclamationCircleOutlined, EyeOutlined, BarChartOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import type { BacktestHistoryItem } from '../../types/backtest'
 import { fetchBacktestHistory, deleteBacktestRecord } from '../../api/backtest'
@@ -15,16 +15,18 @@ interface BacktestHistoryListProps {
 }
 
 /**
- * Feature #56-61: 回测历史记录列表组件。
+ * Feature #56-61, #72: 回测历史记录列表组件。
  *
  * 展示历史回测记录，支持按策略筛选、按时间排序、删除（带二次确认）、
- * 空列表提示、损坏文件标记。
+ * 空列表提示、损坏文件标记、勾选对比分析。
  */
 function BacktestHistoryList({ refreshTrigger }: BacktestHistoryListProps) {
   const navigate = useNavigate()
   const [records, setRecords] = useState<BacktestHistoryItem[]>([])
   const [loading, setLoading] = useState(false)
   const [filterStrategy, setFilterStrategy] = useState<string | undefined>(undefined)
+  // Feature #72: 勾选状态
+  const [selectedIds, setSelectedIds] = useState<React.Key[]>([])
 
   // 加载历史记录
   const loadHistory = useCallback(async () => {
@@ -64,6 +66,17 @@ function BacktestHistoryList({ refreshTrigger }: BacktestHistoryListProps) {
         }
       },
     })
+  }
+
+  // Feature #72: 对比按钮点击
+  const handleCompare = () => {
+    if (selectedIds.length > 4) {
+      message.warning('最多选择 4 个回测记录进行对比')
+      return
+    }
+    if (selectedIds.length >= 2 && selectedIds.length <= 4) {
+      navigate(`/backtest/compare?ids=${selectedIds.join(',')}`)
+    }
   }
 
   // 提取唯一策略名列表（用于筛选 Select）
@@ -146,7 +159,7 @@ function BacktestHistoryList({ refreshTrigger }: BacktestHistoryListProps) {
 
   return (
     <div data-testid="backtest-history-list">
-      {/* Feature #57: 策略筛选 */}
+      {/* Feature #57: 策略筛选 + Feature #72: 对比按钮 */}
       <Space style={{ marginBottom: 16 }}>
         <span>策略筛选：</span>
         <Select
@@ -158,6 +171,15 @@ function BacktestHistoryList({ refreshTrigger }: BacktestHistoryListProps) {
           onChange={setFilterStrategy}
           options={strategyOptions}
         />
+        <Button
+          data-testid="compare-btn"
+          type="primary"
+          icon={<BarChartOutlined />}
+          disabled={selectedIds.length < 2}
+          onClick={handleCompare}
+        >
+          对比分析 ({selectedIds.length})
+        </Button>
       </Space>
 
       {/* Feature #60: 空列表提示 */}
@@ -174,6 +196,15 @@ function BacktestHistoryList({ refreshTrigger }: BacktestHistoryListProps) {
           loading={loading}
           pagination={false}
           size="small"
+          rowSelection={{
+            type: 'checkbox',
+            selectedRowKeys: selectedIds,
+            onChange: (keys) => setSelectedIds(keys),
+            getCheckboxProps: (record) => ({
+              disabled: record.is_corrupted,
+              'data-testid': `compare-checkbox-${record.result_id}`,
+            }),
+          }}
           onRow={(record) => ({
             'data-testid': `history-row-${record.result_id}`,
           } as any)}

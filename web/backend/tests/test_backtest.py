@@ -754,3 +754,128 @@ class TestBacktestResultDetail:
 
         resp = await client.get("/api/backtest/corrupted/result")
         assert resp.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Feature #69: 回测对比 API 测试
+# ---------------------------------------------------------------------------
+
+class TestBacktestCompare:
+    """Feature #69: POST /api/backtest/compare 回测结果对比。"""
+
+    @pytest.mark.asyncio
+    async def test_compare_returns_200(self, client, tmp_path, monkeypatch):
+        """对比 2 个有效 ID 返回 200。"""
+        monkeypatch.setattr(
+            backtest_service, "_get_project_root", lambda: tmp_path,
+        )
+        output_dir = tmp_path / "output" / "backtest"
+        _create_full_backtest_file(output_dir, "bbi_kdj_2024-01-01_2024-03-31")
+        _create_full_backtest_file(
+            output_dir, "big_bullish_2024-01-01_2024-06-30",
+            strategy="big_bullish",
+        )
+
+        resp = await client.post("/api/backtest/compare", json={
+            "result_ids": [
+                "bbi_kdj_2024-01-01_2024-03-31",
+                "big_bullish_2024-01-01_2024-06-30",
+            ],
+        })
+        assert resp.status_code == 200
+
+    @pytest.mark.asyncio
+    async def test_compare_response_structure(self, client, tmp_path, monkeypatch):
+        """响应包含 items 和 metric_keys。"""
+        monkeypatch.setattr(
+            backtest_service, "_get_project_root", lambda: tmp_path,
+        )
+        output_dir = tmp_path / "output" / "backtest"
+        _create_full_backtest_file(output_dir, "a_2024-01-01_2024-03-31")
+        _create_full_backtest_file(output_dir, "b_2024-01-01_2024-06-30")
+
+        resp = await client.post("/api/backtest/compare", json={
+            "result_ids": ["a_2024-01-01_2024-03-31", "b_2024-01-01_2024-06-30"],
+        })
+        data = resp.json()
+        assert "items" in data
+        assert "metric_keys" in data
+        assert len(data["items"]) == 2
+        assert "total_return" in data["metric_keys"]
+
+    @pytest.mark.asyncio
+    async def test_compare_item_has_required_fields(
+        self, client, tmp_path, monkeypatch,
+    ):
+        """每个 item 包含 result_id, strategy, metrics, equity_curve。"""
+        monkeypatch.setattr(
+            backtest_service, "_get_project_root", lambda: tmp_path,
+        )
+        output_dir = tmp_path / "output" / "backtest"
+        _create_full_backtest_file(output_dir, "a_2024-01-01_2024-03-31")
+        _create_full_backtest_file(output_dir, "b_2024-01-01_2024-06-30")
+
+        resp = await client.post("/api/backtest/compare", json={
+            "result_ids": ["a_2024-01-01_2024-03-31", "b_2024-01-01_2024-06-30"],
+        })
+        data = resp.json()
+        item = data["items"][0]
+        assert "result_id" in item
+        assert "strategy" in item
+        assert "metrics" in item
+        assert "equity_curve" in item
+        assert "start_date" in item
+        assert "end_date" in item
+
+    @pytest.mark.asyncio
+    async def test_compare_nonexistent_id_returns_404(
+        self, client, tmp_path, monkeypatch,
+    ):
+        """包含不存在的 ID 返回 404。"""
+        monkeypatch.setattr(
+            backtest_service, "_get_project_root", lambda: tmp_path,
+        )
+        output_dir = tmp_path / "output" / "backtest"
+        _create_full_backtest_file(output_dir, "a_2024-01-01_2024-03-31")
+
+        resp = await client.post("/api/backtest/compare", json={
+            "result_ids": ["a_2024-01-01_2024-03-31", "nonexistent_id"],
+        })
+        assert resp.status_code == 404
+
+    @pytest.mark.asyncio
+    async def test_compare_less_than_2_returns_422(self, client):
+        """少于 2 个 ID 返回 422。"""
+        resp = await client.post("/api/backtest/compare", json={
+            "result_ids": ["single_id"],
+        })
+        assert resp.status_code == 422
+
+    @pytest.mark.asyncio
+    async def test_compare_more_than_4_returns_422(self, client):
+        """超过 4 个 ID 返回 422。"""
+        resp = await client.post("/api/backtest/compare", json={
+            "result_ids": ["a", "b", "c", "d", "e"],
+        })
+        assert resp.status_code == 422
+
+    @pytest.mark.asyncio
+    async def test_compare_4_items(self, client, tmp_path, monkeypatch):
+        """对比 4 个结果正常返回。"""
+        monkeypatch.setattr(
+            backtest_service, "_get_project_root", lambda: tmp_path,
+        )
+        output_dir = tmp_path / "output" / "backtest"
+        for i in range(4):
+            _create_full_backtest_file(
+                output_dir, f"test_{i}_2024-01-01_2024-06-30",
+            )
+
+        resp = await client.post("/api/backtest/compare", json={
+            "result_ids": [
+                f"test_{i}_2024-01-01_2024-06-30" for i in range(4)
+            ],
+        })
+        assert resp.status_code == 200
+        data = resp.json()
+        assert len(data["items"]) == 4

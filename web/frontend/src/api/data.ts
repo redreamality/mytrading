@@ -2,10 +2,21 @@
 
 import type { DataStatusResponse, SyncTriggerResponse } from '../types/data'
 
-/** 数据同步状态响应。 */
+/** 数据同步状态响应（增强版）。
+ * Feature #87: 新增 stage、elapsed_seconds 字段。
+ * Feature #91: 新增 error、failed_reason 字段。
+ */
 export interface SyncStatusResponse {
   is_syncing: boolean
   message: string
+  /** Feature #87: 当前同步阶段名称 */
+  stage: string | null
+  /** Feature #87: 已耗时秒数 */
+  elapsed_seconds: number
+  /** Feature #91: 错误信息 */
+  error: string | null
+  /** Feature #91: 用户友好的失败原因描述 */
+  failed_reason: string | null
 }
 
 /**

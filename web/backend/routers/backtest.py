@@ -1,4 +1,4 @@
-# ABOUTME: 回测 API 路由模块，提供回测任务提交、SSE 状态推送、历史记录管理和结果详情查询等端点。
+# ABOUTME: 回测 API 路由模块，提供回测任务提交、SSE 状态推送、历史记录管理、结果详情查询和回测对比等端点。
 """回测 API 路由。
 
 Feature #49: POST /api/backtest/run 提交回测任务
@@ -6,6 +6,7 @@ Feature #50: GET /api/backtest/status/{task_id} SSE 状态推送
 Feature #56-58: GET /api/backtest/history 回测历史列表
 Feature #59: DELETE /api/backtest/{result_id} 删除回测记录
 Feature #62: GET /api/backtest/{result_id}/result 回测结果详情
+Feature #69: POST /api/backtest/compare 回测结果对比
 """
 from __future__ import annotations
 
@@ -16,12 +17,15 @@ from fastapi import APIRouter, Query
 from sse_starlette.sse import EventSourceResponse
 
 from web.backend.schemas.backtest import (
+    BacktestCompareRequest,
+    BacktestCompareResponse,
     BacktestHistoryResponse,
     BacktestHistoryItem,
     BacktestRunRequest,
     BacktestTaskResponse,
 )
 from web.backend.services.backtest_service import (
+    compare_backtest_results,
     delete_backtest_record,
     get_backtest_history,
     get_backtest_result,
@@ -52,6 +56,16 @@ async def get_history(
     )
     records = [BacktestHistoryItem(**r) for r in records_raw]
     return BacktestHistoryResponse(records=records, total=len(records))
+
+
+@router.post("/compare", response_model=BacktestCompareResponse)
+async def compare_backtest(request: BacktestCompareRequest) -> BacktestCompareResponse:
+    """Feature #69: 对比 2~4 个回测结果。
+
+    接受 2~4 个 result_id，返回每个结果的 metrics + equity_curve 用于对比展示。
+    """
+    data = compare_backtest_results(request.result_ids)
+    return BacktestCompareResponse(**data)
 
 
 @router.get("/{result_id}/result")
