@@ -281,3 +281,46 @@ cd web/frontend && pnpm exec playwright test
 - 全量后端测试通过（~327 tests）
 - 全量 E2E 测试通过（~200 tests）
 - 项目功能完全覆盖
+
+---
+
+## Implementer 自审报告 (Iteration 20)
+
+### 执行摘要
+
+本轮为验证迭代，所有 10 个功能（#87-92, #100-103）的代码和测试均由 Iteration 19 完整实现。本轮 Implementer 的职责是运行全部测试、验证通过、修复问题（如有）。
+
+### 验证结果
+
+| 验证项 | 结果 |
+|--------|------|
+| 前端构建 (pnpm build) | ✅ 通过 |
+| 后端核心测试 (tests/) | ✅ 141 passed, 8 deselected |
+| 后端 Web 测试 (web/backend/tests/) | ✅ 186 passed |
+| data-sync-progress.spec.ts (#87,#88,#90,#91,#92) | ✅ 6 passed |
+| data-sync-cross-page.spec.ts (#89) | ✅ 2 passed |
+| data-sync-flow.spec.ts (#102) | ✅ 2 passed |
+| backtest-full-flow.spec.ts (#100) | ✅ 3 passed |
+| strategy-persist.spec.ts (#101) | ✅ 3 passed |
+| backtest-compare.spec.ts (#103) | ✅ 9 passed |
+| **全量 E2E (单 worker)** | **✅ 204 passed** |
+
+### 自审检查清单
+
+- **完整性**: ✅ 10 个功能全部验证通过，无需额外代码修改
+- **质量**: ✅ Iteration 19 的实现质量良好，所有测试一次性通过
+- **YAGNI**: ✅ 本轮零代码变更，无过度工程风险
+- **测试**: ✅ 后端 327 tests + E2E 204 tests 全部通过，覆盖完整
+- **规范**: ✅ 符合项目编码约定（pnpm、uv、data-testid、ABOUTME 注释）
+
+### 并发 Flaky 测试说明
+
+全量测试在 2 workers 并发模式下有 2 个间歇性失败：
+- `selection.spec.ts:4` (Feature #20) — 单独运行通过
+- `selection-trading-day.spec.ts:78` (Feature #29) — 单独运行通过
+
+这两个测试在单 worker 模式下稳定通过（204/204），属于已有的并发竞争问题，与本轮验证的 10 个功能无关。
+
+### 修改文件
+
+**无代码修改** — 本轮为纯验证迭代，所有功能代码和测试已完备。
