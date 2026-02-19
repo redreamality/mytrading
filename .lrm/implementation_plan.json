@@ -1,22 +1,10 @@
 {
-  "plan_name": "Iteration 22 — 最终 10 个功能通过验证 (#87-92, #100-103)",
+  "plan_name": "Iteration 23 — 最终 10 个功能冲刺 (#87-92, #100-103)",
   "target_features": [87, 88, 89, 90, 91, 92, 100, 101, 102, 103],
   "steps": [
     {
       "step": 1,
-      "description": "为 10 个目标功能在 feature_list.json 中补充 test_spec（关键修复）",
-      "files": [".lrm/feature_list.json"],
-      "details": "根因是 test_spec 为空 {}，Verifier 无法判断通过条件。为每个功能添加 e2e_files、e2e_tests 和 verification 字段。"
-    },
-    {
-      "step": 2,
-      "description": "环境验证：前端构建 + 后端单元测试",
-      "files": [],
-      "details": "cd web/frontend && pnpm install && pnpm build; uv run pytest tests/ -v; uv run pytest web/backend/tests/ -v"
-    },
-    {
-      "step": 3,
-      "description": "逐文件运行 6 个 E2E 测试文件（25 tests），确认全部通过",
+      "description": "诊断阶段：运行所有 6 个目标 E2E 测试文件，记录失败项和错误信息",
       "files": [
         "web/frontend/e2e/data-sync-progress.spec.ts",
         "web/frontend/e2e/data-sync-cross-page.spec.ts",
@@ -24,39 +12,69 @@
         "web/frontend/e2e/backtest-full-flow.spec.ts",
         "web/frontend/e2e/strategy-persist.spec.ts",
         "web/frontend/e2e/backtest-compare.spec.ts"
-      ],
-      "details": "使用 --workers=1 逐一运行，避免并发干扰"
+      ]
+    },
+    {
+      "step": 2,
+      "description": "修复 #87-92 数据同步交互组：确保 DataManagementPage 的 data-testid 元素匹配、条件渲染正确、轮询逻辑无缺陷；确保 SelectionPage 和 BacktestPage 的同步禁用提示正确显示",
+      "files": [
+        "web/frontend/src/pages/DataManagementPage.tsx",
+        "web/frontend/src/pages/SelectionPage.tsx",
+        "web/frontend/src/pages/BacktestPage.tsx",
+        "web/frontend/src/api/data.ts",
+        "web/frontend/src/types/data.ts",
+        "web/backend/routers/data.py",
+        "web/backend/schemas/data.py",
+        "web/backend/services/data_service.py"
+      ]
+    },
+    {
+      "step": 3,
+      "description": "修复 #100 回测完整流程 E2E：确保 BacktestPage 有 data-testid='backtest-page'，BacktestResultPage 有 data-testid='backtest-result-page'，参数校验逻辑正确",
+      "files": [
+        "web/frontend/src/pages/BacktestPage.tsx",
+        "web/frontend/src/pages/BacktestResultPage.tsx"
+      ]
     },
     {
       "step": 4,
-      "description": "诊断和修复失败测试（如有）：补全 Mock、修复选择器、调整轮询阈值",
+      "description": "修复 #101 策略配置持久化 E2E：确保 /strategy-config 路由注册，StrategyConfigPage 正确加载和渲染策略名称",
       "files": [
-        "web/frontend/e2e/data-sync-cross-page.spec.ts",
-        "web/frontend/e2e/backtest-full-flow.spec.ts",
-        "web/frontend/e2e/backtest-compare.spec.ts",
-        "web/frontend/src/pages/BacktestResultPage.tsx"
-      ],
-      "details": "4A: 补全页面 API Mock; 4B: 移除 .catch({}), 添加 data-testid; 4C: 稳定化 Checkbox 选择器; 4D: 调整 callCount 阈值"
+        "web/frontend/src/pages/StrategyConfigPage.tsx",
+        "web/frontend/src/App.tsx"
+      ]
     },
     {
       "step": 5,
-      "description": "全量回归测试：200+ E2E 全部通过，确认无回归",
-      "files": [],
-      "details": "cd web/frontend && pnpm exec playwright test --workers=1"
+      "description": "修复 #102 数据同步流程 E2E：确保触发同步后 message.success 显示'数据同步已启动'，轮询完成显示'数据同步完成'，失败时 sync-error-alert 显示错误",
+      "files": [
+        "web/frontend/src/pages/DataManagementPage.tsx"
+      ]
     },
     {
       "step": 6,
-      "description": "确认 Verifier 可根据 test_spec 自动验证并标记通过",
-      "files": [".lrm/feature_list.json"],
-      "details": "Verifier 根据 test_spec.e2e_files 运行测试，匹配 test_spec.e2e_tests 名称，全部通过则标记 passes: true"
+      "description": "确认 #103 回测对比 E2E：backtest-compare.spec.ts 已在 Iteration 17 中 8/8 通过，确认 Verifier 能正确关联",
+      "files": [
+        "web/frontend/e2e/backtest-compare.spec.ts",
+        "web/frontend/src/pages/BacktestComparisonPage.tsx"
+      ]
+    },
+    {
+      "step": 7,
+      "description": "全量回归验证：运行完整 E2E 套件、后端单元测试、前端构建，确保无回归",
+      "files": [
+        "web/frontend/e2e/*.spec.ts",
+        "tests/*.py",
+        "web/backend/tests/*.py"
+      ]
     }
   ],
-  "test_strategy": "1) 为每个功能补充 test_spec（e2e_files + e2e_tests）; 2) 逐文件运行 6 个测试文件共 25 tests; 3) 全量回归 204+ E2E; 4) 后端单元测试 327+ tests",
+  "test_strategy": "Test-First 验证策略：所有 E2E 测试已预先编写好，先运行诊断失败项，再逐一修复。6 个 E2E spec 文件覆盖 10 个功能（24+ 测试用例）。修复后全量回归验证。",
   "tech_decisions": [
-    "补充 test_spec 是核心修复：Verifier 需要明确的验证条件才能标记功能通过",
-    "最小修改原则：所有代码和测试已在 Iteration 19 完成，本轮仅补充 test_spec + 修复测试失败（如有）",
-    "单 worker 模式运行 E2E：避免并发超时（已知的选股 API ~139s 阻塞问题）",
-    "验证优先：先运行现有测试确认状态，再决定是否需要代码修改"
-  ],
-  "root_cause_analysis": "Iteration 20-21 连续 3 次验证声称全部通过，但 feature_list.json 中 #87-92, #100-103 的 test_spec 为空 {}，Verifier 缺乏自动化验证条件，无法判断功能是否通过并标记 passes: true"
+    "不创建新文件——所有代码和测试文件已存在，仅需确认和修复",
+    "Mock API 策略——E2E 测试使用 page.route() Mock 后端，不需要真实数据",
+    "最小化修改原则——只修改让 E2E 测试通过所需的最小代码改动",
+    "保持轮询机制——不改为 SSE/WebSocket（保持现有 2s 轮询方案）",
+    "保持并发稳定性——已知并发超时为非功能缺陷，单独重跑可通过"
+  ]
 }
