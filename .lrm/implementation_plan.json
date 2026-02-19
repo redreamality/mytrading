@@ -1,72 +1,63 @@
 {
-  "plan_name": "Iteration 20 — 最终 10 个功能验证与补全 (#87-92, #100-103)",
+  "plan_name": "Iteration 21 — 最终 10 个功能完成验证 (#87-92, #100-103)",
   "target_features": [87, 88, 89, 90, 91, 92, 100, 101, 102, 103],
   "steps": [
     {
       "step": 1,
-      "description": "运行全量构建验证（pnpm build + 后端单元测试）",
+      "description": "环境验证：前端构建 + 后端单元测试",
       "files": [
         "web/frontend/package.json",
-        "web/frontend/vite.config.ts"
+        "tests/",
+        "web/backend/tests/"
       ]
     },
     {
       "step": 2,
-      "description": "运行数据同步 E2E 测试验证 #87-92 功能（data-sync-progress.spec.ts, data-sync-cross-page.spec.ts）",
+      "description": "逐文件运行目标 E2E 测试（6 个测试文件，25+ 测试用例）",
       "files": [
         "web/frontend/e2e/data-sync-progress.spec.ts",
         "web/frontend/e2e/data-sync-cross-page.spec.ts",
-        "web/frontend/src/pages/DataManagementPage.tsx",
-        "web/frontend/src/pages/SelectionPage.tsx",
-        "web/frontend/src/pages/BacktestPage.tsx"
+        "web/frontend/e2e/data-sync-flow.spec.ts",
+        "web/frontend/e2e/backtest-full-flow.spec.ts",
+        "web/frontend/e2e/strategy-persist.spec.ts",
+        "web/frontend/e2e/backtest-compare.spec.ts"
       ]
     },
     {
       "step": 3,
-      "description": "修复 data-sync-cross-page.spec.ts 可能缺失的 Mock 路由（选股页需 Mock dashboard/overview 和 strategies，回测页需 Mock strategies 和 history）",
+      "description": "修复失败测试（如有）：补全 Mock 路由、修复 Checkbox selector、修复轮询时序",
       "files": [
-        "web/frontend/e2e/data-sync-cross-page.spec.ts"
+        "web/frontend/e2e/data-sync-cross-page.spec.ts",
+        "web/frontend/e2e/backtest-compare.spec.ts",
+        "web/frontend/e2e/backtest-full-flow.spec.ts",
+        "web/frontend/src/pages/BacktestResultPage.tsx"
       ]
     },
     {
       "step": 4,
-      "description": "运行集成 E2E 测试验证 #100-103（backtest-full-flow.spec.ts, strategy-persist.spec.ts, data-sync-flow.spec.ts, backtest-compare.spec.ts）",
+      "description": "全量回归测试确保无破坏",
       "files": [
-        "web/frontend/e2e/backtest-full-flow.spec.ts",
-        "web/frontend/e2e/strategy-persist.spec.ts",
-        "web/frontend/e2e/data-sync-flow.spec.ts",
-        "web/frontend/e2e/backtest-compare.spec.ts"
+        "web/frontend/e2e/data-management.spec.ts",
+        "web/frontend/e2e/backtest.spec.ts",
+        "web/frontend/e2e/backtest-history.spec.ts",
+        "web/frontend/e2e/selection.spec.ts",
+        "web/frontend/e2e/strategy-config.spec.ts",
+        "web/frontend/e2e/web-server.spec.ts"
       ]
     },
     {
       "step": 5,
-      "description": "修复失败的测试：补全 Mock 路由、修正 data-testid、调整超时设置",
+      "description": "Verifier 标记 #87-92, #100-103 为 passes: true",
       "files": [
-        "web/frontend/e2e/data-sync-cross-page.spec.ts",
-        "web/frontend/e2e/backtest-full-flow.spec.ts",
-        "web/frontend/e2e/backtest-compare.spec.ts"
-      ]
-    },
-    {
-      "step": 6,
-      "description": "运行全量 E2E 回归测试确保无已通过功能回归",
-      "files": [
-        "web/frontend/e2e/backtest-history.spec.ts",
-        "web/frontend/e2e/data-management.spec.ts",
-        "web/frontend/e2e/selection-nodata.spec.ts",
-        "web/frontend/e2e/backtest.spec.ts",
-        "web/frontend/e2e/selection.spec.ts",
-        "web/frontend/e2e/web-server.spec.ts",
-        "web/frontend/e2e/navigation.spec.ts"
+        ".lrm/feature_list.json"
       ]
     }
   ],
-  "test_strategy": "验证优先：先运行已有测试确认通过状态，再修复失败测试。逐文件运行 6 个 E2E spec 文件验证 10 个功能，最后全量回归。",
+  "test_strategy": "先逐文件运行 6 个目标 E2E 测试文件（25+ 用例），再全量回归（200+ E2E + 327 单元测试）。使用 --workers=1 避免并发 flaky。",
   "tech_decisions": [
-    "验证优先：先运行已有测试确认通过状态，再决定是否需要修改",
-    "最小修改原则：尽量不修改已有实现代码，只修复测试中的 Mock 不完整问题",
-    "Mock 路由完整性：每个 E2E 测试必须 Mock 该页面加载所需的所有 API",
-    "Selector 稳定性：优先使用 data-testid 而非 CSS class selector",
-    "所有 10 个功能的代码和测试已由上一轮 Implementer 完成，本轮重点是验证和修复"
+    "验证优先：所有代码和测试已存在，先确认测试通过状态再决定是否修改",
+    "最小修改原则：仅修复 Mock 不完整或 selector 过时问题",
+    "单 worker 模式：避免选股 API 长耗时导致的并发超时",
+    "不修改 feature_list.json：由 Verifier 负责标记通过"
   ]
 }
