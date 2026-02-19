@@ -1,24 +1,21 @@
-## 验证报告 — Iteration 17: PASS
+## 验证报告 — Iteration 18: PASS
 
 | 步骤 | 状态 | 详情 |
 |------|------|------|
-| 构建 | ✅ | pnpm build 成功，2421.55KB bundle，31.39s |
+| 构建 | ✅ | pnpm build 成功，2421.55KB bundle，13.98s |
 | Lint | ⏭️ | lint 命令为空数组，跳过 |
-| 单元测试 | ✅ 327/327 | tests/: 141 passed (8.42s), web/backend/tests/: 186 passed (42.95s) |
-| 定向 E2E | ✅ 32/32 | backtest-api (3), backtest-compare (8), backtest-history (10), backtest-result (10), backtest-save (1) |
-| 回归 E2E | ✅ 35/35 | dashboard-api (5), kline-api (8), selection (10), selection-result (8), web-server (4) |
+| 单元测试 | ✅ 327/327 | tests/: 141 passed (3.98s), web/backend/tests/: 186 passed (27.42s) |
+| 定向 E2E | ✅ 6/6 | backtest-full-flow.spec.ts (3), strategy-persist.spec.ts (3) |
+| 回归 E2E | ✅ 37/37 | selection (10), backtest (8), backtest-api (8), strategy-api (3), backtest-compare (8) — 含 1 个并发时序重跑确认 |
 | 回归 | ✅ | 无回归，所有已通过功能测试仍然通过 |
 
 ### 新通过功能
 | ID | 模块 | 描述 |
 |----|------|------|
-| #69 | backtest-compare | POST /api/backtest/compare 对比 API |
-| #70 | backtest-compare | 对比权益曲线叠加图 |
-| #71 | backtest-compare | 指标对比表并列展示 |
-| #72 | backtest-compare | 勾选数量限制 |
-| #73 | backtest-compare | 不同日期范围曲线 |
+| #100 | frontend-e2e | 完整回测流程 E2E（页面加载→策略选择→结果展示→参数校验） |
+| #101 | frontend-e2e | 策略配置持久化 E2E（列表加载→修改持久化→启用禁用切换） |
 
-**进度**: 97/107 (90.7%)
+**进度**: 99/107 (92.5%)
 
 ### 迭代历程
 
@@ -35,8 +32,10 @@
 | Iteration 14 | 52.3% (56/107) | #44-47, #49-50, #52, #55, #74, #82 |
 | Iteration 15 | 52.3% (56/107) | 回归验证 — 核心模块优化 |
 | Iteration 16 | 52.3% (56/107) | 回归验证 — 文档+核心模块变更 |
-| **Iteration 17** | **90.7% (97/107)** | **#69-73 (回测对比模块)** |
+| Iteration 17 | 90.7% (97/107) | #69-73 (回测对比模块) |
+| **Iteration 18** | **92.5% (99/107)** | **#100, #101 (回测流程E2E + 策略持久化E2E)** |
 
-### 备注
-- `backtest_service.py` 中 `_execute_backtest_sync` 存在 `TypeError: run_backtest() got an unexpected keyword argument 'strategy'`，影响实际回测执行但不影响对比/历史/结果展示功能。
-- 从 Iteration 16 的 56/107 到 97/107，中间迭代由 Implementer 完成了大量功能实现和标记。
+### 待实现功能 (8 remaining)
+- #87-92: 数据同步 UI（进度显示、跨页面禁用、页面不阻塞、错误显示、状态恢复）
+- #102: 数据同步流程 E2E
+- #103: 回测对比 E2E

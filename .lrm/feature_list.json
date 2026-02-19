@@ -1746,7 +1746,7 @@
       "Step 4: 等待回测完成（通过 SSE mock）",
       "Step 5: 验证权益曲线图和绩效指标显示"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       62
     ],
@@ -1769,7 +1769,7 @@
       "Step 3: 刷新页面",
       "Step 4: 验证修改后的值持久化成功"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       78
     ],
