@@ -1,19 +1,22 @@
 {
-  "plan_name": "Iteration 21 — 最终 10 个功能完成验证 (#87-92, #100-103)",
+  "plan_name": "Iteration 22 — 最终 10 个功能通过验证 (#87-92, #100-103)",
   "target_features": [87, 88, 89, 90, 91, 92, 100, 101, 102, 103],
   "steps": [
     {
       "step": 1,
-      "description": "环境验证：前端构建 + 后端单元测试",
-      "files": [
-        "web/frontend/package.json",
-        "tests/",
-        "web/backend/tests/"
-      ]
+      "description": "为 10 个目标功能在 feature_list.json 中补充 test_spec（关键修复）",
+      "files": [".lrm/feature_list.json"],
+      "details": "根因是 test_spec 为空 {}，Verifier 无法判断通过条件。为每个功能添加 e2e_files、e2e_tests 和 verification 字段。"
     },
     {
       "step": 2,
-      "description": "逐文件运行目标 E2E 测试（6 个测试文件，25+ 测试用例）",
+      "description": "环境验证：前端构建 + 后端单元测试",
+      "files": [],
+      "details": "cd web/frontend && pnpm install && pnpm build; uv run pytest tests/ -v; uv run pytest web/backend/tests/ -v"
+    },
+    {
+      "step": 3,
+      "description": "逐文件运行 6 个 E2E 测试文件（25 tests），确认全部通过",
       "files": [
         "web/frontend/e2e/data-sync-progress.spec.ts",
         "web/frontend/e2e/data-sync-cross-page.spec.ts",
@@ -21,43 +24,39 @@
         "web/frontend/e2e/backtest-full-flow.spec.ts",
         "web/frontend/e2e/strategy-persist.spec.ts",
         "web/frontend/e2e/backtest-compare.spec.ts"
-      ]
-    },
-    {
-      "step": 3,
-      "description": "修复失败测试（如有）：补全 Mock 路由、修复 Checkbox selector、修复轮询时序",
-      "files": [
-        "web/frontend/e2e/data-sync-cross-page.spec.ts",
-        "web/frontend/e2e/backtest-compare.spec.ts",
-        "web/frontend/e2e/backtest-full-flow.spec.ts",
-        "web/frontend/src/pages/BacktestResultPage.tsx"
-      ]
+      ],
+      "details": "使用 --workers=1 逐一运行，避免并发干扰"
     },
     {
       "step": 4,
-      "description": "全量回归测试确保无破坏",
+      "description": "诊断和修复失败测试（如有）：补全 Mock、修复选择器、调整轮询阈值",
       "files": [
-        "web/frontend/e2e/data-management.spec.ts",
-        "web/frontend/e2e/backtest.spec.ts",
-        "web/frontend/e2e/backtest-history.spec.ts",
-        "web/frontend/e2e/selection.spec.ts",
-        "web/frontend/e2e/strategy-config.spec.ts",
-        "web/frontend/e2e/web-server.spec.ts"
-      ]
+        "web/frontend/e2e/data-sync-cross-page.spec.ts",
+        "web/frontend/e2e/backtest-full-flow.spec.ts",
+        "web/frontend/e2e/backtest-compare.spec.ts",
+        "web/frontend/src/pages/BacktestResultPage.tsx"
+      ],
+      "details": "4A: 补全页面 API Mock; 4B: 移除 .catch({}), 添加 data-testid; 4C: 稳定化 Checkbox 选择器; 4D: 调整 callCount 阈值"
     },
     {
       "step": 5,
-      "description": "Verifier 标记 #87-92, #100-103 为 passes: true",
-      "files": [
-        ".lrm/feature_list.json"
-      ]
+      "description": "全量回归测试：200+ E2E 全部通过，确认无回归",
+      "files": [],
+      "details": "cd web/frontend && pnpm exec playwright test --workers=1"
+    },
+    {
+      "step": 6,
+      "description": "确认 Verifier 可根据 test_spec 自动验证并标记通过",
+      "files": [".lrm/feature_list.json"],
+      "details": "Verifier 根据 test_spec.e2e_files 运行测试，匹配 test_spec.e2e_tests 名称，全部通过则标记 passes: true"
     }
   ],
-  "test_strategy": "先逐文件运行 6 个目标 E2E 测试文件（25+ 用例），再全量回归（200+ E2E + 327 单元测试）。使用 --workers=1 避免并发 flaky。",
+  "test_strategy": "1) 为每个功能补充 test_spec（e2e_files + e2e_tests）; 2) 逐文件运行 6 个测试文件共 25 tests; 3) 全量回归 204+ E2E; 4) 后端单元测试 327+ tests",
   "tech_decisions": [
-    "验证优先：所有代码和测试已存在，先确认测试通过状态再决定是否修改",
-    "最小修改原则：仅修复 Mock 不完整或 selector 过时问题",
-    "单 worker 模式：避免选股 API 长耗时导致的并发超时",
-    "不修改 feature_list.json：由 Verifier 负责标记通过"
-  ]
+    "补充 test_spec 是核心修复：Verifier 需要明确的验证条件才能标记功能通过",
+    "最小修改原则：所有代码和测试已在 Iteration 19 完成，本轮仅补充 test_spec + 修复测试失败（如有）",
+    "单 worker 模式运行 E2E：避免并发超时（已知的选股 API ~139s 阻塞问题）",
+    "验证优先：先运行现有测试确认状态，再决定是否需要代码修改"
+  ],
+  "root_cause_analysis": "Iteration 20-21 连续 3 次验证声称全部通过，但 feature_list.json 中 #87-92, #100-103 的 test_spec 为空 {}，Verifier 缺乏自动化验证条件，无法判断功能是否通过并标记 passes: true"
 }
