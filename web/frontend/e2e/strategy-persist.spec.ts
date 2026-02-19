@@ -17,6 +17,7 @@ const MOCK_STRATEGIES_TOGGLED = [
   { name: 'big_bullish', description: '大阳线策略', enabled: true, params: { min_pct: 0.05 } },
 ]
 
+/** bbi_kdj 策略的参数 schema mock，用于参数编辑器渲染 InputNumber 控件 */
 const MOCK_SCHEMA_BBI_KDJ = {
   name: 'bbi_kdj',
   params: [

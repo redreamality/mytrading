@@ -39,6 +39,7 @@ const MOCK_RESULT = {
   params: { initial_capital: 100000, max_positions: 5, position_size: 0.2, holding_days: 5 },
 }
 
+/** 设置回测流程所需的所有 API mock（策略列表、sync-status、历史记录、结果详情） */
 function setupMocks(page: any) {
   return Promise.all([
     // Mock 策略列表
