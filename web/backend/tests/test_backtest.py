@@ -1,3 +1,4 @@
+# ABOUTME: 回测 API 单元测试，覆盖提交/SSE/重复提交/同步阻断/历史列表/删除/损坏文件/结果详情/对比功能。
 """回测 API 单元测试。
 
 Feature #49: POST /api/backtest/run 提交回测任务返回 task_id
@@ -8,6 +9,7 @@ Feature #56-58: 回测历史列表 (GET /api/backtest/history)
 Feature #59: 删除回测记录 (DELETE /api/backtest/{result_id})
 Feature #61: 损坏 JSON 文件标记
 Feature #62: 回测结果详情 (GET /api/backtest/{result_id}/result)
+Feature #69: 回测结果对比 (POST /api/backtest/compare)
 """
 from __future__ import annotations
 
