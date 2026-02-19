@@ -1,55 +1,47 @@
-# Documentation Report — Iteration 21 (最终验证)
+# Documentation Report — Iteration 22
 
 ## 变更范围
 
-本轮 Iteration 21 的核心目标是验证 10 个功能（#87-92, #100-103）全部通过测试，达到 107/107 (100%)。
+本轮 Iteration 22 的核心目标是为 10 个功能（#87-92, #100-103）补充 `test_spec` 字段，使 Verifier 能够自动验证。
 
-涉及的源代码变更文件：
-- `src/mytrading/indicators/kdj.py` — KDJ 计算从 Python for 循环重构为 `scipy.signal.lfilter` 向量化实现 + ABOUTME 注释
-- `src/mytrading/market_data/scheduler.py` — 将 `_force_disable_proxies()` 提取到 `network` 模块，改为 import
-- `src/mytrading/market_data/network.py` — 新模块，网络工具（代理禁用等共享函数）
-- `src/mytrading/strategies/base.py` — 新增 `precompute_signals()` 方法，支持策略信号预计算优化
-- `交易策略.md` — 大幅补充入场点、过滤条件、止损/止盈/仓位/成本模型的详细规格
-
-另外还包含：
-- `.lrm/implementation_plan.md` — 追加 Iteration 21 Implementer 自审报告
+涉及文件：
+- `.lrm/feature_list.json` — 为 10 个功能补充 test_spec（e2e_files、e2e_tests、verification）
+- `.lrm/implementation_plan.md` — Iteration 22 实施计划 + Implementer 自审报告
 - `implementation_plan.json` — 已删除（过期的早期计划文件）
+- `src/mytrading/indicators/kdj.py` — KDJ 向量化实现（lfilter）+ ABOUTME + docstring 更新
+- `src/mytrading/market_data/scheduler.py` — 将 `_force_disable_proxies` 提取到 network 模块
+- `src/mytrading/strategies/base.py` — 新增 `precompute_signals()` 方法
+- `交易策略.md` — 补充入场点/过滤条件/止损/止盈/仓位/成本模型详细规格
 
-## 代码级文档（审查确认）
+## 代码级文档
 
-以下文件已在提交时自带完整文档，本轮审查确认依然完备：
+以下源代码文件的文档状态审查确认完备，无需额外修改：
 
-- [x] `kdj.py`: ABOUTME 注释 ✅（含 lfilter 描述）；`compute_kdj` docstring 包含 lfilter 向量化 EMA 递推公式说明 ✅；内联注释详解 IIR 滤波器参数 (b=[1/3], a=[1,-2/3]) 和 x[0]=150 初始值技巧 ✅；类型注解完整 ✅
-- [x] `scheduler.py`: ABOUTME 注释 ✅；重构为 `from mytrading.market_data.network import _force_disable_proxies`，有 section 注释说明 ✅；无新增函数，无需新增 docstring
-- [x] `network.py`: ABOUTME 注释 ✅；`_force_disable_proxies()` 有完整中文 docstring（说明目的和清理的环境变量）✅；类型注解完整 ✅
-- [x] `base.py`: ABOUTME 注释 ✅（含 precompute_signals 描述）；新增 `precompute_signals()` 有完整 Google style docstring（Parameters/Returns 含类型和说明）✅；类型注解 `dict[str, list[date]] | None` ✅
+- [x] `kdj.py`: ABOUTME 注释 ✅ | `compute_kdj` docstring 含 lfilter 向量化 EMA 递推公式说明 ✅ | 内联注释详解 IIR 滤波器参数 (b=[1/3], a=[1,-2/3]) 和 x[0]=150 初始值技巧 ✅ | 类型注解完整 ✅
+- [x] `scheduler.py`: ABOUTME 注释 ✅ | 重构为 import _force_disable_proxies ✅ | 无新增函数 ✅
+- [x] `base.py`: ABOUTME 注释（含 precompute_signals 描述）✅ | 新增 `precompute_signals()` 有完整 Google style docstring (Parameters/Returns) ✅ | 类型注解 `dict[str, list[date]] | None` ✅
 
-## 项目级文档（审查确认）
+## 项目级文档
 
-- [x] `docs/indicators.md`: L72-73 已包含 KDJ lfilter 向量化说明，与代码变更一致 ✅
-- [x] `docs/strategies.md`: L51 已包含 `precompute_signals` 方法说明，与代码变更一致 ✅
-- [x] `docs/backtest.md`: 已包含信号预计算性能优化章节 ✅
-- [x] `交易策略.md`: 本轮已大幅更新 — 补全入场点（收盘价买入+滑点+整手取整）、过滤条件（涨跌幅+振幅）、6 种止损条件（价格/时间/S1/开盘价/均线/组合）、固定比例止盈、凯利公式仓位管理、A 股成本模型（佣金+印花税+过户费+滑点）✅
-- [x] `README.md`: 无需更新 — 本轮变更为内部实现优化（KDJ 向量化、函数提取、预计算接口）和验证，不影响用户可见功能和 API
+- [x] `docs/indicators.md`: L72-73 已包含 KDJ lfilter 向量化实现说明 ✅
+- [x] `docs/strategies.md`: L51 已包含 `precompute_signals` 方法说明 ✅
+- [x] `交易策略.md`: 已从 TODO 占位符升级为完整的可编码规格 — 入场点（收盘价买入+滑点+整手取整）、过滤条件（涨跌幅+振幅）、6 种止损条件、固定比例止盈、凯利公式仓位、A 股成本模型 ✅
+- [x] `README.md`: 无需更新 — 本轮变更为内部优化和 test_spec 补充，不影响用户可见功能
 - [ ] `CHANGELOG.md`: 项目无此文件，跳过
 
-## 文档覆盖率统计
+## 文档覆盖率
 
 | 维度 | 覆盖率 | 说明 |
 |------|--------|------|
-| ABOUTME 注释 | 4/4 (100%) | 所有变更/新增的 .py 文件均已有 ABOUTME |
+| ABOUTME 注释 | 3/3 (100%) | 所有变更的 .py 文件均已有 ABOUTME |
 | 函数 docstring | 100% | 新增/修改的公共方法均有 Google style docstring |
-| 类型注解 | 100% | Python type hints 完整（含 `dict[str, list[date]] \| None`） |
-| 内联注释 | 100% | kdj.py lfilter 参数和初始值技巧有详细注释 |
-| README 更新 | — | 本轮无需更新（内部优化+验证） |
-| 专题文档 | ✅ | docs/ 下 indicators/strategies/backtest 三个文档均已同步 |
-| 交易策略文档 | ✅ | 交易策略.md 已全面补充可编码规格 |
+| 类型注解 | 100% | Python type hints 完整 |
+| 内联注释 | 100% | kdj.py lfilter 参数有详细注释 |
+| 专题文档 | ✅ | docs/ 下 indicators/strategies 已同步 |
 
 ## 备注
 
-1. **本轮无实质性文档变更需求**：四个变更/新增的 Python 文件在提交时已自带完整的 ABOUTME 注释、docstring、类型注解和内联注释
-2. **项目文档已同步**：docs/ 目录下的 indicators.md、strategies.md 和 backtest.md 已反映 lfilter、precompute_signals 和信号预计算的变更
-3. **交易策略.md 已从 TODO 占位符升级为完整的可编码规格文档**：覆盖入场、过滤、止损、止盈、仓位和成本模型
-4. **Iteration 21 为验证迭代**：所有 10 个功能（#87-92, #100-103）25 个 E2E 测试 + 204 全量 E2E 全部通过，无代码修改
-5. **新增 network.py 模块**：从 scheduler.py 提取的网络工具函数，已有完整文档
-6. **结论**：经复查确认文档完备，无需额外的代码文档修改
+1. **本轮核心变更为 test_spec 补充**：feature_list.json 中 10 个功能的 test_spec 从空 `{}` 补充为完整验证条件。此文件不属于文档范围（不修改）。
+2. **源代码变更来自前序迭代**：kdj.py 向量化、scheduler.py 重构、base.py precompute_signals 的文档在前序迭代已完善，本轮复查确认依然完备。
+3. **交易策略.md 已大幅更新**：从粗略的 TODO 列表升级为详细的可编码规格文档。
+4. **结论**：经复查确认所有变更文件的代码级和项目级文档均已完备，无需额外文档修改。本轮仅更新 doc_report.md 反映 Iteration 22 的变更范围。
