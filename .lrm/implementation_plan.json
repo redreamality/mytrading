@@ -1,97 +1,115 @@
 {
-  "plan_name": "Iteration 17: 回测完整链 + 数据管理基础 + 集成测试 + E2E 闭环",
-  "target_features": [48, 51, 53, 54, 56, 57, 58, 59, 60, 61, 83, 84, 85, 86, 93, 94, 95, 96, 97, 98, 99, 104],
+  "plan_name": "Iteration 18 — 回测结果展示 + 策略配置完整链",
+  "target_features": [62, 63, 64, 65, 66, 67, 68, 75, 76, 77, 78, 79, 80, 81],
   "steps": [
     {
       "step": 0,
-      "description": "诊断阶段：运行所有现有测试，记录失败原因和具体错误",
-      "files": []
+      "description": "诊断：运行所有目标 E2E 测试，记录失败列表和具体原因",
+      "files": [
+        "web/frontend/e2e/backtest-result.spec.ts",
+        "web/frontend/e2e/strategy-config.spec.ts",
+        "web/frontend/e2e/strategy-schema.spec.ts",
+        "web/frontend/e2e/strategy-validation.spec.ts",
+        "web/frontend/e2e/strategy-toast.spec.ts",
+        "web/frontend/e2e/strategy-task-warning.spec.ts"
+      ]
     },
     {
       "step": 1,
-      "description": "修复回测高级参数面板 (#48)：审查 AdvancedParamsPanel.tsx 的 data-testid、schema 加载逻辑",
+      "description": "修复 #62 绩效指标卡片：确认 MetricsCards 包含全部 11 个指标，data-testid 匹配",
       "files": [
-        "web/frontend/src/components/backtest/AdvancedParamsPanel.tsx",
-        "web/frontend/e2e/backtest-advanced.spec.ts"
+        "web/frontend/src/components/backtest/MetricsCards.tsx",
+        "web/frontend/src/pages/BacktestResultPage.tsx"
       ]
     },
     {
       "step": 2,
-      "description": "修复回测执行 Spinner + 计时器 (#51)：确保 BacktestProgress 组件 data-testid 和 SSE 处理",
+      "description": "修复 #63 权益曲线图：确认 ECharts 渲染、容器尺寸、data-testid",
       "files": [
-        "web/frontend/src/pages/BacktestPage.tsx",
-        "web/frontend/e2e/backtest-execution.spec.ts"
+        "web/frontend/src/components/backtest/EquityCurveChart.tsx"
       ]
     },
     {
       "step": 3,
-      "description": "修复回测结果自动保存 (#53)：验证 _save_backtest_result() 和 SSE completed 事件",
+      "description": "修复 #64 回撤曲线图：确认前端回撤计算逻辑和时间轴对齐",
       "files": [
-        "web/backend/services/backtest_service.py",
-        "web/frontend/e2e/backtest-save.spec.ts"
+        "web/frontend/src/components/backtest/DrawdownChart.tsx"
       ]
     },
     {
       "step": 4,
-      "description": "修复策略参数临时覆盖 (#54)：确保 strategy_params 正确传递",
+      "description": "修复 #65 月度热力图：确认年月矩阵渲染和颜色规则",
       "files": [
-        "web/frontend/src/components/backtest/AdvancedParamsPanel.tsx",
-        "web/frontend/src/pages/BacktestPage.tsx",
-        "web/frontend/e2e/backtest-advanced.spec.ts"
+        "web/frontend/src/components/backtest/MonthlyHeatmap.tsx"
       ]
     },
     {
       "step": 5,
-      "description": "修复回测历史模块 (#56-61)：审查 BacktestHistoryList data-testid 和 API mock",
+      "description": "修复 #66 交易明细表：确认排序和筛选功能、data-testid",
       "files": [
-        "web/frontend/src/components/backtest/BacktestHistoryList.tsx",
-        "web/backend/services/backtest_service.py",
-        "web/backend/routers/backtest.py",
-        "web/frontend/e2e/backtest-history.spec.ts"
+        "web/frontend/src/components/backtest/TradeTable.tsx"
       ]
     },
     {
       "step": 6,
-      "description": "修复数据管理基础 (#83-86, #93)：确保页面 data-testid 和卡片布局",
+      "description": "修复 #67 无交易提示 + #68 网格布局颜色：条件渲染、CSS Grid、颜色规则",
       "files": [
-        "web/frontend/src/pages/DataManagementPage.tsx",
-        "web/backend/routers/data.py",
-        "web/backend/services/data_service.py",
-        "web/frontend/e2e/data-management.spec.ts",
-        "web/frontend/e2e/data-status-api.spec.ts"
+        "web/frontend/src/pages/BacktestResultPage.tsx",
+        "web/frontend/src/components/backtest/MetricsCards.tsx"
       ]
     },
     {
       "step": 7,
-      "description": "确认后端集成测试 (#94-98)：审查并补充缺失的测试场景",
+      "description": "修复 #75 策略卡片展示：确认页面容器、卡片 data-testid、开关状态",
       "files": [
-        "web/backend/tests/test_dashboard.py",
-        "web/backend/tests/test_selection.py",
-        "web/backend/tests/test_backtest.py",
-        "web/backend/tests/test_strategy.py",
-        "web/backend/tests/test_data.py"
+        "web/frontend/src/pages/StrategyConfigPage.tsx",
+        "web/frontend/src/components/strategy/StrategyCard.tsx"
       ]
     },
     {
       "step": 8,
-      "description": "确认前端 E2E 流程测试 (#99, #104)：运行 selection-full-flow 和 navigation",
+      "description": "修复 #76 Schema API：确认后端类型推断正确、响应格式匹配",
       "files": [
-        "web/frontend/e2e/selection-full-flow.spec.ts",
-        "web/frontend/e2e/navigation.spec.ts"
+        "web/backend/services/strategy_service.py",
+        "web/backend/routers/strategy.py",
+        "web/backend/schemas/strategy.py"
       ]
     },
     {
       "step": 9,
-      "description": "全量构建和回归测试：pnpm build + pytest + 全量 E2E",
-      "files": []
+      "description": "修复 #77 参数渲染 + #78 保存更新：编辑面板展开、控件渲染、PUT API 调用",
+      "files": [
+        "web/frontend/src/components/strategy/StrategyParamEditor.tsx",
+        "web/frontend/src/components/strategy/StrategyCard.tsx",
+        "web/frontend/src/api/strategy.ts"
+      ]
+    },
+    {
+      "step": 10,
+      "description": "修复 #79 参数校验 + #80 Toast + #81 任务警告：范围校验、成功提示、sync-status 联动",
+      "files": [
+        "web/frontend/src/components/strategy/StrategyParamEditor.tsx",
+        "web/frontend/src/components/strategy/StrategyCard.tsx",
+        "web/frontend/src/pages/StrategyConfigPage.tsx"
+      ]
+    },
+    {
+      "step": 11,
+      "description": "构建验证 + 全量回归：pnpm build、pytest、全部 E2E 测试",
+      "files": [
+        "web/frontend/package.json",
+        "web/backend/tests/test_strategy.py",
+        "web/backend/tests/test_backtest.py"
+      ]
     }
   ],
-  "test_strategy": "诊断优先策略：先运行所有现有测试确定失败原因，再按依赖链顺序修复（#48→#54, #53→#56-61），最后全量回归。后端使用 httpx.AsyncClient + ASGITransport，E2E 使用 Playwright mock API。",
+  "test_strategy": "诊断优先：先运行全部 28 个目标 E2E 测试记录失败原因 → 后端 API 测试确认 → 按依赖链逐个修复（#62→#67/#68, #63→#64, #75→#78→#80, #76→#77→#79）→ 全量 E2E 回归验证无退步",
   "tech_decisions": [
-    "诊断优先：先运行测试了解失败原因，避免盲目重写",
-    "最小改动原则：代码已大部分实现，只修复 data-testid 不匹配、逻辑 bug 等小问题",
-    "Mock API 一致性：E2E 测试中 mock 的 API 响应格式必须与后端实际响应一致",
-    "SSE 测试稳定性：回测执行的 SSE mock 需确保 EventSource 格式正确",
-    "依赖链修复顺序：先修复 #48/#53 这两个大阻塞点，解除 30+ 下游功能"
+    "诊断优先，先运行测试了解失败原因再修复",
+    "最小改动原则，代码已大部分实现，只修复 data-testid 不匹配和逻辑 bug",
+    "Mock API 响应格式必须与后端实际响应一致",
+    "ECharts 图表需要确保容器有足够尺寸，使用 waitForSelector 等待 canvas 渲染",
+    "schema 类型推断依赖 configs/strategies.json 中默认值的 Python 类型",
+    "Ant Design Switch/InputNumber 的 data-testid 需放在正确的 DOM 层级"
   ]
 }
