@@ -1486,7 +1486,13 @@
     "passes": false,
     "depends_on": [
       86
-    ]
+    ],
+    "test_spec": {
+      "e2e_files": ["web/frontend/e2e/data-sync-progress.spec.ts"],
+      "e2e_tests": ["同步中显示进度信息", "同步中按钮禁用"],
+      "unit_tests": [],
+      "verification": "E2E 验证 sync-progress 容器可见 + sync-stage 文本 + sync-elapsed 可见 + start-sync-btn 禁用"
+    }
   },
   {
     "id": 88,
@@ -1503,7 +1509,13 @@
     "passes": false,
     "depends_on": [
       86
-    ]
+    ],
+    "test_spec": {
+      "e2e_files": ["web/frontend/e2e/data-sync-progress.spec.ts"],
+      "e2e_tests": ["同步完成后显示成功提示"],
+      "unit_tests": [],
+      "verification": "E2E 验证同步完成后出现「数据同步完成」提示"
+    }
   },
   {
     "id": 89,
@@ -1523,7 +1535,13 @@
       86,
       24,
       49
-    ]
+    ],
+    "test_spec": {
+      "e2e_files": ["web/frontend/e2e/data-sync-cross-page.spec.ts"],
+      "e2e_tests": ["同步期间选股页面执行按钮禁用", "同步期间回测页面执行按钮禁用"],
+      "unit_tests": [],
+      "verification": "E2E 验证同步中访问 /selection 时 run-selection-button 禁用 + 访问 /backtest 时 run-backtest-btn 禁用"
+    }
   },
   {
     "id": 90,
@@ -1540,7 +1558,13 @@
     "passes": false,
     "depends_on": [
       86
-    ]
+    ],
+    "test_spec": {
+      "e2e_files": ["web/frontend/e2e/data-sync-progress.spec.ts"],
+      "e2e_tests": ["同步中可以导航到其他页面"],
+      "unit_tests": [],
+      "verification": "E2E 验证同步进行中时导航到 /dashboard 成功"
+    }
   },
   {
     "id": 91,
@@ -1557,7 +1581,13 @@
     "passes": false,
     "depends_on": [
       86
-    ]
+    ],
+    "test_spec": {
+      "e2e_files": ["web/frontend/e2e/data-sync-progress.spec.ts"],
+      "e2e_tests": ["同步失败后显示错误提示"],
+      "unit_tests": [],
+      "verification": "E2E 验证 sync-error-alert 可见且含「网络连接失败」文本"
+    }
   },
   {
     "id": 92,
@@ -1575,7 +1605,13 @@
     "passes": false,
     "depends_on": [
       86
-    ]
+    ],
+    "test_spec": {
+      "e2e_files": ["web/frontend/e2e/data-sync-progress.spec.ts"],
+      "e2e_tests": ["页面加载时恢复同步中的状态"],
+      "unit_tests": [],
+      "verification": "E2E 验证页面加载时如果 sync-status 返回同步中，按钮禁用 + 进度显示"
+    }
   },
   {
     "id": 93,
@@ -1713,7 +1749,13 @@
     "passes": false,
     "depends_on": [
       62
-    ]
+    ],
+    "test_spec": {
+      "e2e_files": ["web/frontend/e2e/backtest-full-flow.spec.ts"],
+      "e2e_tests": ["回测页面可见并有策略选择", "回测结果页面展示指标和图表", "参数校验拦截无效输入"],
+      "unit_tests": [],
+      "verification": "E2E 验证完整回测流程：页面加载→策略选择→结果展示→参数校验"
+    }
   },
   {
     "id": 101,
@@ -1730,7 +1772,13 @@
     "passes": false,
     "depends_on": [
       78
-    ]
+    ],
+    "test_spec": {
+      "e2e_files": ["web/frontend/e2e/strategy-persist.spec.ts"],
+      "e2e_tests": ["策略配置页面加载策略列表", "修改策略参数后刷新页面验证持久化", "禁用策略后刷新验证"],
+      "unit_tests": [],
+      "verification": "E2E 验证策略列表加载 + 修改后刷新持久化 + 启用/禁用状态切换"
+    }
   },
   {
     "id": 102,
@@ -1748,7 +1796,13 @@
     "passes": false,
     "depends_on": [
       86
-    ]
+    ],
+    "test_spec": {
+      "e2e_files": ["web/frontend/e2e/data-sync-flow.spec.ts"],
+      "e2e_tests": ["完整同步流程：点击→进度→完成", "同步失败显示错误"],
+      "unit_tests": [],
+      "verification": "E2E 验证端到端同步流程：点击→进度→完成提示 + 失败错误显示"
+    }
   },
   {
     "id": 103,
@@ -1765,7 +1819,13 @@
     "passes": false,
     "depends_on": [
       69
-    ]
+    ],
+    "test_spec": {
+      "e2e_files": ["web/frontend/e2e/backtest-compare.spec.ts"],
+      "e2e_tests": ["对比页面加载成功", "权益曲线叠加图可见", "指标对比表可见且包含 11 行", "最优值高亮", "不同日期范围的曲线都渲染", "返回按钮导航到回测页面"],
+      "unit_tests": [],
+      "verification": "E2E 验证回测对比页面：加载→曲线图→指标表(11行)→最优值高亮→返回导航"
+    }
   },
   {
     "id": 104,
