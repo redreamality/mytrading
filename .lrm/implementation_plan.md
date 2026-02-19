@@ -1,268 +1,231 @@
-# 实施计划：Iteration 24 — 最终冲刺 (#87-92, #100-103)
+# 实施计划：Iteration 25 — 最终 8 功能收尾 (#87-92, #102, #103)
 
 ## 概述
 
-**当前进度**：97/107 (91%)
-**目标**：97/107 → 107/107 (100%)
+**当前进度**：99/107 (93%)
+**目标**：99/107 → 107/107 (100%)
 
-剩余 10 个功能分为两组：
-- **数据同步交互组** (#87-92)：前端数据管理页面的同步进度、自动刷新、跨页面禁用、非阻塞 UI、错误显示、状态恢复
-- **E2E 集成测试组** (#100-103)：完整回测流程、策略配置持久化、数据同步流程、回测对比
+剩余 8 个功能：
+- **数据同步 UI 组** (#87-92)：前端数据管理页面的同步进度、自动刷新、跨页面禁用、非阻塞 UI、错误显示、状态恢复
+- **E2E 集成测试组** (#102, #103)：数据同步流程 E2E、回测对比 E2E
 
-## 关键背景（来自 Iteration 23 的教训）
+## 关键背景
 
-### 上一轮的情况
+### 代码实现状况
 
-Iteration 23 已经完成了完整的代码实现和 E2E 测试编写，Implementer 的自审报告确认所有 25 个目标 E2E 测试均通过。但 **Reviewer 给出了 FAIL 判定**，原因是：
+**所有代码和 E2E 测试文件已完整存在**。这些功能在 Iteration 23-24 中已实现，但因 Reviewer 的 CRITICAL 问题（6 个文件未提交 + E2E 测试质量问题）导致流水线没有进入 Verifier 阶段，功能未被标记为 PASS。
 
-1. **CRITICAL (C1)**: 6 个文件变更未提交到 git
-   - `src/mytrading/indicators/kdj.py` — KDJ lfilter 向量化重构
-   - `src/mytrading/market_data/scheduler.py` — 代理禁用函数提取
-   - `src/mytrading/strategies/base.py` — 修复 precompute_signals 基类缺失 bug
-   - `src/mytrading/market_data/network.py` — 新文件（代理禁用）
-   - `交易策略.md` — 文档更新
-   - `implementation_plan.json` — 已删除的旧文件
+Iteration 24 的 Implementer 已修复了所有 Reviewer 发现的问题：
+- ✅ 6 个未提交文件已提交（commit: `fix: add precompute_signals to StrategyBase, vectorize KDJ, extract network module`）
+- ✅ `backtest-full-flow.spec.ts` 的 `.catch(() => {})` 已移除（commit: `fix: remove .catch swallowing assertions, enhance strategy persist E2E tests`）
+- ✅ `strategy-persist.spec.ts` 已增强真实用户操作验证
 
-2. **WARNING (W3)**: `backtest-full-flow.spec.ts` 中 `.catch(() => {})` 吞掉断言 — Feature #100 核心测试可能永远通过
-3. **WARNING**: `strategy-persist.spec.ts` 缺少真实用户操作，无法验证"持久化"功能
+### Verifier 验证状况
 
-### Verifier 未运行
+#100 和 #101 已在 Iteration 18 的 Verifier 中标记为 PASS。但 #87-92、#102、#103 从未被 Verifier 验证过，因为前几轮 Reviewer 一直 FAIL。
 
-由于 Reviewer 判定 FAIL，流水线未进入 Verifier 阶段。因此这 10 个功能在 `feature_list.json` 中仍然是 `passes: false`。
+### 本轮策略
 
-### 本轮需要做的事情
-
-1. **提交未提交的代码** — 解决 C1
-2. **修复 E2E 测试质量问题** — 解决 W3（backtest-full-flow.spec.ts 的 .catch 吞掉断言）
-3. **增强 strategy-persist.spec.ts** — 添加真实用户操作验证持久化
-4. **运行全量验证** — 确保所有测试通过
+本轮的核心工作是**验证驱动**（不是实现驱动）。代码已完备，只需：
+1. 确认所有 E2E 测试通过
+2. 如有测试失败，做最小修复
+3. 确保构建和单元测试不回归
 
 ## 功能清单
 
-| ID  | 模块 | 描述 | 依赖 | E2E 文件 |
-|-----|------|------|------|----------|
-| #87 | data-management | 同步进度显示（阶段+耗时+按钮禁用） | #86✓ | data-sync-progress.spec.ts |
-| #88 | data-management | 同步完成后自动刷新数据卡片 | #86✓ | data-sync-progress.spec.ts |
-| #89 | data-management | 同步期间选股/回测按钮禁用 | #86✓,#24✓,#49✓ | data-sync-cross-page.spec.ts |
-| #90 | data-management | 同步期间不阻塞 UI | #86✓ | data-sync-progress.spec.ts |
-| #91 | data-management | 同步失败显示错误信息 | #86✓ | data-sync-progress.spec.ts |
-| #92 | data-management | 关闭重开后恢复同步状态 | #86✓ | data-sync-progress.spec.ts |
-| #100 | frontend-e2e | 完整回测流程 E2E | #62✓ | backtest-full-flow.spec.ts |
-| #101 | frontend-e2e | 策略配置持久化 E2E | #78✓ | strategy-persist.spec.ts |
-| #102 | frontend-e2e | 数据同步流程 E2E | #86✓ | data-sync-flow.spec.ts |
-| #103 | frontend-e2e | 回测对比 E2E | #69✓ | backtest-compare.spec.ts |
+| ID  | 模块 | 描述 | 依赖 | E2E 文件 | 测试数 |
+|-----|------|------|------|----------|--------|
+| #87 | data-management | 同步进度显示（阶段+耗时+按钮禁用） | #86✓ | data-sync-progress.spec.ts | 2 |
+| #88 | data-management | 同步完成后自动刷新数据卡片 | #86✓ | data-sync-progress.spec.ts | 1 |
+| #89 | data-management | 同步期间选股/回测按钮禁用 | #86✓,#24✓,#49✓ | data-sync-cross-page.spec.ts | 2 |
+| #90 | data-management | 同步期间不阻塞 UI | #86✓ | data-sync-progress.spec.ts | 1 |
+| #91 | data-management | 同步失败显示错误信息 | #86✓ | data-sync-progress.spec.ts | 1 |
+| #92 | data-management | 关闭重开后恢复同步状态 | #86✓ | data-sync-progress.spec.ts | 1 |
+| #102 | frontend-e2e | 数据同步流程 E2E | #86✓ | data-sync-flow.spec.ts | 2 |
+| #103 | frontend-e2e | 回测对比 E2E | #69✓ | backtest-compare.spec.ts | 6 |
 
-## 当前代码分析
+**E2E 文件-功能映射**：
+- `data-sync-progress.spec.ts` (228 行, 6 tests) → #87, #88, #90, #91, #92
+- `data-sync-cross-page.spec.ts` (53 行, 2 tests) → #89
+- `data-sync-flow.spec.ts` (145 行, 2 tests) → #102
+- `backtest-compare.spec.ts` (237 行, 9 tests) → #103 (与 #69-73 共用)
 
-### 已有实现（代码完备）
+## 已有代码和测试清单
 
-1. **DataManagementPage.tsx** — 完整实现 #87-92：
-   - `data-testid="sync-progress"` 进度容器 ✓
-   - `data-testid="sync-stage"` 阶段显示 ✓
-   - `data-testid="sync-elapsed"` 耗时显示 ✓
-   - `data-testid="start-sync-btn"` 按钮禁用 ✓
-   - `data-testid="sync-error-alert"` 错误提示 ✓
-   - 2s 轮询 + 自动刷新 + 状态恢复 ✓
+### 前端页面（已完成）
 
-2. **SelectionPage.tsx** — `sync-in-progress-alert` + `run-selection-button` 禁用 ✓
-3. **BacktestPage.tsx** — `sync-disabled-tip` + `run-backtest-btn` 禁用 ✓
-4. **后端 data_service.py** — sync-status API、错误分类、文件锁恢复 ✓
+| 文件 | 行数 | 关键 data-testid | 验证功能 |
+|------|------|-----------------|---------|
+| DataManagementPage.tsx | 192 | sync-progress, sync-stage, sync-elapsed, start-sync-btn, sync-error-alert | #87,#88,#90,#91,#92 |
+| SelectionPage.tsx | 434 | sync-in-progress-alert, run-selection-button | #89 |
+| BacktestPage.tsx | 486 | sync-disabled-tip, run-backtest-btn | #89 |
+| BacktestComparePage.tsx | 97 | comparison-page, comparison-equity-chart, comparison-metrics-table | #103 |
 
-### 需要修复的问题
+### 后端 API（已完成）
 
-| 文件 | 问题 | 严重程度 |
-|------|------|---------|
-| Git 工作区 | 6 个文件未提交（含 base.py bug fix） | P0 |
-| `backtest-full-flow.spec.ts:95-101` | `.catch(() => {})` 吞掉断言，测试永远通过 | P1 |
-| `strategy-persist.spec.ts:36-94` | 缺少真实用户操作，无法验证持久化 | P1 |
+| 文件 | 行数 | API 端点 | 验证功能 |
+|------|------|---------|---------|
+| data.py (routers) | 92 | GET /api/data/sync-status, POST /api/data/sync, GET /api/data/status | #87-92 |
+| data_service.py | 192 | sync 状态管理、后台异步任务、错误分类 | #87-92 |
+| backtest.py (routers) | 118 | POST /api/backtest/compare | #103 |
+| backtest_service.py | 392 | compare_results 对比逻辑 | #103 |
+
+### E2E 测试（已完成）
+
+| 文件 | 行数 | 测试数 | 验证功能 |
+|------|------|--------|---------|
+| data-sync-progress.spec.ts | 228 | 6 | #87,#88,#90,#91,#92 |
+| data-sync-cross-page.spec.ts | 53 | 2 | #89 |
+| data-sync-flow.spec.ts | 145 | 2 | #102 |
+| backtest-compare.spec.ts | 237 | 9 | #103 (6 tests for #103 specifically) |
 
 ## 实施步骤
 
-### Step 1: 提交未提交的代码（解决 C1）
+### Step 1: 确认 Git 状态干净
 
-**目标**：将工作区的 6 个文件变更正式提交到 git。
+**目标**：确保所有代码已提交，工作区无影响功能验证的未提交变更。
 
 **操作**：
 ```bash
-git add src/mytrading/indicators/kdj.py
-git add src/mytrading/market_data/scheduler.py
-git add src/mytrading/strategies/base.py
-git add src/mytrading/market_data/network.py
-git add "交易策略.md"
-git rm implementation_plan.json  # 如果还在跟踪的话
-git commit -m "fix: add precompute_signals to StrategyBase, vectorize KDJ, extract network module"
+git status
+git diff --stat
 ```
 
-**文件清单**：
-- `src/mytrading/indicators/kdj.py` — KDJ lfilter 向量化重构
-- `src/mytrading/market_data/scheduler.py` — `_force_disable_proxies` 提取到 network.py
-- `src/mytrading/strategies/base.py` — 添加 `precompute_signals()` 基类默认方法
-- `src/mytrading/market_data/network.py` — 新文件
-- `交易策略.md` — 文档补全
-- `implementation_plan.json` — 删除旧文件
+**判断**：
+- 如果只有 `.lrm/implementation_plan.md` 等计划文件有变更，可以忽略
+- 如果有前端/后端源码的未提交变更，需要先提交
 
-### Step 2: 修复 `backtest-full-flow.spec.ts` 的 `.catch` 问题（解决 W3）
+### Step 2: 运行前端构建
 
-**文件**：`web/frontend/e2e/backtest-full-flow.spec.ts`
-
-**问题**：第 95-101 行的测试用 `.catch(() => {})` 吞掉了断言错误，导致测试永远通过，不能真正验证 Feature #100 的核心功能。
-
-**修复方案**：
-1. 移除 `.catch(() => {})` 包装
-2. 确保回测结果页面有正确的 `data-testid="backtest-result-page"` 属性
-3. 如果 BacktestResultPage 没有这个 testid，需要添加
-4. 验证 `"总收益率"` 文本确实在页面上显示
-
-**需要检查和可能修改的文件**：
-- `web/frontend/e2e/backtest-full-flow.spec.ts` — 移除 .catch，修复断言
-- `web/frontend/src/pages/BacktestResultPage.tsx` — 确保 `data-testid="backtest-result-page"` 存在
-
-**修复后的测试代码应类似**：
-```typescript
-test('回测结果页面展示指标和图表', async ({ page }) => {
-  await setupMocks(page)
-  await page.goto(`/backtest/result/${MOCK_RESULT.result_id}`)
-
-  // 验证结果页面加载
-  await expect(page.locator('[data-testid="backtest-result-page"]')).toBeVisible({ timeout: 5000 })
-
-  // 验证指标卡片显示
-  await expect(page.getByText('总收益率')).toBeVisible({ timeout: 5000 })
-})
-```
-
-**关键注意**：移除 .catch 后，如果 BacktestResultPage 没有 `data-testid="backtest-result-page"`，需要添加。检查步骤：
-1. 读取 `web/frontend/src/pages/BacktestResultPage.tsx`
-2. 查找根容器是否有 `data-testid="backtest-result-page"`
-3. 如果没有，在根 div 上添加此属性
-4. 确认 Mock 的 `/api/backtest/*/result` 路由正确匹配 result_id
-
-### Step 3: 增强 `strategy-persist.spec.ts` 的持久化验证
-
-**文件**：`web/frontend/e2e/strategy-persist.spec.ts`
-
-**问题**：测试只是加载页面和刷新，没有真正执行"修改参数→保存→刷新→验证"的用户操作流。
-
-**修复方案**：
-增强第二个和第三个测试，加入真实的用户交互。
-
-**测试 "修改策略参数后刷新页面验证持久化" 应有的流程**：
-1. 加载页面，验证 bbi_kdj 显示
-2. 找到 bbi_kdj 策略的编辑入口（可能是卡片上的按钮）
-3. Mock PUT `/api/strategies/bbi_kdj` 返回成功
-4. 触发某种修改操作（如点击编辑按钮、修改参数等）
-5. 等待 PUT 请求发送（使用 `page.waitForRequest`）
-6. 刷新页面（此时 GET 返回更新后的数据 MOCK_STRATEGIES_UPDATED）
-7. 验证更新后的数据正确显示（如 period=30）
-
-**测试 "禁用策略后刷新验证" 应有的流程**：
-1. 加载页面
-2. 找到 big_bullish 的启用/禁用 Switch
-3. 点击 Switch 切换状态
-4. Mock PUT 返回成功（使用 `page.waitForRequest` 确认 PUT 发送）
-5. 刷新页面（GET 返回更新后数据 MOCK_STRATEGIES_TOGGLED）
-6. 验证 Switch 状态反映更新后的值
-
-**需要检查和可能修改的文件**：
-- `web/frontend/e2e/strategy-persist.spec.ts` — 增强测试
-- `web/frontend/src/pages/StrategyConfigPage.tsx` — 确认 data-testid 属性
-- `web/frontend/src/components/strategy/StrategyCard.tsx` — 确认编辑/保存按钮的 testid
-
-**关键 data-testid 需要确认**：
-- `[data-testid="strategy-card-bbi_kdj"]` — 策略卡片
-- `[data-testid="edit-params-btn-bbi_kdj"]` — 编辑按钮
-- `[data-testid="enable-switch-bbi_kdj"]` 或类似 — 启用/禁用 Switch
-- `[data-testid="save-params-btn-bbi_kdj"]` — 保存按钮
-- `[data-testid="param-input-period"]` — 参数输入框
-
-### Step 4: 验证所有目标 E2E 测试通过
-
-**操作**：运行所有 6 个目标 E2E spec 文件
-```bash
-cd web/frontend && pnpm exec playwright test \
-  e2e/data-sync-progress.spec.ts \
-  e2e/data-sync-cross-page.spec.ts \
-  e2e/data-sync-flow.spec.ts \
-  e2e/backtest-full-flow.spec.ts \
-  e2e/strategy-persist.spec.ts \
-  e2e/backtest-compare.spec.ts
-```
-
-**预期结果**：25+ 个测试全部通过
-
-### Step 5: 确保构建通过
+**目标**：确认前端构建通过。
 
 ```bash
 cd web/frontend && pnpm install && pnpm build
 ```
 
-### Step 6: 运行全量单元测试
+**预期**：构建成功，bundle ~950KB
+
+### Step 3: 运行全量单元测试
 
 ```bash
 uv run pytest tests/ -v
 uv run pytest web/backend/tests/ -v
 ```
 
-### Step 7: 全量 E2E 回归测试
+**预期**：tests/ 141 passed, web/backend/tests/ 63+ passed，无回归
+
+### Step 4: 运行目标 E2E 测试
+
+**目标**：验证 8 个功能的 E2E 测试全部通过。
+
+```bash
+cd web/frontend && pnpm exec playwright test \
+  e2e/data-sync-progress.spec.ts \
+  e2e/data-sync-cross-page.spec.ts \
+  e2e/data-sync-flow.spec.ts \
+  e2e/backtest-compare.spec.ts
+```
+
+**预期结果**：
+- data-sync-progress.spec.ts: 6/6 passed → 覆盖 #87, #88, #90, #91, #92
+- data-sync-cross-page.spec.ts: 2/2 passed → 覆盖 #89
+- data-sync-flow.spec.ts: 2/2 passed → 覆盖 #102
+- backtest-compare.spec.ts: 9/9 passed → 覆盖 #103
+
+**如果测试失败**：
+分析失败原因，做最小修复。可能的失败原因和修复方案：
+
+| 可能原因 | 修复方案 |
+|---------|---------|
+| 端口 18066 被旧进程占用 | 终止旧进程后重试 |
+| API mock 路由不匹配 | 检查 E2E 中的 route 路径是否与后端一致 |
+| data-testid 属性缺失 | 在对应组件中添加 data-testid |
+| 前端 antd 组件选择器变化 | 更新测试中的 CSS 选择器 |
+| 轮询超时 | 增加 timeout 或调整 mock 响应时序 |
+
+### Step 5: 运行全量 E2E 回归测试
 
 ```bash
 cd web/frontend && pnpm exec playwright test
 ```
 
-**已知预期**：selection-trading-day.spec.ts 的 #29 测试可能因选股 API 并发超时而超时，这是预存在的已知问题，不影响功能验证。
+**已知预期**：
+- selection-trading-day.spec.ts 的 #29 测试可能因选股 API 并发超时而超时（已知问题）
+- 并发运行时部分测试可能因共享服务器超时（非功能缺陷，单独重跑通过即可）
+
+### Step 6: 如有失败，修复并重新验证
+
+如果 Step 4 或 Step 5 有非已知原因的失败：
+1. 分析失败日志
+2. 做最小修复（优先修 E2E 测试，不改后端/前端业务代码）
+3. 重新运行失败的测试
+4. 确认修复不引入回归
 
 ## TDD 测试策略
 
-本轮的核心工作是 **Test-Fix** 策略：
-1. 提交已有代码
-2. 修复测试质量问题（.catch 吞掉断言、缺少真实用户操作）
-3. 运行测试验证
-4. 如有失败则修复前端代码使其通过
+本轮为**验证收尾轮**，不需要写新测试。核心工作：
+1. 运行已有 E2E 测试
+2. 如有失败则诊断修复
+3. 全量回归确认无新问题
 
 ## 编码规范检查清单
 
-- [ ] 修改交互细节后有对应 E2E 测试验证（已有）
-- [ ] Python 文件使用 `from __future__ import annotations`
-- [ ] TypeScript 组件使用 `data-testid` 属性便于 E2E 测试
-- [ ] 函数签名有类型标注
-- [ ] 中文注释和提示文本
-- [ ] 文件行数合理（单文件不超过 300 行）
-- [ ] snake_case (Python) / camelCase (TypeScript)
-- [ ] 不引入新的 npm/pypi 依赖
+- [x] 所有前端组件使用 data-testid 属性（已验证）
+- [x] E2E 测试覆盖所有功能验证点（已验证）
+- [x] 中文注释和提示文本（已验证）
+- [x] 文件行数合理（已验证）
+- [x] 不引入新 npm/pypi 依赖
+- [ ] 如有修复，遵循 snake_case (Python) / camelCase (TypeScript)
+- [ ] 如有修复，交互细节变更需有 E2E 覆盖
 
 ## i18n
 
-本项目不使用 i18n，中文文本硬编码。关键文本与 E2E 预期匹配表：
+本项目不使用 i18n。关键文本与 E2E 预期匹配：
 
-| 文本 | 位置 | E2E 验证文件 |
-|------|------|-------------|
+| 文本 | 位置 | E2E 文件 |
+|------|------|---------|
+| `"正在同步数据"` | DataManagementPage sync-stage | data-sync-progress.spec.ts |
 | `"数据同步完成"` | DataManagementPage message.success | data-sync-progress.spec.ts, data-sync-flow.spec.ts |
 | `"数据同步已启动"` | DataManagementPage message.success | data-sync-flow.spec.ts |
-| `"网络连接失败"` | sync-error-alert description | data-sync-progress.spec.ts, data-sync-flow.spec.ts |
-| `"总收益率"` | BacktestResultPage 指标标签 | backtest-full-flow.spec.ts |
+| `"网络连接失败"` | sync-error-alert | data-sync-progress.spec.ts, data-sync-flow.spec.ts |
+| `"数据同步中，请等待同步完成后再执行选股"` | SelectionPage sync-in-progress-alert | data-sync-cross-page.spec.ts |
 
 ## 回归风险评估
 
+### 风险等级：低
+
+本轮不新增任何功能代码。可能的修复范围仅限于 E2E 测试文件。
+
 ### 可能受影响的已有功能
 
-| 功能组 | 风险原因 | 回归测试 |
-|--------|---------|---------|
-| #44-55 回测 | 修复 backtest-full-flow.spec.ts 可能涉及 BacktestResultPage | backtest.spec.ts, backtest-api.spec.ts |
-| #74-81 策略配置 | 增强 strategy-persist.spec.ts 可能涉及 StrategyConfigPage | strategy-config.spec.ts |
-| #69-73 回测对比 | backtest-compare.spec.ts 已包含 #103 验证 | backtest-compare.spec.ts |
-| #83-92 数据管理 | 提交 network.py 新文件 | data-sync-*.spec.ts |
-| 核心策略/指标 | 提交 KDJ 向量化和 base.py bug fix | tests/ 单元测试 |
+| 功能组 | 风险 | 回归测试 |
+|--------|------|---------|
+| #1-13 (Web 服务+仪表板) | 无（不修改相关代码） | web-server.spec.ts, dashboard-api.spec.ts |
+| #20-33 (选股模块) | 极低（只涉及 sync 禁用检查） | selection.spec.ts |
+| #44-55 (回测模块) | 极低（只涉及 sync 禁用检查） | backtest.spec.ts |
+| #69-73 (回测对比) | 低（共用 backtest-compare.spec.ts） | backtest-compare.spec.ts |
+| #74-81 (策略配置) | 无（不修改相关代码） | strategy-config.spec.ts |
 
 ### 需要回归验证的关键测试
 
 - 全量后端单元测试（`tests/` + `web/backend/tests/`）
 - 全量 E2E 测试（`web/frontend/e2e/`）
-- 特别关注：backtest-*.spec.ts, strategy-*.spec.ts, data-*.spec.ts
+- 特别关注：data-sync-*.spec.ts, backtest-compare.spec.ts
 
 ## 技术决策
 
-1. **优先提交代码**：解决 Reviewer 的 CRITICAL 问题
-2. **修复测试质量而非新增测试**：移除 .catch 让断言生效、补充真实用户操作
-3. **最小化修改原则**：只修改让 E2E 测试正确通过的最小代码
-4. **保持现有架构**：不改动轮询、Mock 策略等基础设施
-5. **可能需要 import 调整**：如果 `kdj.py` 的函数内部 import 被要求改为顶部，可移动（解决 W1）
+1. **验证优先**：本轮核心是运行测试确认通过，而非写新代码
+2. **最小修复原则**：如有测试失败，优先修 E2E 测试（mock/选择器/超时），不改业务代码
+3. **保持现有架构**：不改动轮询机制、Mock 策略、组件结构等
+4. **已知并发问题容忍**：选股 API 并发超时是预存在问题，单独重跑通过即可确认
+5. **端口冲突处理**：如果 18066 端口被占用，先终止旧进程再重试
+
+## 成功标准
+
+| 指标 | 预期 |
+|------|------|
+| 前端构建 | ✓ 通过 |
+| 单元测试 | 204/204 通过（tests/ 141 + web/backend/tests/ 63） |
+| 目标 E2E | 19/19 通过（4 个 spec 文件） |
+| 全量 E2E | ≥195/200 通过（已知并发超时除外） |
+| feature_list.json | 107/107 通过 (100%) |

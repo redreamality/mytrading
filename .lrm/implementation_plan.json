@@ -1,78 +1,54 @@
 {
-  "plan_name": "Iteration 24 — 最终冲刺：提交代码 + 修复测试质量 (#87-92, #100-103)",
-  "target_features": [87, 88, 89, 90, 91, 92, 100, 101, 102, 103],
+  "plan_name": "Iteration 25 — 最终 8 功能收尾 (#87-92, #102, #103)",
+  "target_features": [87, 88, 89, 90, 91, 92, 102, 103],
   "steps": [
     {
       "step": 1,
-      "description": "提交未提交的代码（解决 Reviewer C1）：git add + commit 6个文件（kdj.py向量化、scheduler.py重构、base.py bug fix、network.py新文件、交易策略.md、删除旧implementation_plan.json）",
-      "files": [
-        "src/mytrading/indicators/kdj.py",
-        "src/mytrading/market_data/scheduler.py",
-        "src/mytrading/strategies/base.py",
-        "src/mytrading/market_data/network.py",
-        "交易策略.md",
-        "implementation_plan.json"
-      ]
+      "description": "确认 Git 状态干净，无影响功能验证的未提交源码变更",
+      "files": []
     },
     {
       "step": 2,
-      "description": "修复 backtest-full-flow.spec.ts 测试质量（解决 W3）：移除 .catch(() => {}) 让断言生效，确保 BacktestResultPage 有 data-testid='backtest-result-page'",
-      "files": [
-        "web/frontend/e2e/backtest-full-flow.spec.ts",
-        "web/frontend/src/pages/BacktestResultPage.tsx"
-      ]
+      "description": "运行前端构建，确认 pnpm build 通过",
+      "files": ["web/frontend/package.json", "web/frontend/vite.config.ts"]
     },
     {
       "step": 3,
-      "description": "增强 strategy-persist.spec.ts 持久化验证：添加真实用户操作（点击编辑/Switch + Mock PUT + 刷新验证），确认 StrategyCard 的 data-testid",
-      "files": [
-        "web/frontend/e2e/strategy-persist.spec.ts",
-        "web/frontend/src/pages/StrategyConfigPage.tsx",
-        "web/frontend/src/components/strategy/StrategyCard.tsx"
-      ]
+      "description": "运行全量单元测试（tests/ + web/backend/tests/），确认无回归",
+      "files": ["tests/", "web/backend/tests/"]
     },
     {
       "step": 4,
-      "description": "运行6个目标E2E spec文件验证所有25+测试通过：data-sync-progress/cross-page/flow、backtest-full-flow、strategy-persist、backtest-compare",
+      "description": "运行目标 E2E 测试（4 个 spec 文件，19 个测试），验证 #87-92, #102, #103",
       "files": [
         "web/frontend/e2e/data-sync-progress.spec.ts",
         "web/frontend/e2e/data-sync-cross-page.spec.ts",
         "web/frontend/e2e/data-sync-flow.spec.ts",
-        "web/frontend/e2e/backtest-full-flow.spec.ts",
-        "web/frontend/e2e/strategy-persist.spec.ts",
         "web/frontend/e2e/backtest-compare.spec.ts"
       ]
     },
     {
       "step": 5,
-      "description": "确保前端构建通过：pnpm install + pnpm build",
-      "files": [
-        "web/frontend/package.json",
-        "web/frontend/vite.config.ts"
-      ]
+      "description": "运行全量 E2E 回归测试，确认已通过功能无回归",
+      "files": ["web/frontend/e2e/"]
     },
     {
       "step": 6,
-      "description": "运行全量单元测试：uv run pytest tests/ -v + uv run pytest web/backend/tests/ -v",
+      "description": "如有非已知原因失败，做最小修复并重新验证",
       "files": [
-        "tests/*.py",
-        "web/backend/tests/*.py"
-      ]
-    },
-    {
-      "step": 7,
-      "description": "全量E2E回归验证：运行完整Playwright套件确保无回归（已知selection并发超时为预存在问题）",
-      "files": [
-        "web/frontend/e2e/*.spec.ts"
+        "web/frontend/src/pages/DataManagementPage.tsx",
+        "web/frontend/src/pages/SelectionPage.tsx",
+        "web/frontend/src/pages/BacktestPage.tsx",
+        "web/frontend/src/pages/BacktestComparePage.tsx"
       ]
     }
   ],
-  "test_strategy": "Test-Fix 策略：先提交已有代码，再修复E2E测试质量问题（.catch吞掉断言、缺少真实用户操作），运行验证，如有失败则修复前端代码。6个spec文件覆盖10个功能25+测试用例。",
+  "test_strategy": "验证收尾轮：运行已有 E2E 测试确认 8 个功能通过，如有失败做最小修复，全量回归确认无新问题",
   "tech_decisions": [
-    "优先提交代码——解决Reviewer的CRITICAL问题（6个文件未提交，含base.py关键bug fix）",
-    "修复测试质量——移除backtest-full-flow.spec.ts的.catch(() => {})让断言真正生效",
-    "增强持久化测试——strategy-persist.spec.ts添加真实用户操作（编辑/Switch/保存）",
-    "最小化修改原则——只修改让E2E测试正确通过的最小代码改动",
-    "保持现有架构——不改动轮询机制、Mock策略等基础设施"
+    "验证优先：本轮核心是运行测试确认通过，而非写新代码",
+    "最小修复原则：如有测试失败，优先修 E2E 测试，不改业务代码",
+    "保持现有架构：不改动轮询机制、Mock 策略、组件结构",
+    "已知并发问题容忍：选股 API 并发超时是预存在问题，单独重跑通过即可",
+    "端口冲突处理：如果 18066 端口被占用，先终止旧进程再重试"
   ]
 }
