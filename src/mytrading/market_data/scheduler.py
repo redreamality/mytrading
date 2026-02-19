@@ -25,7 +25,6 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-import os
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
@@ -38,20 +37,7 @@ from mytrading.market_data.provenance import ProvenanceStore, utc_now_iso
 
 # ==================== Network Optimization ====================
 
-def _force_disable_proxies() -> None:
-    """Force disable proxies to ensure direct network access.
-
-    Many libraries (requests, httpx, urllib3) read HTTP_PROXY environment variables.
-    Clear these to avoid proxy-related failures.
-    """
-    for key in (
-        "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
-        "http_proxy", "https_proxy", "all_proxy", "no_proxy",
-    ):
-        os.environ.pop(key, None)
-    os.environ["NO_PROXY"] = "*"
-    os.environ["no_proxy"] = "*"
-
+from mytrading.market_data.network import _force_disable_proxies
 
 # Apply on module load
 _force_disable_proxies()

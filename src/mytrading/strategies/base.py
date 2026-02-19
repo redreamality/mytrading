@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 from abc import ABC, abstractmethod
+from datetime import date
 from typing import TYPE_CHECKING, Any
 
 import pandas as pd
@@ -95,6 +96,32 @@ class StrategyBase(ABC):
             所需的最小数据长度
         """
         return getattr(self, "max_window", 60) + 20
+
+    def precompute_signals(
+        self,
+        data: dict[str, pd.DataFrame],
+        trading_days: list[date],
+    ) -> dict[str, list[date]] | None:
+        """
+        预计算所有股票在所有交易日的信号（可选优化）
+
+        子类可覆盖此方法，一次性计算所有指标并返回信号表，
+        避免逐日重复计算。返回 None 表示不支持预计算，
+        引擎将 fallback 到逐日 select()。
+
+        Parameters
+        ----------
+        data : dict[str, pd.DataFrame]
+            股票代码到 K 线数据的映射
+        trading_days : list[date]
+            回测期间的交易日列表
+
+        Returns
+        -------
+        dict[str, list[date]] | None
+            股票代码到触发信号日期列表的映射，None 表示不支持预计算
+        """
+        return None
 
     def select(self, date: pd.Timestamp, data: dict[str, pd.DataFrame]) -> list[str]:
         """
