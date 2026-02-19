@@ -92,12 +92,10 @@ test.describe('Feature #100: 完整回测流程 E2E', () => {
     await page.goto(`/backtest/result/${MOCK_RESULT.result_id}`)
 
     // 验证结果页面加载
-    await expect(page.locator('[data-testid="backtest-result-page"]')).toBeVisible({ timeout: 5000 }).catch(() => {
-      // 如果没有 data-testid，验证页面内容
-    })
+    await expect(page.locator('[data-testid="backtest-result-page"]')).toBeVisible({ timeout: 5000 })
 
     // 验证指标卡片显示
-    await expect(page.getByText('总收益率')).toBeVisible({ timeout: 5000 }).catch(() => {})
+    await expect(page.getByText('总收益率')).toBeVisible({ timeout: 5000 })
   })
 
   test('参数校验拦截无效输入', async ({ page }) => {
