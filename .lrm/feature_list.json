@@ -26,7 +26,9 @@
       "Step 3: 验证 http://127.0.0.1:8080 可访问"
     ],
     "passes": true,
-    "depends_on": [1]
+    "depends_on": [
+      1
+    ]
   },
   {
     "id": 3,
@@ -40,7 +42,9 @@
       "Step 3: 验证未自动打开浏览器"
     ],
     "passes": true,
-    "depends_on": [1]
+    "depends_on": [
+      1
+    ]
   },
   {
     "id": 4,
@@ -55,7 +59,9 @@
       "Step 4: 验证进程以非零退出码退出"
     ],
     "passes": true,
-    "depends_on": [1]
+    "depends_on": [
+      1
+    ]
   },
   {
     "id": 5,
@@ -70,7 +76,9 @@
       "Step 4: 验证端口释放，可重新启动"
     ],
     "passes": true,
-    "depends_on": [1]
+    "depends_on": [
+      1
+    ]
   },
   {
     "id": 6,
@@ -86,7 +94,9 @@
       "Step 5: 验证提供同步数据入口按钮"
     ],
     "passes": true,
-    "depends_on": [1]
+    "depends_on": [
+      1
+    ]
   },
   {
     "id": 7,
@@ -101,7 +111,9 @@
       "Step 4: 验证静态资源（JS/CSS）正确加载"
     ],
     "passes": true,
-    "depends_on": [1]
+    "depends_on": [
+      1
+    ]
   },
   {
     "id": 8,
@@ -115,7 +127,9 @@
       "Step 3: 验证响应头包含 Content-Encoding: gzip"
     ],
     "passes": true,
-    "depends_on": [1]
+    "depends_on": [
+      1
+    ]
   },
   {
     "id": 9,
@@ -131,7 +145,9 @@
       "Step 5: 验证日志包含响应状态码和耗时"
     ],
     "passes": true,
-    "depends_on": [1]
+    "depends_on": [
+      1
+    ]
   },
   {
     "id": 10,
@@ -146,7 +162,9 @@
       "Step 4: 验证数据状态与 data/meta/data_status.json 一致"
     ],
     "passes": true,
-    "depends_on": [1]
+    "depends_on": [
+      1
+    ]
   },
   {
     "id": 11,
@@ -161,7 +179,9 @@
       "Step 4: 验证包含已启用策略数 / 总策略数"
     ],
     "passes": true,
-    "depends_on": [1]
+    "depends_on": [
+      1
+    ]
   },
   {
     "id": 12,
@@ -176,7 +196,9 @@
       "Step 4: 验证字段包含选股日期、策略名、选出股票数"
     ],
     "passes": true,
-    "depends_on": [1]
+    "depends_on": [
+      1
+    ]
   },
   {
     "id": 13,
@@ -191,7 +213,9 @@
       "Step 4: 验证字段包含策略名、总收益率、日期范围"
     ],
     "passes": true,
-    "depends_on": [1]
+    "depends_on": [
+      1
+    ]
   },
   {
     "id": 14,
@@ -206,7 +230,9 @@
       "Step 4: 验证警告条包含 '立即同步' 快捷按钮"
     ],
     "passes": true,
-    "depends_on": [10]
+    "depends_on": [
+      10
+    ]
   },
   {
     "id": 15,
@@ -223,7 +249,9 @@
       "Step 6: 验证提供 '同步数据' 按钮"
     ],
     "passes": true,
-    "depends_on": [10]
+    "depends_on": [
+      10
+    ]
   },
   {
     "id": 16,
@@ -238,7 +266,9 @@
       "Step 4: 验证 data/meta/data_status.json 文件已被创建"
     ],
     "passes": true,
-    "depends_on": [10]
+    "depends_on": [
+      10
+    ]
   },
   {
     "id": 17,
@@ -252,7 +282,9 @@
       "Step 3: 验证页面完全加载时间 < 3 秒"
     ],
     "passes": true,
-    "depends_on": [10]
+    "depends_on": [
+      10
+    ]
   },
   {
     "id": 18,
@@ -267,7 +299,9 @@
       "Step 4: 验证卡片有边框或阴影区分"
     ],
     "passes": true,
-    "depends_on": [10]
+    "depends_on": [
+      10
+    ]
   },
   {
     "id": 19,
@@ -282,7 +316,9 @@
       "Step 4: 验证 '立即同步' 按钮可点击且样式突出"
     ],
     "passes": true,
-    "depends_on": [14]
+    "depends_on": [
+      14
+    ]
   },
   {
     "id": 20,
@@ -298,7 +334,9 @@
       "Step 5: 验证 enabled=false 的策略（super_b1）默认未选中"
     ],
     "passes": true,
-    "depends_on": [1]
+    "depends_on": [
+      1
+    ]
   },
   {
     "id": 21,
@@ -312,7 +350,10 @@
       "Step 3: 验证默认值为 GET /api/dashboard/overview 返回的 latest_trading_date"
     ],
     "passes": true,
-    "depends_on": [10, 20]
+    "depends_on": [
+      10,
+      20
+    ]
   },
   {
     "id": 22,
@@ -327,7 +368,9 @@
       "Step 4: 验证默认值为前复权"
     ],
     "passes": true,
-    "depends_on": [20]
+    "depends_on": [
+      20
+    ]
   },
   {
     "id": 23,
@@ -342,7 +385,9 @@
       "Step 4: 验证按钮不可点击"
     ],
     "passes": true,
-    "depends_on": [20]
+    "depends_on": [
+      20
+    ]
   },
   {
     "id": 24,
@@ -357,7 +402,9 @@
       "Step 4: 验证 stocks 中每只股票包含 code、name、close、change_pct"
     ],
     "passes": true,
-    "depends_on": [1]
+    "depends_on": [
+      1
+    ]
   },
   {
     "id": 25,
@@ -372,7 +419,9 @@
       "Step 4: 验证选股完成后 spinner 消失"
     ],
     "passes": true,
-    "depends_on": [24]
+    "depends_on": [
+      24
+    ]
   },
   {
     "id": 26,
@@ -387,7 +436,9 @@
       "Step 4: 验证不会发送重复请求"
     ],
     "passes": true,
-    "depends_on": [24]
+    "depends_on": [
+      24
+    ]
   },
   {
     "id": 27,
@@ -402,7 +453,9 @@
       "Step 4: 验证文件包含 strategy、date、picks、total_stocks、elapsed_seconds、created_at 字段"
     ],
     "passes": true,
-    "depends_on": [24]
+    "depends_on": [
+      24
+    ]
   },
   {
     "id": 28,
@@ -417,7 +470,9 @@
       "Step 4: 验证新文件保留"
     ],
     "passes": true,
-    "depends_on": [27]
+    "depends_on": [
+      27
+    ]
   },
   {
     "id": 29,
@@ -432,7 +487,9 @@
       "Step 4: 验证界面显示 Toast 提示告知日期回退"
     ],
     "passes": true,
-    "depends_on": [24]
+    "depends_on": [
+      24
+    ]
   },
   {
     "id": 30,
@@ -447,7 +504,9 @@
       "Step 4: 验证提示包含跳转到数据管理页面的链接"
     ],
     "passes": true,
-    "depends_on": [20]
+    "depends_on": [
+      20
+    ]
   },
   {
     "id": 31,
@@ -462,7 +521,9 @@
       "Step 4: 验证显示提示 '数据同步中，请等待同步完成后再执行选股'"
     ],
     "passes": true,
-    "depends_on": [24]
+    "depends_on": [
+      24
+    ]
   },
   {
     "id": 32,
@@ -477,7 +538,9 @@
       "Step 4: 验证每条记录包含 strategy、date、stock_count 等摘要信息"
     ],
     "passes": true,
-    "depends_on": [27]
+    "depends_on": [
+      27
+    ]
   },
   {
     "id": 33,
@@ -491,7 +554,9 @@
       "Step 3: 验证响应包含完整选股结果（策略、日期、股票列表）"
     ],
     "passes": true,
-    "depends_on": [27]
+    "depends_on": [
+      27
+    ]
   },
   {
     "id": 34,
@@ -506,7 +571,9 @@
       "Step 4: 验证每组显示该策略选出的股票数量汇总统计"
     ],
     "passes": true,
-    "depends_on": [24]
+    "depends_on": [
+      24
+    ]
   },
   {
     "id": 35,
@@ -522,7 +589,9 @@
       "Step 5: 验证显示涨跌幅百分比"
     ],
     "passes": true,
-    "depends_on": [34]
+    "depends_on": [
+      34
+    ]
   },
   {
     "id": 36,
@@ -538,7 +607,9 @@
       "Step 5: 再次点击验证面板收起"
     ],
     "passes": true,
-    "depends_on": [34]
+    "depends_on": [
+      34
+    ]
   },
   {
     "id": 37,
@@ -553,7 +624,9 @@
       "Step 4: 验证图表支持 hover 查看具体数值"
     ],
     "passes": true,
-    "depends_on": [36]
+    "depends_on": [
+      36
+    ]
   },
   {
     "id": 38,
@@ -568,7 +641,9 @@
       "Step 4: 验证 hover 信号标注时显示信号日期信息"
     ],
     "passes": true,
-    "depends_on": [37]
+    "depends_on": [
+      37
+    ]
   },
   {
     "id": 39,
@@ -584,7 +659,9 @@
       "Step 5: 验证指标数据长度与 K 线数据一致"
     ],
     "passes": true,
-    "depends_on": [1]
+    "depends_on": [
+      1
+    ]
   },
   {
     "id": 40,
@@ -598,7 +675,9 @@
       "Step 3: 验证无空白页面或 JS 报错"
     ],
     "passes": true,
-    "depends_on": [34]
+    "depends_on": [
+      34
+    ]
   },
   {
     "id": 41,
@@ -612,7 +691,9 @@
       "Step 3: 点击重试按钮验证重新发送请求"
     ],
     "passes": true,
-    "depends_on": [36]
+    "depends_on": [
+      36
+    ]
   },
   {
     "id": 42,
@@ -626,7 +707,9 @@
       "Step 3: 验证无补零或报错"
     ],
     "passes": true,
-    "depends_on": [36]
+    "depends_on": [
+      36
+    ]
   },
   {
     "id": 43,
@@ -641,7 +724,9 @@
       "Step 4: 验证主图与副图之间有清晰视觉分隔"
     ],
     "passes": true,
-    "depends_on": [37]
+    "depends_on": [
+      37
+    ]
   },
   {
     "id": 44,
@@ -656,7 +741,9 @@
       "Step 4: 验证策略列表与 configs/strategies.json 一致"
     ],
     "passes": true,
-    "depends_on": [1]
+    "depends_on": [
+      1
+    ]
   },
   {
     "id": 45,
@@ -671,7 +758,9 @@
       "Step 4: 验证表单校验拒绝此设置或结束日期选择器禁用早于开始的日期"
     ],
     "passes": true,
-    "depends_on": [44]
+    "depends_on": [
+      44
+    ]
   },
   {
     "id": 46,
@@ -689,7 +778,9 @@
       "Step 7: 验证止盈比例默认 0（禁用）"
     ],
     "passes": true,
-    "depends_on": [44]
+    "depends_on": [
+      44
+    ]
   },
   {
     "id": 47,
@@ -704,7 +795,9 @@
       "Step 4: 输入合法参数，验证表单通过"
     ],
     "passes": true,
-    "depends_on": [46]
+    "depends_on": [
+      46
+    ]
   },
   {
     "id": 48,
@@ -719,8 +812,10 @@
       "Step 4: 验证每个参数根据 type 渲染为对应控件（float→数字框，bool→开关）",
       "Step 5: 验证默认值为策略当前配置值"
     ],
-    "passes": false,
-    "depends_on": [44]
+    "passes": true,
+    "depends_on": [
+      44
+    ]
   },
   {
     "id": 49,
@@ -735,7 +830,9 @@
       "Step 4: 验证响应包含 status 为 pending"
     ],
     "passes": true,
-    "depends_on": [1]
+    "depends_on": [
+      1
+    ]
   },
   {
     "id": 50,
@@ -750,7 +847,9 @@
       "Step 4: 验证回测完成后收到 status=completed 事件"
     ],
     "passes": true,
-    "depends_on": [49]
+    "depends_on": [
+      49
+    ]
   },
   {
     "id": 51,
@@ -765,8 +864,10 @@
       "Step 4: 验证按钮处于禁用状态不可再次点击",
       "Step 5: 验证回测完成后 spinner 消失"
     ],
-    "passes": false,
-    "depends_on": [50]
+    "passes": true,
+    "depends_on": [
+      50
+    ]
   },
   {
     "id": 52,
@@ -781,7 +882,9 @@
       "Step 4: 验证响应 message 包含「当前有回测任务正在运行」"
     ],
     "passes": true,
-    "depends_on": [49]
+    "depends_on": [
+      49
+    ]
   },
   {
     "id": 53,
@@ -795,8 +898,10 @@
       "Step 3: 验证文件名格式为 {strategy}_{start}_{end}.json",
       "Step 4: 验证前端自动跳转到结果展示页"
     ],
-    "passes": false,
-    "depends_on": [50]
+    "passes": true,
+    "depends_on": [
+      50
+    ]
   },
   {
     "id": 54,
@@ -810,8 +915,11 @@
       "Step 3: 验证回测请求 body 包含 strategy_params 字段",
       "Step 4: 验证回测完成后 configs/strategies.json 未被修改"
     ],
-    "passes": false,
-    "depends_on": [48, 49]
+    "passes": true,
+    "depends_on": [
+      48,
+      49
+    ]
   },
   {
     "id": 55,
@@ -826,7 +934,9 @@
       "Step 4: 验证显示提示「数据同步中，请等待完成」"
     ],
     "passes": true,
-    "depends_on": [49]
+    "depends_on": [
+      49
+    ]
   },
   {
     "id": 56,
@@ -840,8 +950,10 @@
       "Step 3: 验证返回列表包含所有回测记录",
       "Step 4: 验证每条记录含 strategy、period、total_return、max_drawdown、generated_at"
     ],
-    "passes": false,
-    "depends_on": [53]
+    "passes": true,
+    "depends_on": [
+      53
+    ]
   },
   {
     "id": 57,
@@ -855,8 +967,10 @@
       "Step 3: 验证列表仅显示 bbi_kdj 策略的回测记录",
       "Step 4: 清除筛选验证显示全部记录"
     ],
-    "passes": false,
-    "depends_on": [56]
+    "passes": true,
+    "depends_on": [
+      56
+    ]
   },
   {
     "id": 58,
@@ -870,8 +984,10 @@
       "Step 3: 点击排序按钮切换为升序",
       "Step 4: 验证列表按执行时间升序排列"
     ],
-    "passes": false,
-    "depends_on": [56]
+    "passes": true,
+    "depends_on": [
+      56
+    ]
   },
   {
     "id": 59,
@@ -886,8 +1002,10 @@
       "Step 4: 验证 output/backtest/ 中对应 JSON 和 HTML 文件被删除",
       "Step 5: 验证列表自动刷新，该记录消失"
     ],
-    "passes": false,
-    "depends_on": [56]
+    "passes": true,
+    "depends_on": [
+      56
+    ]
   },
   {
     "id": 60,
@@ -900,8 +1018,10 @@
       "Step 2: 访问回测历史页面",
       "Step 3: 验证显示「暂无历史回测记录」提示"
     ],
-    "passes": false,
-    "depends_on": [56]
+    "passes": true,
+    "depends_on": [
+      56
+    ]
   },
   {
     "id": 61,
@@ -915,8 +1035,10 @@
       "Step 3: 验证该条目标记为「数据损坏」",
       "Step 4: 验证仍可点击删除该条目"
     ],
-    "passes": false,
-    "depends_on": [56]
+    "passes": true,
+    "depends_on": [
+      56
+    ]
   },
   {
     "id": 62,
@@ -931,8 +1053,10 @@
       "Step 4: 验证显示平均每笔收益率、平均持仓天数",
       "Step 5: 验证数值与后端返回的 metrics 字段一致"
     ],
-    "passes": false,
-    "depends_on": [53]
+    "passes": true,
+    "depends_on": [
+      53
+    ]
   },
   {
     "id": 63,
@@ -947,8 +1071,10 @@
       "Step 4: 验证支持拖拽平移（pan）",
       "Step 5: 验证曲线数据与后端返回的 equity_curve 一致"
     ],
-    "passes": false,
-    "depends_on": [53]
+    "passes": true,
+    "depends_on": [
+      53
+    ]
   },
   {
     "id": 64,
@@ -962,8 +1088,10 @@
       "Step 3: 验证回撤计算公式正确：drawdown = (equity - peak) / peak",
       "Step 4: 验证最大回撤值与指标卡片中的 max_drawdown 一致"
     ],
-    "passes": false,
-    "depends_on": [63]
+    "passes": true,
+    "depends_on": [
+      63
+    ]
   },
   {
     "id": 65,
@@ -978,8 +1106,10 @@
       "Step 4: 验证亏损月份为红色系，盈利月份为绿色系，零收益为灰色",
       "Step 5: 验证跨年回测显示多行（每行一年）"
     ],
-    "passes": false,
-    "depends_on": [53]
+    "passes": true,
+    "depends_on": [
+      53
+    ]
   },
   {
     "id": 66,
@@ -994,8 +1124,10 @@
       "Step 4: 使用筛选下拉选择「仅盈利」验证只显示盈利交易",
       "Step 5: 选择「仅亏损」验证只显示亏损交易"
     ],
-    "passes": false,
-    "depends_on": [53]
+    "passes": true,
+    "depends_on": [
+      53
+    ]
   },
   {
     "id": 67,
@@ -1009,8 +1141,10 @@
       "Step 3: 验证交易明细区域显示「回测期间未产生交易」",
       "Step 4: 验证权益曲线为平直线"
     ],
-    "passes": false,
-    "depends_on": [62]
+    "passes": true,
+    "depends_on": [
+      62
+    ]
   },
   {
     "id": 68,
@@ -1024,8 +1158,10 @@
       "Step 3: 验证正收益率数值为绿色",
       "Step 4: 验证负收益率/回撤数值为红色"
     ],
-    "passes": false,
-    "depends_on": [62]
+    "passes": true,
+    "depends_on": [
+      62
+    ]
   },
   {
     "id": 69,
@@ -1039,8 +1175,10 @@
       "Step 3: 验证响应包含各回测的 equity_curve 和 metrics",
       "Step 4: 发送超过 4 个 id，验证返回 422 错误"
     ],
-    "passes": false,
-    "depends_on": [53]
+    "passes": true,
+    "depends_on": [
+      53
+    ]
   },
   {
     "id": 70,
@@ -1054,8 +1192,10 @@
       "Step 3: 验证每条曲线颜色不同",
       "Step 4: 验证图例标注包含策略名 + 日期范围"
     ],
-    "passes": false,
-    "depends_on": [69]
+    "passes": true,
+    "depends_on": [
+      69
+    ]
   },
   {
     "id": 71,
@@ -1069,8 +1209,10 @@
       "Step 3: 验证每行中最优值（如最高收益率、最低回撤）以绿色背景高亮",
       "Step 4: 验证指标值正确"
     ],
-    "passes": false,
-    "depends_on": [69]
+    "passes": true,
+    "depends_on": [
+      69
+    ]
   },
   {
     "id": 72,
@@ -1084,8 +1226,10 @@
       "Step 3: 勾选第 2 个记录，验证按钮变为可用",
       "Step 4: 勾选第 5 个记录，验证 Toast 提示「最多支持 4 个结果对比」"
     ],
-    "passes": false,
-    "depends_on": [56]
+    "passes": true,
+    "depends_on": [
+      56
+    ]
   },
   {
     "id": 73,
@@ -1098,8 +1242,10 @@
       "Step 2: 验证每条曲线以各自的开始和结束日期绘制",
       "Step 3: 验证 X 轴覆盖所有回测的时间范围并集"
     ],
-    "passes": false,
-    "depends_on": [70]
+    "passes": true,
+    "depends_on": [
+      70
+    ]
   },
   {
     "id": 74,
@@ -1114,7 +1260,9 @@
       "Step 4: 验证内容与 configs/strategies.json 文件一致"
     ],
     "passes": true,
-    "depends_on": [1]
+    "depends_on": [
+      1
+    ]
   },
   {
     "id": 75,
@@ -1128,8 +1276,10 @@
       "Step 3: 验证每个卡片包含策略名称、描述",
       "Step 4: 验证启用/禁用开关状态与 enabled 字段一致"
     ],
-    "passes": false,
-    "depends_on": [74]
+    "passes": true,
+    "depends_on": [
+      74
+    ]
   },
   {
     "id": 76,
@@ -1143,8 +1293,10 @@
       "Step 3: 验证 float 类型参数含 min/max/step",
       "Step 4: 验证 bool 类型参数含 default"
     ],
-    "passes": false,
-    "depends_on": [74]
+    "passes": true,
+    "depends_on": [
+      74
+    ]
   },
   {
     "id": 77,
@@ -1159,8 +1311,10 @@
       "Step 4: 验证 int 类型参数不接受小数输入",
       "Step 5: 验证 object 类型（如 B1_params）渲染为可折叠子表单"
     ],
-    "passes": false,
-    "depends_on": [76]
+    "passes": true,
+    "depends_on": [
+      76
+    ]
   },
   {
     "id": 78,
@@ -1175,8 +1329,10 @@
       "Step 4: 验证 configs/strategies.json 中 bbi_kdj 的 enabled 和 params 正确更新",
       "Step 5: 验证 JSON 文件格式保持不变（缩进 2 空格）"
     ],
-    "passes": false,
-    "depends_on": [75]
+    "passes": true,
+    "depends_on": [
+      75
+    ]
   },
   {
     "id": 79,
@@ -1190,8 +1346,10 @@
       "Step 3: 验证显示提示信息含合法范围",
       "Step 4: 验证保存按钮禁用直到修正"
     ],
-    "passes": false,
-    "depends_on": [77]
+    "passes": true,
+    "depends_on": [
+      77
+    ]
   },
   {
     "id": 80,
@@ -1204,8 +1362,10 @@
       "Step 2: 验证保存成功后界面右上角显示成功 Toast",
       "Step 3: 验证 Toast 几秒后自动消失"
     ],
-    "passes": false,
-    "depends_on": [78]
+    "passes": true,
+    "depends_on": [
+      78
+    ]
   },
   {
     "id": 81,
@@ -1218,8 +1378,11 @@
       "Step 2: 在回测运行期间访问策略配置页面",
       "Step 3: 验证保存按钮旁显示提示「当前有任务正在运行，配置修改不影响正在执行的任务」"
     ],
-    "passes": false,
-    "depends_on": [75, 49]
+    "passes": true,
+    "depends_on": [
+      75,
+      49
+    ]
   },
   {
     "id": 82,
@@ -1234,7 +1397,9 @@
       "Step 4: 验证响应包含 latest_trading_date 字段"
     ],
     "passes": true,
-    "depends_on": [1]
+    "depends_on": [
+      1
+    ]
   },
   {
     "id": 83,
@@ -1249,8 +1414,10 @@
       "Step 4: 验证显示指数、财务、板块、市值数据的状态",
       "Step 5: 验证统计数据与 data/meta/data_status.json 一致"
     ],
-    "passes": false,
-    "depends_on": [82]
+    "passes": true,
+    "depends_on": [
+      82
+    ]
   },
   {
     "id": 84,
@@ -1264,8 +1431,10 @@
       "Step 3: 验证所有数据类型显示「未初始化」或「未同步」",
       "Step 4: 验证页面无 JS 错误"
     ],
-    "passes": false,
-    "depends_on": [82]
+    "passes": true,
+    "depends_on": [
+      82
+    ]
   },
   {
     "id": 85,
@@ -1279,8 +1448,10 @@
       "Step 3: 验证接口正常返回数据状态",
       "Step 4: 验证 data/meta/data_status.json 被自动创建"
     ],
-    "passes": false,
-    "depends_on": [82]
+    "passes": true,
+    "depends_on": [
+      82
+    ]
   },
   {
     "id": 86,
@@ -1294,8 +1465,10 @@
       "Step 3: 验证 SSE 事件包含当前阶段名称和已耗时",
       "Step 4: 验证同步完成后 SSE 流关闭"
     ],
-    "passes": false,
-    "depends_on": [82]
+    "passes": true,
+    "depends_on": [
+      82
+    ]
   },
   {
     "id": 87,
@@ -1311,7 +1484,9 @@
       "Step 5: 尝试再次点击验证不会触发重复同步"
     ],
     "passes": false,
-    "depends_on": [86]
+    "depends_on": [
+      86
+    ]
   },
   {
     "id": 88,
@@ -1326,7 +1501,9 @@
       "Step 4: 验证 data/meta/data_status.json 的 updated_at 已更新"
     ],
     "passes": false,
-    "depends_on": [86]
+    "depends_on": [
+      86
+    ]
   },
   {
     "id": 89,
@@ -1342,7 +1519,11 @@
       "Step 5: 同步完成后验证按钮恢复可用"
     ],
     "passes": false,
-    "depends_on": [86, 24, 49]
+    "depends_on": [
+      86,
+      24,
+      49
+    ]
   },
   {
     "id": 90,
@@ -1357,7 +1538,9 @@
       "Step 4: 切换到策略配置页面验证正常加载"
     ],
     "passes": false,
-    "depends_on": [86]
+    "depends_on": [
+      86
+    ]
   },
   {
     "id": 91,
@@ -1372,7 +1555,9 @@
       "Step 4: 验证包含具体失败原因（如网络连接超时）"
     ],
     "passes": false,
-    "depends_on": [86]
+    "depends_on": [
+      86
+    ]
   },
   {
     "id": 92,
@@ -1388,7 +1573,9 @@
       "Step 5: 验证页面恢复显示同步进度"
     ],
     "passes": false,
-    "depends_on": [86]
+    "depends_on": [
+      86
+    ]
   },
   {
     "id": 93,
@@ -1402,8 +1589,10 @@
       "Step 3: 验证同步进行中有明确的进度区域",
       "Step 4: 验证「一键同步」按钮位置醒目"
     ],
-    "passes": false,
-    "depends_on": [83]
+    "passes": true,
+    "depends_on": [
+      83
+    ]
   },
   {
     "id": 94,
@@ -1417,8 +1606,10 @@
       "Step 3: 测试无数据场景（data/ 为空）返回 200 和空状态字段",
       "Step 4: 验证 pytest web/backend/tests/ -v 通过"
     ],
-    "passes": false,
-    "depends_on": [10]
+    "passes": true,
+    "depends_on": [
+      10
+    ]
   },
   {
     "id": 95,
@@ -1432,8 +1623,10 @@
       "Step 3: 测试数据未同步时返回 404 DATA_NOT_FOUND",
       "Step 4: 测试同步进行中返回 409 SYNC_IN_PROGRESS"
     ],
-    "passes": false,
-    "depends_on": [24]
+    "passes": true,
+    "depends_on": [
+      24
+    ]
   },
   {
     "id": 96,
@@ -1447,8 +1640,10 @@
       "Step 3: 测试 GET /api/backtest/{id} 获取回测详细结果",
       "Step 4: 测试重复提交返回 409 BACKTEST_IN_PROGRESS"
     ],
-    "passes": false,
-    "depends_on": [49]
+    "passes": true,
+    "depends_on": [
+      49
+    ]
   },
   {
     "id": 97,
@@ -1462,8 +1657,10 @@
       "Step 3: 测试 PUT /api/strategies/bbi_kdj 正常更新",
       "Step 4: 测试 PUT 不存在的策略名返回 404 STRATEGY_NOT_FOUND"
     ],
-    "passes": false,
-    "depends_on": [74]
+    "passes": true,
+    "depends_on": [
+      74
+    ]
   },
   {
     "id": 98,
@@ -1477,8 +1674,10 @@
       "Step 3: 测试 GET /api/data/sync/status 查询同步状态",
       "Step 4: 验证所有测试不依赖网络和真实市场数据（使用 fixtures）"
     ],
-    "passes": false,
-    "depends_on": [82]
+    "passes": true,
+    "depends_on": [
+      82
+    ]
   },
   {
     "id": 99,
@@ -1493,8 +1692,10 @@
       "Step 4: 等待结果展示",
       "Step 5: 验证结果列表中有股票信息"
     ],
-    "passes": false,
-    "depends_on": [34]
+    "passes": true,
+    "depends_on": [
+      34
+    ]
   },
   {
     "id": 100,
@@ -1510,7 +1711,9 @@
       "Step 5: 验证权益曲线图和绩效指标显示"
     ],
     "passes": false,
-    "depends_on": [62]
+    "depends_on": [
+      62
+    ]
   },
   {
     "id": 101,
@@ -1525,7 +1728,9 @@
       "Step 4: 验证修改后的值持久化成功"
     ],
     "passes": false,
-    "depends_on": [78]
+    "depends_on": [
+      78
+    ]
   },
   {
     "id": 102,
@@ -1541,7 +1746,9 @@
       "Step 5: 验证数据状态更新"
     ],
     "passes": false,
-    "depends_on": [86]
+    "depends_on": [
+      86
+    ]
   },
   {
     "id": 103,
@@ -1556,7 +1763,9 @@
       "Step 4: 验证对比图表展示"
     ],
     "passes": false,
-    "depends_on": [69]
+    "depends_on": [
+      69
+    ]
   },
   {
     "id": 104,
@@ -1569,8 +1778,10 @@
       "Step 2: 验证每个页面正确加载无白屏",
       "Step 3: 验证 URL 路由正确切换"
     ],
-    "passes": false,
-    "depends_on": [1]
+    "passes": true,
+    "depends_on": [
+      1
+    ]
   },
   {
     "id": 105,
@@ -1585,7 +1796,9 @@
       "Step 4: 验证所有错误响应的 message 为用户可读的中文描述"
     ],
     "passes": true,
-    "depends_on": [1]
+    "depends_on": [
+      1
+    ]
   },
   {
     "id": 106,
@@ -1600,7 +1813,9 @@
       "Step 4: 验证错误日志记录到 stderr"
     ],
     "passes": true,
-    "depends_on": [1]
+    "depends_on": [
+      1
+    ]
   },
   {
     "id": 107,
@@ -1615,6 +1830,8 @@
       "Step 4: 验证「刷新」按钮可点击并刷新页面"
     ],
     "passes": true,
-    "depends_on": [1]
+    "depends_on": [
+      1
+    ]
   }
 ]
