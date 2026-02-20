@@ -1,104 +1,104 @@
 {
-  "plan_name": "Iteration 21 — 回测收尾 + NFR 全量验证 + CI 配置",
-  "target_features": [108, 109, 110, 111, 112, 113, 114, 115, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142],
+  "plan_name": "Iteration 22 — Portfolio 持仓管理模块 (#116-#125)",
+  "target_features": [116, 117, 118, 119, 120, 121, 122, 123, 124, 125],
   "steps": [
     {
       "step": 1,
-      "description": "验证 A 组功能：确认 Iteration 20 遗留的回测结果完整性代码和 E2E 测试正确（#108-#113, #132），补充 #128/#129/#130/#131 缺失的 E2E 测试",
+      "description": "后端数据层：Portfolio 存储服务（JSON 文件持久化，实盘/模拟分开存储，持仓 CRUD）",
       "files": [
-        "web/frontend/e2e/backtest-result-robust.spec.ts",
-        "web/frontend/e2e/backtest-edge-cases.spec.ts",
-        "web/frontend/e2e/backtest-execution.spec.ts",
-        "web/frontend/e2e/backtest-persist.spec.ts",
-        "web/frontend/e2e/backtest-history.spec.ts"
+        "web/backend/services/portfolio_service.py",
+        "web/backend/schemas/portfolio.py"
       ]
     },
     {
       "step": 2,
-      "description": "实现 #114 历史回测 JSON 文件迁移脚本 + 后端兼容读取 + 单元测试",
+      "description": "后端路由：Portfolio API 端点（CRUD + 买卖 + 分析聚合）",
       "files": [
-        "scripts/migrate_backtest_results.py",
-        "web/backend/services/backtest_service.py",
-        "web/backend/tests/test_backtest_migration.py"
+        "web/backend/routers/portfolio.py",
+        "web/backend/main.py"
       ]
     },
     {
       "step": 3,
-      "description": "扩展 #115 回测结果详情页健壮性 E2E（trades 为空、metrics 部分 null、404 错误、大数据量）",
+      "description": "后端单元测试：CRUD、交易记录盈亏计算、持仓分析聚合（~25 个测试）",
       "files": [
-        "web/frontend/e2e/backtest-result-robust.spec.ts"
+        "web/backend/tests/test_portfolio.py"
       ]
     },
     {
       "step": 4,
-      "description": "更新 CI 配置 #135：.github/workflows/test.yml 加入前端构建、后端测试完整路径、e2e 测试",
+      "description": "前端路由注册 + 侧边栏导航入口 + PortfolioPage 页面框架（实盘/模拟 Tab）",
       "files": [
-        ".github/workflows/test.yml"
+        "web/frontend/src/App.tsx",
+        "web/frontend/src/components/AppLayout.tsx",
+        "web/frontend/src/pages/PortfolioPage.tsx",
+        "web/frontend/src/types/portfolio.ts",
+        "web/frontend/src/api/portfolio.ts"
       ]
     },
     {
       "step": 5,
-      "description": "实现 #126 自动打开浏览器 E2E + #139 127.0.0.1 安全绑定验证",
+      "description": "前端持仓概览组件：汇总卡片（总资产/总盈亏/可用资金）+ 持仓列表表格",
       "files": [
-        "web/frontend/e2e/web-server.spec.ts",
-        "web/backend/tests/test_e2e_server.py"
+        "web/frontend/src/components/portfolio/PortfolioSummaryCards.tsx",
+        "web/frontend/src/components/portfolio/HoldingsTable.tsx"
       ]
     },
     {
       "step": 6,
-      "description": "实现 #127 仪表板无缓存加载性能测试 + #133 策略 JSON 外部修改刷新 E2E",
+      "description": "前端历史交易表格：排序/筛选/统计汇总",
       "files": [
-        "web/frontend/e2e/dashboard-perf.spec.ts",
-        "web/frontend/e2e/strategy-refresh.spec.ts"
+        "web/frontend/src/components/portfolio/TradeHistoryTable.tsx"
       ]
     },
     {
       "step": 7,
-      "description": "实现 #134 数据损坏容错 E2E + 单元测试",
+      "description": "前端持仓分析可视化：仓位分布饼图、行业分布饼图、权益曲线、回撤曲线、月度热力图",
       "files": [
-        "web/frontend/e2e/data-corruption.spec.ts",
-        "web/backend/tests/test_data.py"
+        "web/frontend/src/components/portfolio/PositionPieChart.tsx",
+        "web/frontend/src/components/portfolio/IndustryPieChart.tsx",
+        "web/frontend/src/components/portfolio/PortfolioEquityCurve.tsx",
+        "web/frontend/src/components/portfolio/PortfolioDrawdown.tsx",
+        "web/frontend/src/components/portfolio/PortfolioMonthlyHeatmap.tsx"
       ]
     },
     {
       "step": 8,
-      "description": "实现性能 NFR E2E 测试：#136 选股展示 < 2s，#137 回测图表 < 3s，#138 K 线交互 < 100ms",
+      "description": "前端手动操作：买入弹窗 + 卖出弹窗（含盈亏预览）",
       "files": [
-        "web/frontend/e2e/selection-perf.spec.ts",
-        "web/frontend/e2e/backtest-perf.spec.ts",
-        "web/frontend/e2e/kline-perf.spec.ts"
+        "web/frontend/src/components/portfolio/BuyModal.tsx",
+        "web/frontend/src/components/portfolio/SellModal.tsx"
       ]
     },
     {
       "step": 9,
-      "description": "实现 #140 文件路径安全限制测试 + #141 全中文界面 E2E + #142 离线可用构建验证",
+      "description": "样式调整：汇总卡片网格布局、盈亏色彩主题、响应式布局、Tab 动画",
       "files": [
-        "web/backend/tests/test_path_security.py",
-        "web/frontend/e2e/i18n-chinese.spec.ts",
-        "web/frontend/e2e/offline-build.spec.ts"
+        "web/frontend/src/pages/PortfolioPage.tsx",
+        "web/frontend/src/components/portfolio/PortfolioSummaryCards.tsx",
+        "web/frontend/src/components/portfolio/HoldingsTable.tsx"
       ]
+    },
+    {
+      "step": 10,
+      "description": "E2E 测试：路由/导航/Tab切换/CRUD操作/历史交易/分析图表/样式验证（~15 个测试）",
+      "files": [
+        "web/frontend/e2e/portfolio.spec.ts"
+      ]
+    },
+    {
+      "step": 11,
+      "description": "回归测试：验证导航/服务器/仪表板/选股/回测功能无破坏",
+      "files": []
     }
   ],
-  "test_strategy": "大部分功能已有实现代码，以补充 E2E 测试为主。使用 Playwright route.fulfill() Mock API，性能测试用 Date.now() 计时，安全测试结合单元+E2E。TDD 顺序：先补 A 组缺失 E2E → 实现迁移脚本 → 扩展健壮性 E2E → 更新 CI → NFR E2E。",
+  "test_strategy": "TDD 模式：先写后端单元测试（~25个）→ 实现后端 → 先写 E2E 框架 → 实现前端 → 全量回归。后端使用 tmp_path 隔离，E2E 使用 API Mock + 真实服务器混合测试。",
   "tech_decisions": [
-    "迁移脚本放 scripts/ 目录独立执行，后端服务层增加防御性兼容读取",
-    "CI 分 3 个 Job（backend-tests、frontend-build、e2e-tests）优化运行时间",
-    "NFR 性能测试使用 Mock API 避免网络波动不稳定",
-    "离线可用通过 grep 构建产物中的外部 URL 验证，非实际断网测试",
-    "路径安全通过单元测试验证服务层路径约束，辅以 API 级 E2E 测试"
-  ],
-  "regression_risks": [
-    {
-      "feature": "#62-68 回测结果展示",
-      "risk": "高 — backtest_service.py 兼容逻辑修改可能影响，需回归 backtest-result.spec.ts"
-    },
-    {
-      "feature": "#56-61 回测历史",
-      "risk": "中 — 迁移脚本可能影响 JSON 格式，需回归 backtest-history.spec.ts"
-    },
-    {
-      "feature": "#49-55 回测提交流程",
-      "risk": "低 — CI 配置变更不影响功能逻辑"
-    }
+    "数据存储使用 JSON 文件（output/portfolio/live/ 和 sim/ 分开），与项目已有存储模式一致",
+    "前端图表统一使用 ECharts（与 K 线图组件一致）",
+    "使用 Ant Design Segmented 组件实现实盘/模拟 Tab 切换",
+    "卖出盈亏计算简化版：不计手续费（gross_pnl = net_pnl），与手动记录场景匹配",
+    "买入已有股票时采用加权平均买入价合并持仓",
+    "Portfolio API 通过 query parameter mode=live|sim 区分模式，所有端点共用"
   ]
 }
