@@ -1,609 +1,376 @@
-# 实施计划：Iteration 20 — 回测结果完整性 + 回测流程增强 + 历史导航
+# 实施计划：Iteration 21 — 回测收尾 + NFR 全量验证 + CI 配置
 
-## 目标功能 (10 个)
+## 概要
+
+本批次包含 24 个功能，分为三组：
+
+- **A 组**（验证组，11 个）：#108-#113, #128-#132 — Iteration 20 代码和 E2E 测试已存在，但 Verifier 尚未标记为通过。需要确认实现正确性，补充缺失的单元测试，确保 Verifier 能通过验证。
+- **B 组**（新实现组，3 个）：#114, #115, #135 — 依赖 A 组通过后解锁，需要新代码。
+- **C 组**（NFR 验证组，10 个）：#126, #127, #133, #134, #136-#142 — 功能已实现，需要新增 E2E 测试来验证。
+
+## 目标功能 (24 个)
+
+### A 组 — 回测结果完整性验证（11 个，Iteration 20 遗留）
+
+| ID | 模块 | 描述 | 状态 |
+|----|------|------|------|
+| #108 | backtest-result | 后端生成完整的 equity_curve 字段 | 代码 + E2E 已有 |
+| #109 | backtest-result | 扁平化日期字段 start_date/end_date | 代码 + E2E 已有 |
+| #110 | backtest-result | result_id 唯一标识字段 | 代码 + E2E 已有 |
+| #111 | backtest-result | EquityCurveChart 容错处理 | 代码 + E2E 已有 |
+| #112 | backtest-result | DrawdownChart 容错处理 | 代码 + E2E 已有 |
+| #113 | backtest-result | 日期字段兼容 start_date 和 period | 代码 + E2E 已有 |
+| #128 | backtest | 无交易数据时 HTTP 422 | 代码 + 单元测试已有 |
+| #129 | backtest | SSE 推送 failed + 中文错误 | 代码 + 单元测试已有 |
+| #130 | backtest | localStorage 持久化 task_id | 代码已有，需 E2E |
+| #131 | backtest-history | 历史列表点击查看详情 | 代码已有，需 E2E |
+| #132 | backtest-result | 单笔交易月度热力图 | 代码 + E2E 已有 |
+
+### B 组 — 新实现（3 个）
 
 | ID | 模块 | 描述 | 依赖 |
 |----|------|------|------|
-| #108 | backtest-result | 后端生成完整的 equity_curve 字段（日期+净值序列） | #49 |
-| #109 | backtest-result | 回测结果 JSON 使用扁平化 start_date/end_date | #49 |
-| #110 | backtest-result | 回测结果 JSON 包含唯一 result_id | #49 |
-| #111 | backtest-result | EquityCurveChart 在 equity_curve 缺失时不崩溃 | #63 |
-| #112 | backtest-result | DrawdownChart 在 equity_curve 缺失时不崩溃 | #64 |
-| #113 | backtest-result | 前端兼容 start_date/end_date 和 period:{start,end} | #62 |
-| #128 | backtest | 日期范围内无交易数据时返回 HTTP 422 | #49 |
-| #129 | backtest | SSE 推送 failed 状态时包含中文错误信息 | #50 |
-| #130 | backtest | task_id 存入 localStorage，刷新后恢复任务状态 | #50, #51 |
-| #131 | backtest-history | 历史列表记录可点击查看详情（跳转结果页） | #56, #62 |
-| #132 | backtest-result | 仅 1 笔交易时月度热力图只显示该月 | #65 |
+| #114 | backtest-result | 历史回测 JSON 文件迁移脚本 | #108, #109, #110 |
+| #115 | frontend-e2e | 回测结果详情页健壮性 E2E | #111, #112, #113 |
+| #135 | frontend-e2e | CI 工作流加入前端构建和 e2e | #99 |
 
-> **注**：#110 的 result_id 后端已实现（_save_backtest_result 中生成 result_id），但需要验证 E2E 覆盖。
-> **注**：#131 历史列表中的"详情"按钮已存在（BacktestHistoryList.tsx 第 138-144 行 EyeOutlined），但需要 E2E 验证。
+### C 组 — NFR 验证（10 个）
 
-## 需要修改的文件
-
-### 后端文件
-
-1. **`web/backend/services/backtest_service.py`** — 核心修改
-   - `_save_backtest_result()`: 添加 equity_curve 字段序列化、扁平化日期字段 start_date/end_date
-   - `_execute_backtest_sync()`: 在模拟数据回退中也包含 equity_curve
-   - `run_backtest_task()`: 异常 error 信息改为用户可读的中文
-   - `get_backtest_result()`: 对旧格式 JSON 做兼容处理（period → start_date/end_date 降级）
-   - `get_backtest_history()`: start_date/end_date 读取兼容扁平+嵌套两种格式
-   - `compare_backtest_results()`: 同样兼容两种日期格式
-
-2. **`web/backend/routers/backtest.py`** — 路由增强
-   - `run_backtest_api()`: 捕获 ValueError("No kline data loaded") 抛出 HTTP 422
-
-3. **`web/backend/schemas/backtest.py`** — Schema 更新
-   - `BacktestResultDetail`: 确保 equity_curve 类型定义正确
-
-4. **`web/backend/tests/test_backtest.py`** — 后端单元测试
-   - 新增 equity_curve 生成验证
-   - 新增扁平日期字段验证
-   - 新增无交易数据 422 验证
-   - 新增 SSE failed 中文错误验证
-
-### 前端文件
-
-5. **`web/frontend/src/components/backtest/EquityCurveChart.tsx`** — 容错增强
-   - 添加 equityCurve 为 undefined/null/空数组的容错处理
-   - 缺失时显示 `data-testid="equity-curve-empty"` 占位提示
-
-6. **`web/frontend/src/components/backtest/DrawdownChart.tsx`** — 容错增强
-   - 添加 equityCurve 为 undefined/null/空数组的容错处理
-   - 缺失时显示 `data-testid="drawdown-chart-empty"` 占位提示
-
-7. **`web/frontend/src/pages/BacktestResultPage.tsx`** — 日期兼容
-   - 日期显示兼容 start_date/end_date 和 period.start/period.end
-   - 添加辅助函数 extractDates() 处理两种格式
-
-8. **`web/frontend/src/pages/BacktestPage.tsx`** — localStorage 持久化
-   - handleSubmit: 保存 task_id 到 localStorage
-   - useEffect: 页面加载时检查 localStorage 恢复 SSE 连接
-   - 回测完成/失败: 清除 localStorage
-
-9. **`web/frontend/src/types/backtest.ts`** — 类型兼容
-   - BacktestResultDetail: 添加可选 period 字段兼容旧数据
-
-### E2E 测试文件
-
-10. **`web/frontend/e2e/backtest-result-robust.spec.ts`** — 新建
-    - #108: 回测结果含 equity_curve 字段验证
-    - #109: 扁平化日期字段验证
-    - #110: result_id 唯一性验证
-    - #111: EquityCurveChart 无数据不崩溃
-    - #112: DrawdownChart 无数据不崩溃
-    - #113: 新旧日期格式兼容
-    - #132: 单笔交易月度热力图验证
-
-11. **`web/frontend/e2e/backtest-edge-cases.spec.ts`** — 新建
-    - #128: 无交易数据返回 422 验证
-    - #129: SSE failed 中文错误信息
-    - #130: localStorage 持久化和恢复
-    - #131: 历史列表详情跳转验证
+| ID | 模块 | 描述 | 需要工作 |
+|----|------|------|---------|
+| #126 | web-server | 默认自动打开浏览器 | 新增 E2E 测试 |
+| #127 | dashboard | 无缓存加载 < 5 秒 | 新增 E2E 测试 |
+| #133 | strategy-config | JSON 外部修改后刷新加载 | 新增 E2E 测试 |
+| #134 | data-management | 部分数据损坏容错 | 新增 E2E 测试 |
+| #136 | nfr-performance | 选股结果展示 < 2 秒 | 新增 E2E 测试 |
+| #137 | nfr-performance | 回测图表渲染 < 3 秒 | 新增 E2E 测试 |
+| #138 | nfr-performance | K 线交互响应 < 100ms | 新增 E2E 测试 |
+| #139 | nfr-security | 仅监听 127.0.0.1 | 新增 E2E 测试 |
+| #140 | nfr-security | 文件操作路径限制 | 新增 E2E/单元测试 |
+| #141 | nfr-usability | 全中文界面 | 新增 E2E 测试 |
+| #142 | nfr-compatibility | 离线可用（无 CDN） | 新增 E2E/构建验证 |
 
 ---
 
-## 具体实现方案
+## 实施步骤
 
-### Step 1: 后端 — equity_curve 生成 + 日期扁平化 (#108, #109, #110)
+### Step 1: 验证 A 组功能（确保已有代码和测试可以通过验证）
 
-**文件**: `web/backend/services/backtest_service.py`
+**涉及文件（已存在，可能需要修补）：**
+- `web/backend/services/backtest_service.py` — _save_backtest_result(), _translate_error(), _check_data_available()
+- `web/frontend/src/components/backtest/EquityCurveChart.tsx` — 容错逻辑已实现
+- `web/frontend/src/components/backtest/DrawdownChart.tsx` — 容错逻辑已实现
+- `web/frontend/src/components/backtest/MonthlyHeatmap.tsx` — 已实现
+- `web/frontend/src/pages/BacktestResultPage.tsx` — extractDates() 已实现
+- `web/frontend/src/pages/BacktestPage.tsx` — localStorage 已实现
+- `web/frontend/src/components/backtest/BacktestHistoryList.tsx` — 详情按钮已存在
+- `web/frontend/e2e/backtest-result-robust.spec.ts` — #108-#113, #132 的 E2E 已有
 
-#### 1.1 修改 `_save_backtest_result()`
+**需要补充的工作：**
 
-```python
-def _save_backtest_result(
-    request: BacktestRunRequest, result: dict[str, Any],
-) -> str:
-    output_dir = _get_project_root() / "output" / "backtest"
-    output_dir.mkdir(parents=True, exist_ok=True)
+1. **#128 E2E 测试**：验证无数据时提交回测返回 422
+   - 文件：`web/frontend/e2e/backtest-edge-cases.spec.ts`（已存在，检查是否覆盖 422）
+   - 如无覆盖，新增测试用例，Mock `/api/backtest/run` 返回 422
 
-    result_id = f"{request.strategy}_{request.start_date}_{request.end_date}"
-    filepath = output_dir / f"{result_id}.json"
+2. **#129 E2E 测试**：验证 SSE 推送 failed 含中文错误
+   - 文件：`web/frontend/e2e/backtest-execution.spec.ts` 或新增文件
+   - 测试方案：Mock SSE 事件，验证错误信息包含中文
 
-    # Feature #108: 确保 equity_curve 存在
-    equity_curve = result.get("equity_curve", [])
-    # 如果引擎返回 tuple 格式 [(date, value), ...]，转为 [[date, value], ...]
-    if equity_curve and isinstance(equity_curve[0], tuple):
-        equity_curve = [[str(d), v] for d, v in equity_curve]
+3. **#130 E2E 测试**：验证 localStorage 持久化 task_id
+   - 文件：新增 `web/frontend/e2e/backtest-persist.spec.ts`
+   - 测试方案：
+     1. 提交回测（Mock API 返回 task_id）
+     2. 验证 localStorage 中存在 `backtest_task_id`
+     3. 刷新页面后验证自动恢复 SSE 连接
 
-    save_data = {
-        "result_id": result_id,                    # Feature #110
-        "strategy": request.strategy,
-        "start_date": request.start_date,          # Feature #109: 扁平化
-        "end_date": request.end_date,              # Feature #109: 扁平化
-        "period": {"start": request.start_date, "end": request.end_date},  # 保留向后兼容
-        "params": {
-            "initial_capital": request.initial_capital,
-            "max_positions": request.max_positions,
-            "position_size": request.position_size,
-            "holding_days": request.holding_days,
-        },
-        "strategy_params": request.strategy_params,
-        "generated_at": datetime.now().isoformat(),
-        "equity_curve": equity_curve,              # Feature #108
-        **{k: v for k, v in result.items() if k not in ("equity_curve",)},
-    }
-    filepath.write_text(json.dumps(save_data, ensure_ascii=False, indent=2))
-    logger.info("回测结果已保存: %s", filepath)
-    return result_id
+4. **#131 E2E 测试**：验证历史记录点击跳转
+   - 文件：`web/frontend/e2e/backtest-history.spec.ts`（已存在，检查覆盖度）
+   - 测试方案：Mock 历史列表 API，点击详情按钮，验证跳转到 `/backtest/result/{id}`
+
+### Step 2: 实现 #114 — 历史文件迁移
+
+**需求**：编写迁移脚本，为已有的回测结果 JSON 文件补充：
+- `equity_curve` 字段（如缺失）
+- 扁平化 `start_date`/`end_date`（从 `period.start`/`period.end` 提取）
+- `result_id` 字段（从文件名推断）
+
+**实现方案**：
+
+1. **创建迁移脚本**：`scripts/migrate_backtest_results.py`
+   ```python
+   def migrate_backtest_json(filepath: Path) -> bool:
+       """迁移单个回测结果 JSON 文件。
+
+       - 补充 result_id（如缺失）：从文件名推断
+       - 扁平化 start_date/end_date：从 period 提取
+       - 确保 equity_curve 字段存在（默认 []）
+
+       Returns: True 如果文件被修改
+       """
+
+   def migrate_all(backtest_dir: Path) -> tuple[int, int]:
+       """迁移目录下所有 JSON 文件。
+
+       Returns: (total, migrated) 总数和迁移数
+       """
+   ```
+
+2. **后端服务层**：在 `backtest_service.py` 的 `get_backtest_result()` 和 `get_backtest_history()` 中增加兼容逻辑
+   - 读取时自动补充缺失字段（防御性编程）
+   - 不修改原文件（迁移脚本才修改）
+
+3. **单元测试**：`web/backend/tests/test_backtest_migration.py`
+   - 测试缺失 equity_curve 的 JSON 被正确迁移
+   - 测试缺失 result_id 的 JSON 被正确补充
+   - 测试 period 格式被正确扁平化
+   - 测试已有完整字段的 JSON 不被修改
+
+4. **E2E 测试**：`web/frontend/e2e/backtest-result-robust.spec.ts` 中新增
+   - 测试旧格式 JSON（无 equity_curve、无 result_id）通过 API 能正常返回
+
+### Step 3: 实现 #115 — 回测结果页健壮性 E2E
+
+**需求**：验证 `/backtest/result/:id` 在各种数据条件下不崩溃
+
+**文件**：已有 `backtest-result-robust.spec.ts`，在其基础上扩展
+
+**测试用例**：
+1. 正常完整数据 → 所有图表可见（#108-#110 已覆盖）
+2. equity_curve 为空 → 占位提示（#111 已覆盖）
+3. equity_curve 缺失 → 占位提示（#112 已覆盖）
+4. 旧格式日期 → 正确显示（#113 已覆盖）
+5. **新增**：trades 为空 → "未产生交易" 提示
+6. **新增**：metrics 部分字段为 null → 不崩溃
+7. **新增**：result_id 不存在 → 404 错误页
+8. **新增**：超大 equity_curve（1000+ 点）→ 正常渲染
+
+### Step 4: 更新 CI 配置 #135
+
+**需求**：`.github/workflows/test.yml` 加入前端构建和 e2e 测试
+
+**修改文件**：`.github/workflows/test.yml`
+
+**新配置方案**：
+```yaml
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+        with:
+          version: "latest"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync --dev
+      - run: uv run pytest tests/ -v
+      - run: uv run pytest web/backend/tests/ -v
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "pnpm"
+          cache-dependency-path: web/frontend/pnpm-lock.yaml
+      - run: cd web/frontend && pnpm install
+      - run: cd web/frontend && pnpm build
+
+  e2e-tests:
+    runs-on: ubuntu-latest
+    needs: [frontend-build]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+        with:
+          version: "latest"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "pnpm"
+          cache-dependency-path: web/frontend/pnpm-lock.yaml
+      - run: uv sync --dev
+      - run: cd web/frontend && pnpm install
+      - run: cd web/frontend && pnpm exec playwright install --with-deps chromium
+      - run: cd web/frontend && pnpm exec playwright test
 ```
 
-**关键设计决策**:
-- `equity_curve` 从引擎结果中提取，引擎的 BacktestResult.equity_curve 是 `list[tuple[str, float]]`
-- 保留 `period` 字段以向后兼容旧代码
-- 使用 `**{k: v for ...}` 展开时排除 equity_curve 防止被覆盖
-
-#### 1.2 修改 `_execute_backtest_sync()` 模拟回退数据
-
-在模拟数据中也加入 equity_curve：
-```python
-return {
-    "metrics": {...},
-    "trades": [],
-    "equity_curve": [[request.start_date, 100000.0]],  # 最小可用数据
-    "message": "...",
-}
-```
-
-#### 1.3 修改 `get_backtest_result()` 兼容处理
-
-```python
-def get_backtest_result(result_id: str) -> dict[str, Any]:
-    ...
-    raw = json.loads(filepath.read_text(encoding="utf-8"))
-
-    # Feature #109/#113: 兼容旧格式，自动添加扁平字段
-    if "start_date" not in raw and "period" in raw:
-        raw["start_date"] = raw["period"].get("start", "")
-        raw["end_date"] = raw["period"].get("end", "")
-
-    # Feature #108: 兼容缺少 equity_curve 的旧文件
-    if "equity_curve" not in raw:
-        raw["equity_curve"] = []
-
-    # Feature #110: 兼容缺少 result_id 的旧文件
-    if "result_id" not in raw:
-        raw["result_id"] = result_id
-
-    return raw
-```
-
-#### 1.4 修改 `get_backtest_history()` 兼容两种日期格式
-
-```python
-record = {
-    "result_id": result_id,
-    "strategy": raw.get("strategy", ""),
-    "start_date": raw.get("start_date") or raw.get("period", {}).get("start", ""),
-    "end_date": raw.get("end_date") or raw.get("period", {}).get("end", ""),
-    ...
-}
-```
-
-#### 1.5 修改 `compare_backtest_results()` 兼容日期格式
-
-```python
-items.append({
-    "result_id": rid,
-    "strategy": result.get("strategy", ""),
-    "start_date": result.get("start_date") or result.get("period", {}).get("start", ""),
-    "end_date": result.get("end_date") or result.get("period", {}).get("end", ""),
-    ...
-})
-```
-
-### Step 2: 后端 — 无交易数据 422 + SSE 中文错误 (#128, #129)
-
-**文件**: `web/backend/services/backtest_service.py`
-
-#### 2.1 #128: 无交易数据 422
-
-在 `_execute_backtest_sync()` 中：
-- `run_backtest()` 在 data 为空时抛 `ValueError("No kline data loaded")`
-- 需要区分"无 K 线数据"和"日期范围内无交易信号"
-- 在 `run_backtest_task()` 中捕获 ValueError，设置特定 error
-
-**文件**: `web/backend/routers/backtest.py`
-
-在 SSE 流中，当 status=failed 且 error 包含"无可用交易数据"时，前端展示 422 级别的信息。
-
-或更好的方案：在 `_execute_backtest_sync()` 中检查引擎返回的 `result.total_trades == 0` 的情况，返回 result 但加上提示。但按照 feature 描述，应该是 HTTP 422，所以需要在回测引擎真正没有数据可加载时返回 422。
-
-实际实现：在 `_execute_backtest_sync()` 或 `run_backtest_task()` 中，当捕获到 `ValueError("No kline data loaded")` 时，设置 error 为中文，然后在 SSE 中推送。或者，在同步阶段就检测并抛出自定义异常。
-
-最佳方案：
-```python
-# backtest_service.py - run_backtest_task
-except ValueError as e:
-    error_msg = str(e)
-    if "No kline data" in error_msg or "no data" in error_msg.lower():
-        user_msg = "所选日期范围内无可用交易数据"
-    else:
-        user_msg = f"回测参数错误：{error_msg}"
-    _current_task["status"] = "failed"
-    _current_task["error"] = user_msg
-except Exception as e:
-    _current_task["status"] = "failed"
-    _current_task["error"] = f"回测执行异常：{type(e).__name__}"
-```
-
-同时在 router 层，如果想直接返回 422，可以在 `submit_backtest` 之前做快速检查。但由于回测是异步的（后台任务），HTTP 422 需要通过另一种方式实现——要么是前端从 SSE failed 事件判断，要么是在 submit 时做预检查。
-
-**按 test_spec 分析**：测试期望 `POST /api/backtest/run` 返回 422，说明需要在提交时做预检查（而非异步失败）。
-
-实现方案：
-```python
-# backtest_service.py
-async def submit_backtest(request: BacktestRunRequest) -> str:
-    ...
-    # Feature #128: 快速预检查日期范围内是否有数据
-    _validate_date_range(request)
-    ...
-
-def _validate_date_range(request: BacktestRunRequest) -> None:
-    """Feature #128: 检查日期范围是否有可用数据"""
-    from mytrading.market_data.paths import MarketDataPaths
-    kline_dir = MarketDataPaths().kline_day_dir / "qfq"
-    if not kline_dir.exists() or not list(kline_dir.glob("*.csv"))[:1]:
-        raise ValueError("所选日期范围内无可用交易数据")
-```
-
-不过这样可能过于耦合。更实际的方案是在 router 层抛 HTTPException(422)，或者在 service 层抛自定义 ValidationError。
-
-**最终方案**：不做预检查（太重），而是在异步回测失败时，通过 SSE 推送含有特定 error_code 的消息。E2E 测试验证 SSE 消息即可。但 test_spec 明确说"验证返回 HTTP 422"，所以需要让 `POST /api/backtest/run` 同步返回 422。
-
-**折中方案**：检查 data/ 目录是否存在+是否有数据文件。如果完全没有 K 线数据，直接 422：
-
-```python
-# web/backend/services/backtest_service.py
-from web.backend.exceptions import ValidationError  # 需要新增
-
-def _check_data_available() -> None:
-    """Feature #128: 检查是否有可用的 K 线数据。"""
-    kline_dir = _get_project_root() / "data" / "kline" / "cn-equity" / "day" / "qfq"
-    if not kline_dir.exists() or not any(kline_dir.glob("*.csv")):
-        raise ValidationError(
-            message="所选日期范围内无可用交易数据",
-            detail="data/kline/cn-equity/day/qfq/ 目录下无CSV文件，请先同步数据",
-        )
-```
-
-然后在 `web/backend/exceptions.py` 中添加 `ValidationError(AppError)` 映射到 422。
-
-#### 2.2 #129: SSE failed 中文错误信息
-
-在 `run_backtest_task()` 的 except 块中，将原始异常转换为中文信息：
-
-```python
-except Exception as e:
-    logger.exception("回测任务失败: %s", e)
-    if _current_task and _current_task["task_id"] == task_id:
-        # Feature #129: 用户可读的中文错误信息
-        error_msg = _translate_error(e)
-        _current_task["status"] = "failed"
-        _current_task["error"] = error_msg
-        _current_task["progress"] = "回测失败"
-
-def _translate_error(e: Exception) -> str:
-    """将异常转换为用户可读的中文错误描述。"""
-    msg = str(e)
-    if "No kline data" in msg:
-        return "无可用 K 线数据，请先同步数据"
-    if "Invalid date" in msg:
-        return "日期格式无效，请检查输入"
-    if isinstance(e, ValueError):
-        return f"参数错误：{msg}"
-    if isinstance(e, FileNotFoundError):
-        return "数据文件缺失，请检查数据目录"
-    return f"回测执行异常：{msg}"
-```
-
-### Step 3: 前端 — 图表容错 (#111, #112)
-
-**文件**: `web/frontend/src/components/backtest/EquityCurveChart.tsx`
-
-```tsx
-function EquityCurveChart({ equityCurve }: EquityCurveChartProps) {
-  // Feature #111: 容错处理
-  if (!equityCurve || equityCurve.length === 0) {
-    return (
-      <Card style={{ marginBottom: 16 }}>
-        <div data-testid="equity-curve-empty" style={{ textAlign: 'center', padding: 40, color: '#999' }}>
-          暂无权益曲线数据
-        </div>
-      </Card>
-    )
-  }
-  // ... 原有逻辑
-}
-```
-
-**文件**: `web/frontend/src/components/backtest/DrawdownChart.tsx`
-
-```tsx
-function DrawdownChart({ equityCurve }: DrawdownChartProps) {
-  // Feature #112: 容错处理
-  if (!equityCurve || equityCurve.length === 0) {
-    return (
-      <Card style={{ marginBottom: 16 }}>
-        <div data-testid="drawdown-chart-empty" style={{ textAlign: 'center', padding: 40, color: '#999' }}>
-          暂无回撤数据
-        </div>
-      </Card>
-    )
-  }
-  // ... 原有逻辑
-}
-```
-
-### Step 4: 前端 — 日期格式兼容 (#113)
-
-**文件**: `web/frontend/src/pages/BacktestResultPage.tsx`
-
-```tsx
-/** Feature #113: 从结果中提取日期，兼容两种格式。 */
-function extractDates(result: BacktestResultDetail): { startDate: string; endDate: string } {
-  return {
-    startDate: result.start_date || (result as any).period?.start || '',
-    endDate: result.end_date || (result as any).period?.end || '',
-  }
-}
-```
-
-**文件**: `web/frontend/src/types/backtest.ts`
-
-在 `BacktestResultDetail` 接口中添加可选字段：
-```typescript
-export interface BacktestResultDetail {
-  // ... 现有字段
-  period?: { start: string; end: string }  // 兼容旧格式
-}
-```
-
-### Step 5: 前端 — localStorage 持久化 (#130)
-
-**文件**: `web/frontend/src/pages/BacktestPage.tsx`
-
-```tsx
-const BACKTEST_TASK_KEY = 'backtest_task_id'
-
-// 页面加载时检查 localStorage
-useEffect(() => {
-  const savedTaskId = localStorage.getItem(BACKTEST_TASK_KEY)
-  if (savedTaskId) {
-    setSubmitting(true)
-    // 尝试恢复 SSE 连接
-    subscribeBacktestStatus(savedTaskId, (event) => {
-      setTaskStatus(event)
-      if (event.status === 'completed') {
-        message.success('回测完成')
-        setSubmitting(false)
-        localStorage.removeItem(BACKTEST_TASK_KEY)
-        setRefreshCounter(prev => prev + 1)
-      } else if (event.status === 'failed') {
-        message.error(event.error || '回测失败')
-        setSubmitting(false)
-        localStorage.removeItem(BACKTEST_TASK_KEY)
-      }
-    })
-  }
-}, []) // 仅在首次挂载时执行
-
-// handleSubmit 中保存 task_id
-const handleSubmit = async () => {
-  ...
-  const resp = await submitBacktest(request)
-  localStorage.setItem(BACKTEST_TASK_KEY, resp.task_id)  // Feature #130
-  ...
-}
-```
-
-清除逻辑：在 SSE 回调的 completed/failed 分支中清除 localStorage。
-
-### Step 6: 前端 — 月度热力图单笔交易 (#132)
-
-**分析**: 现有 MonthlyHeatmap.tsx 已经通过 `calcMonthlyReturns()` 按 sell_date 分组。如果只有 1 笔交易，只会生成 1 个月的数据，其他月份显示 `-`。
-
-需要验证当前实现是否正确处理：
-- trades 只有 1 笔 → monthly Map 只有 1 个 key → sortedYears 只有 1 年 → 该年的 12 个月只有 1 个有值，其余为 undefined（显示灰色/`-`）。
-
-**结论**: 当前实现已正确处理单笔交易场景，只需 E2E 测试验证。
-
-### Step 7: E2E 测试方案
-
-#### 7.1 `web/frontend/e2e/backtest-result-robust.spec.ts`
-
-```typescript
-test.describe('回测结果数据完整性', () => {
-  // #108: Mock API 返回含 equity_curve 的结果
-  test('回测结果包含 equity_curve 字段', async ({ page }) => {
-    // Mock GET /api/backtest/:id/result 返回含 equity_curve 的完整数据
-    // 验证 equity_curve 每个元素含 date 和 value
-    // 验证权益曲线图表可见
-  })
-
-  // #109: 验证扁平化日期字段
-  test('回测结果使用扁平化日期字段', async ({ page }) => {
-    // Mock 返回含 start_date/end_date 的结果
-    // 验证页面标题区域正确显示日期范围
-  })
-
-  // #110: 验证 result_id 唯一性
-  test('回测结果包含 result_id 字段', async ({ page }) => {
-    // Mock 返回含 result_id 的结果
-    // 验证 result_id 非空
-  })
-
-  // #111: EquityCurveChart 无数据不崩溃
-  test('equity_curve 为空时显示占位提示', async ({ page }) => {
-    // Mock 返回 equity_curve: []
-    // 验证 [data-testid="equity-curve-empty"] 可见
-    // 验证页面无 JS 错误
-  })
-
-  // #112: DrawdownChart 无数据不崩溃
-  test('equity_curve 缺失时回撤图显示占位', async ({ page }) => {
-    // Mock 返回无 equity_curve 字段
-    // 验证 [data-testid="drawdown-chart-empty"] 可见
-  })
-
-  // #113: 兼容旧格式日期
-  test('兼容 period:{start,end} 旧格式', async ({ page }) => {
-    // Mock 返回仅含 period 的旧格式数据
-    // 验证日期范围正确显示
-  })
-
-  // #132: 单笔交易热力图
-  test('仅 1 笔交易时热力图只显示该月', async ({ page }) => {
-    // Mock 返回只有 1 笔 trade 的结果
-    // 验证热力图仅 1 个单元格有数据
-    // 验证其他月份显示 '-'
-  })
-})
-```
-
-#### 7.2 `web/frontend/e2e/backtest-edge-cases.spec.ts`
-
-```typescript
-test.describe('回测边缘情况', () => {
-  // #128: 无数据时 422
-  test('日期范围无交易数据返回错误', async ({ page }) => {
-    // Mock POST /api/backtest/run 返回 422
-    // 验证前端显示错误提示
-  })
-
-  // #129: SSE failed 中文错误
-  test('回测失败时显示中文错误信息', async ({ page }) => {
-    // Mock SSE 推送 status=failed + error="回测执行异常..."
-    // 验证 Alert 显示中文描述
-  })
-
-  // #130: localStorage 持久化
-  test('task_id 写入 localStorage', async ({ page }) => {
-    // 提交回测后验证 localStorage 有 task_id
-    // 刷新页面，验证自动恢复
-    // 完成后验证 localStorage 清除
-  })
-
-  // #131: 历史详情跳转
-  test('历史列表点击详情跳转结果页', async ({ page }) => {
-    // Mock 历史列表 API 返回数据
-    // 点击详情按钮
-    // 验证 URL 跳转到 /backtest/result/:id
-  })
-})
-```
+### Step 5: 实现 C 组 NFR E2E 测试
+
+#### #126: 自动打开浏览器
+- **文件**：`web/frontend/e2e/web-server.spec.ts`（已存在，追加）
+- **方案**：验证 cli_main.py 中 `webbrowser.open()` 调用存在，且 `--no-open` 时不调用
+- **单元测试**：`web/backend/tests/test_e2e_server.py` 追加 mock webbrowser 验证
+
+#### #127: 仪表板无缓存加载 < 5s
+- **文件**：`web/frontend/e2e/dashboard-perf.spec.ts`（已存在，追加或修改）
+- **方案**：
+  1. 删除 `data/meta/data_status.json`（模拟无缓存）
+  2. 访问仪表板
+  3. 验证加载完成时间 < 5000ms
+
+#### #133: JSON 外部修改后刷新加载
+- **文件**：新增 `web/frontend/e2e/strategy-refresh.spec.ts`
+- **方案**：
+  1. 访问策略配置页，记录当前状态
+  2. 通过 API 或直接修改 configs/strategies.json
+  3. 刷新页面
+  4. 验证显示最新内容
+
+#### #134: 部分数据损坏容错
+- **文件**：新增 `web/frontend/e2e/data-corruption.spec.ts`
+- **方案**：Mock `/api/data/status` 返回部分数据类型正常、部分损坏
+- **单元测试**：`web/backend/tests/test_data.py` 追加损坏 JSON 场景
+
+#### #136: 选股结果展示 < 2s
+- **文件**：新增 `web/frontend/e2e/selection-perf.spec.ts`
+- **方案**：Mock 选股结果 API，计时验证渲染 < 2000ms
+
+#### #137: 回测图表渲染 < 3s
+- **文件**：新增 `web/frontend/e2e/backtest-perf.spec.ts`
+- **方案**：Mock 含 250 个数据点的回测结果，验证图表渲染 < 3000ms
+
+#### #138: K 线交互响应 < 100ms
+- **文件**：新增 `web/frontend/e2e/kline-perf.spec.ts`
+- **方案**：Mock K 线数据，测试缩放/hover 事件响应时间
+
+#### #139: Web 服务仅监听 127.0.0.1
+- **文件**：`web/frontend/e2e/web-server.spec.ts`（追加）
+- **方案**：验证 uvicorn 启动参数包含 `host=127.0.0.1`
+- **单元测试**：验证 `_run_web_server()` 中 host 硬编码为 "127.0.0.1"
+
+#### #140: 文件操作路径限制
+- **文件**：新增 `web/backend/tests/test_path_security.py`
+- **方案**：
+  1. 验证所有服务层文件操作路径都在 data/、configs/、output/ 下
+  2. 测试路径穿越攻击（如 `../../etc/passwd`）被正确阻止
+  3. E2E：测试 API 传入非法路径返回错误
+
+#### #141: 全中文界面
+- **文件**：新增 `web/frontend/e2e/i18n-chinese.spec.ts`
+- **方案**：
+  1. 访问所有主要页面
+  2. 验证导航菜单文本为中文
+  3. 验证关键标签、提示为中文
+  4. 验证 Ant Design locale 为 zhCN
+
+#### #142: 离线可用（无 CDN）
+- **文件**：新增 `web/frontend/e2e/offline-build.spec.ts` 或构建验证脚本
+- **方案**：
+  1. 检查构建产物（dist/）不含外部 CDN URL
+  2. 验证 index.html 中所有资源引用都是相对路径
+  3. 检查 package.json 无 CDN 相关配置
+
+---
+
+## 需要修改/创建的文件列表
+
+### 新增文件
+
+| 文件路径 | 功能 |
+|---------|------|
+| `scripts/migrate_backtest_results.py` | #114: 历史文件迁移脚本 |
+| `web/backend/tests/test_backtest_migration.py` | #114: 迁移单元测试 |
+| `web/backend/tests/test_path_security.py` | #140: 路径安全单元测试 |
+| `web/frontend/e2e/backtest-persist.spec.ts` | #130: localStorage 持久化 E2E |
+| `web/frontend/e2e/strategy-refresh.spec.ts` | #133: 策略刷新 E2E |
+| `web/frontend/e2e/data-corruption.spec.ts` | #134: 数据损坏容错 E2E |
+| `web/frontend/e2e/selection-perf.spec.ts` | #136: 选股性能 E2E |
+| `web/frontend/e2e/backtest-perf.spec.ts` | #137: 回测性能 E2E |
+| `web/frontend/e2e/kline-perf.spec.ts` | #138: K 线性能 E2E |
+| `web/frontend/e2e/i18n-chinese.spec.ts` | #141: 全中文验证 E2E |
+| `web/frontend/e2e/offline-build.spec.ts` | #142: 离线可用 E2E |
+
+### 修改文件
+
+| 文件路径 | 修改内容 |
+|---------|---------|
+| `.github/workflows/test.yml` | #135: 加入前端构建 + e2e 步骤 |
+| `web/backend/services/backtest_service.py` | #114: get_backtest_result() 兼容旧格式 |
+| `web/frontend/e2e/backtest-result-robust.spec.ts` | #115: 扩展健壮性测试用例 |
+| `web/frontend/e2e/backtest-edge-cases.spec.ts` | #128: 无数据 422 E2E |
+| `web/frontend/e2e/backtest-execution.spec.ts` | #129: SSE failed 中文错误 E2E |
+| `web/frontend/e2e/backtest-history.spec.ts` | #131: 点击详情跳转 E2E |
+| `web/frontend/e2e/web-server.spec.ts` | #126, #139: 浏览器打开 + 127.0.0.1 |
+| `web/frontend/e2e/dashboard-perf.spec.ts` | #127: 无缓存加载性能 |
+| `web/backend/tests/test_data.py` | #134: 损坏数据容错单元测试 |
+
+---
+
+## 测试策略
+
+### TDD 优先顺序
+1. 先为 A 组未覆盖的功能编写 E2E 测试（#128, #129, #130, #131）
+2. 实现 #114 迁移脚本，先写单元测试
+3. 扩展 #115 健壮性 E2E 测试
+4. 更新 CI 配置 #135
+5. 逐个编写 C 组 NFR 的 E2E 测试
+
+### E2E 测试方案
+
+**Mock 策略**：大部分 E2E 测试使用 Playwright route.fulfill() Mock API 响应，避免依赖后端实际数据。
+
+**性能测试**：使用 `Date.now()` 前后差值 + `expect(elapsed).toBeLessThan(threshold)` 模式。
+
+**安全测试**：
+- 路径限制：通过单元测试验证，辅以 E2E API 调用
+- 127.0.0.1：通过代码审查 + 单元测试验证启动参数
+
+### 回归验证
+
+**可能受影响的已有功能**：
+- #62-#68: 回测结果展示 — 修改 backtest_service.py 的兼容逻辑可能影响
+- #56-#61: 回测历史 — 迁移脚本可能影响已有 JSON 文件格式
+- #49-#55: 回测提交 — CI 配置变更不影响功能
+
+**回归测试清单**：
+- `backtest-result.spec.ts` (8 tests)
+- `backtest-history.spec.ts` (6 tests)
+- `backtest.spec.ts` (10 tests)
+- `backtest-api.spec.ts` (8 tests)
+- `dashboard-perf.spec.ts` (2 tests)
+- `strategy-persist.spec.ts` (3 tests)
+- `selection-result.spec.ts` (8 tests)
 
 ---
 
 ## 编码规范检查清单
 
-- [x] Python 使用 `from __future__ import annotations`
-- [ ] 所有函数有类型注解
-- [ ] 中文 docstring + NumPy 风格参数说明
-- [ ] `@dataclass` 或 Pydantic model 用于数据结构
-- [ ] 异常处理：自定义异常类 + 中文 message
-- [ ] TypeScript 严格模式兼容
-- [ ] React 组件使用 `data-testid` 属性
-- [ ] E2E 测试文件使用 Playwright + API Mock
-- [ ] 文件行数合理（单文件不超过 300 行）
-- [ ] 修改交互细节后加对应的 E2E 测试
-
-## 回归风险评估
-
-### 可能受影响的已有功能
-1. **#53 回测结果保存** — `_save_backtest_result()` 修改后 JSON 结构变化
-2. **#56-58 回测历史列表** — `get_backtest_history()` 日期取值逻辑变化
-3. **#62 回测结果详情** — `get_backtest_result()` 增加兼容处理
-4. **#69 回测对比** — `compare_backtest_results()` 日期取值变化
-5. **#63 权益曲线** — EquityCurveChart 组件修改
-6. **#64 回撤曲线** — DrawdownChart 组件修改
-
-### 需要回归验证的测试
-
-| 测试文件 | 覆盖功能 | 风险级别 |
-|---------|---------|---------|
-| `backtest-result.spec.ts` | #62-68 | 高（结果页修改） |
-| `backtest-history.spec.ts` | #56-61 | 中（历史列表日期） |
-| `backtest-compare.spec.ts` | #69-73 | 中（对比日期字段） |
-| `backtest-api.spec.ts` | #49-52 | 低（API 未变） |
-| `backtest.spec.ts` | 基础回测 | 低 |
-| `backtest-save.spec.ts` | #53 | 高（保存格式变化） |
-| `backtest-full-flow.spec.ts` | 端到端 | 中 |
-
-### 回归策略
-验证阶段需运行所有 backtest-*.spec.ts 测试 + dashboard-*.spec.ts 测试，确保：
-1. 旧的 backtest 测试全部通过（JSON 结构兼容）
-2. 新的 robust/edge-cases 测试通过
-3. 仪表板最近回测卡片不受影响
+- [ ] 使用中文交流和中文 UI 文本
+- [ ] Python 使用 uv，Node 使用 pnpm
+- [ ] 函数签名包含类型注解
+- [ ] 使用 `from __future__ import annotations`
+- [ ] 修改交互细节后必须加 E2E 测试
+- [ ] 文件行数合理（单文件 < 300 行）
+- [ ] snake_case 函数/变量，PascalCase 类/组件
+- [ ] E2E 测试使用 data-testid 选择器
+- [ ] 错误信息使用中文
+- [ ] 写入大文件时少量多次编辑
 
 ---
 
-## 实施自审报告
+## 技术决策
 
-### 完整性：是否完全按计划实现？
-
-✅ **完全按计划实现**，11 个 feature 全部覆盖：
-
-| Feature | 状态 | 实现方式 |
-|---------|------|---------|
-| #108 equity_curve 生成 | ✅ | `_save_backtest_result()` 提取 equity_curve，模拟数据也包含 |
-| #109 扁平化日期 | ✅ | save_data 同时含 start_date/end_date 和 period |
-| #110 result_id | ✅ | 已有实现，`get_backtest_result()` 添加缺失时的回退补充 |
-| #111 EquityCurveChart 容错 | ✅ | 空/null 时返回 `data-testid="equity-curve-empty"` 占位 |
-| #112 DrawdownChart 容错 | ✅ | 空/null 时返回 `data-testid="drawdown-chart-empty"` 占位 |
-| #113 日期格式兼容 | ✅ | `extractDates()` 辅助函数 + TypeScript `period?` 字段 |
-| #128 无数据 422 | ✅ | `_check_data_available()` 预检查 kline 目录 |
-| #129 SSE 中文错误 | ✅ | `_translate_error()` 将异常转中文 |
-| #130 localStorage 持久化 | ✅ | 保存/恢复/清除 task_id 完整实现 |
-| #131 历史详情跳转 | ✅ | 已有实现（EyeOutlined 按钮），E2E 验证 |
-| #132 单笔交易热力图 | ✅ | 已有实现正确处理，E2E 验证 |
-
-### 质量：代码是否是最佳方案？
-
-✅ **良好**
-- 后端兼容处理：`get_backtest_result()` 对旧格式文件做向后兼容补全
-- 前端容错：早期返回模式，不影响正常路径性能
-- `_translate_error()` 集中管理异常到中文的映射，易于扩展
-- 使用 `**{k: v ... if k not in (...)}` 防止 equity_curve 被 result dict 覆盖
-
-### YAGNI：是否有过度工程？
-
-✅ **无过度工程**
-- 所有修改都严格对应具体 feature 需求
-- `_check_data_available()` 是最简方案（检查 CSV 文件是否存在）
-- localStorage 持久化仅用 1 个 key，没有引入额外抽象
-
-### 测试：测试是否验证了行为？
-
-✅ **充分**
-- 后端新增 9 个单元测试（TestEquityCurveSave, TestNoDataValidation, TestSSEChineseError, TestGetResultCompat）
-- 全部 52 个 backtest 测试通过，全部 194 个后端测试通过
-- E2E 新增 2 个测试文件（backtest-result-robust.spec.ts 含 8 个测试，backtest-edge-cases.spec.ts 含 6 个测试）
-- autouse fixture 默认跳过 `_check_data_available` 以保证已有测试不受影响
-- TestNoDataValidation 恢复真实函数以测试 422 行为
-
-### 规范：是否满足项目编码约定？
-
-✅ **满足**
-- Python: `from __future__ import annotations`、类型注解、中文 docstring
-- TypeScript: 严格模式兼容、`data-testid` 属性
-- E2E: Playwright + API Mock 模式
-- 每个交互细节修改都有对应 E2E 测试
-- commit message 使用 conventional commits 格式
-
-### 修改文件清单
-
-| 文件 | 行数变化 | 修改类型 |
-|------|---------|---------|
-| `web/backend/services/backtest_service.py` | +84/-0 | 核心功能 |
-| `web/backend/tests/test_backtest.py` | +251/-0 | 单元测试 |
-| `web/frontend/src/components/backtest/EquityCurveChart.tsx` | +11 | 容错 |
-| `web/frontend/src/components/backtest/DrawdownChart.tsx` | +11 | 容错 |
-| `web/frontend/src/pages/BacktestResultPage.tsx` | +10/-1 | 日期兼容 |
-| `web/frontend/src/pages/BacktestPage.tsx` | +29 | localStorage |
-| `web/frontend/src/types/backtest.ts` | +2 | 类型扩展 |
-| `web/frontend/e2e/backtest-result-robust.spec.ts` | 新建 | E2E 测试 |
-| `web/frontend/e2e/backtest-edge-cases.spec.ts` | 新建 | E2E 测试 |
+1. **迁移脚本独立执行**：#114 迁移脚本放在 scripts/ 下，不自动触发。后端服务层增加防御性兼容读取。
+2. **CI 分 3 个 Job**：backend-tests、frontend-build、e2e-tests 并行/串行运行，优化 CI 时间。
+3. **NFR E2E 使用 Mock**：性能测试 Mock API 避免网络波动导致不稳定；安全测试使用代码级验证 + API 测试结合。
+4. **离线可用检查**：通过 grep 构建产物中的外部 URL，而非实际断网测试。

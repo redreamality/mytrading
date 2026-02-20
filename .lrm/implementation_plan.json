@@ -1,110 +1,104 @@
 {
-  "plan_name": "Iteration 20: 回测结果完整性 + 回测流程增强 + 历史导航",
-  "target_features": [108, 109, 110, 111, 112, 113, 128, 129, 130, 131, 132],
+  "plan_name": "Iteration 21 — 回测收尾 + NFR 全量验证 + CI 配置",
+  "target_features": [108, 109, 110, 111, 112, 113, 114, 115, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142],
   "steps": [
     {
       "step": 1,
-      "description": "后端 equity_curve 生成 + 日期扁平化 + result_id 确认 (#108, #109, #110)",
+      "description": "验证 A 组功能：确认 Iteration 20 遗留的回测结果完整性代码和 E2E 测试正确（#108-#113, #132），补充 #128/#129/#130/#131 缺失的 E2E 测试",
       "files": [
-        "web/backend/services/backtest_service.py"
-      ],
-      "details": "_save_backtest_result() 添加 equity_curve 序列化（tuple→list转换）和扁平化 start_date/end_date 字段；get_backtest_result() 增加旧格式兼容处理；get_backtest_history() 和 compare_backtest_results() 兼容两种日期格式"
+        "web/frontend/e2e/backtest-result-robust.spec.ts",
+        "web/frontend/e2e/backtest-edge-cases.spec.ts",
+        "web/frontend/e2e/backtest-execution.spec.ts",
+        "web/frontend/e2e/backtest-persist.spec.ts",
+        "web/frontend/e2e/backtest-history.spec.ts"
+      ]
     },
     {
       "step": 2,
-      "description": "后端无交易数据 422 + SSE 中文错误信息 (#128, #129)",
+      "description": "实现 #114 历史回测 JSON 文件迁移脚本 + 后端兼容读取 + 单元测试",
       "files": [
+        "scripts/migrate_backtest_results.py",
         "web/backend/services/backtest_service.py",
-        "web/backend/exceptions.py",
-        "web/backend/routers/backtest.py"
-      ],
-      "details": "新增 ValidationError 异常类映射 HTTP 422；submit_backtest() 增加数据可用性预检查；run_backtest_task() 异常捕获转中文 _translate_error() 辅助函数"
+        "web/backend/tests/test_backtest_migration.py"
+      ]
     },
     {
       "step": 3,
-      "description": "前端 EquityCurveChart + DrawdownChart 容错 (#111, #112)",
+      "description": "扩展 #115 回测结果详情页健壮性 E2E（trades 为空、metrics 部分 null、404 错误、大数据量）",
       "files": [
-        "web/frontend/src/components/backtest/EquityCurveChart.tsx",
-        "web/frontend/src/components/backtest/DrawdownChart.tsx"
-      ],
-      "details": "组件顶部添加 equityCurve 空值判断，缺失时渲染含 data-testid 的占位提示 Card"
+        "web/frontend/e2e/backtest-result-robust.spec.ts"
+      ]
     },
     {
       "step": 4,
-      "description": "前端日期格式兼容 (#113)",
+      "description": "更新 CI 配置 #135：.github/workflows/test.yml 加入前端构建、后端测试完整路径、e2e 测试",
       "files": [
-        "web/frontend/src/pages/BacktestResultPage.tsx",
-        "web/frontend/src/types/backtest.ts"
-      ],
-      "details": "BacktestResultDetail 接口添加可选 period 字段；extractDates() 辅助函数优先读取 start_date/end_date，回退到 period.start/period.end"
+        ".github/workflows/test.yml"
+      ]
     },
     {
       "step": 5,
-      "description": "前端 localStorage 持久化回测任务 (#130)",
+      "description": "实现 #126 自动打开浏览器 E2E + #139 127.0.0.1 安全绑定验证",
       "files": [
-        "web/frontend/src/pages/BacktestPage.tsx"
-      ],
-      "details": "handleSubmit 保存 task_id 到 localStorage；useEffect 挂载时检查并恢复 SSE 连接；completed/failed 时清除 localStorage"
+        "web/frontend/e2e/web-server.spec.ts",
+        "web/backend/tests/test_e2e_server.py"
+      ]
     },
     {
       "step": 6,
-      "description": "验证月度热力图单笔交易行为 (#132) 和历史详情跳转 (#131)",
+      "description": "实现 #127 仪表板无缓存加载性能测试 + #133 策略 JSON 外部修改刷新 E2E",
       "files": [
-        "web/frontend/src/components/backtest/MonthlyHeatmap.tsx",
-        "web/frontend/src/components/backtest/BacktestHistoryList.tsx"
-      ],
-      "details": "#132: 现有实现已正确处理，仅需 E2E 验证；#131: 详情按钮已存在（EyeOutlined），仅需 E2E 验证"
+        "web/frontend/e2e/dashboard-perf.spec.ts",
+        "web/frontend/e2e/strategy-refresh.spec.ts"
+      ]
     },
     {
       "step": 7,
-      "description": "后端单元测试",
+      "description": "实现 #134 数据损坏容错 E2E + 单元测试",
       "files": [
-        "web/backend/tests/test_backtest.py"
-      ],
-      "details": "新增测试：equity_curve 字段生成、扁平日期字段存在、result_id 唯一性、旧格式兼容、无数据 422 返回、SSE 中文错误信息"
+        "web/frontend/e2e/data-corruption.spec.ts",
+        "web/backend/tests/test_data.py"
+      ]
     },
     {
       "step": 8,
-      "description": "E2E 测试 — 回测结果数据完整性",
+      "description": "实现性能 NFR E2E 测试：#136 选股展示 < 2s，#137 回测图表 < 3s，#138 K 线交互 < 100ms",
       "files": [
-        "web/frontend/e2e/backtest-result-robust.spec.ts"
-      ],
-      "details": "覆盖 #108(equity_curve)、#109(扁平日期)、#110(result_id)、#111(权益曲线空值)、#112(回撤空值)、#113(旧格式兼容)、#132(单笔交易热力图)"
+        "web/frontend/e2e/selection-perf.spec.ts",
+        "web/frontend/e2e/backtest-perf.spec.ts",
+        "web/frontend/e2e/kline-perf.spec.ts"
+      ]
     },
     {
       "step": 9,
-      "description": "E2E 测试 — 回测边缘情况",
+      "description": "实现 #140 文件路径安全限制测试 + #141 全中文界面 E2E + #142 离线可用构建验证",
       "files": [
-        "web/frontend/e2e/backtest-edge-cases.spec.ts"
-      ],
-      "details": "覆盖 #128(无数据422)、#129(SSE中文错误)、#130(localStorage持久化)、#131(历史详情跳转)"
+        "web/backend/tests/test_path_security.py",
+        "web/frontend/e2e/i18n-chinese.spec.ts",
+        "web/frontend/e2e/offline-build.spec.ts"
+      ]
     }
   ],
-  "test_strategy": "TDD 模式：先写后端单元测试（Step 7）验证 _save_backtest_result 输出格式，再实现后端修改（Step 1-2），然后写前端 E2E（Step 8-9）验证完整交互，最后实现前端修改（Step 3-5）。回归验证所有 backtest-*.spec.ts 测试。",
+  "test_strategy": "大部分功能已有实现代码，以补充 E2E 测试为主。使用 Playwright route.fulfill() Mock API，性能测试用 Date.now() 计时，安全测试结合单元+E2E。TDD 顺序：先补 A 组缺失 E2E → 实现迁移脚本 → 扩展健壮性 E2E → 更新 CI → NFR E2E。",
   "tech_decisions": [
-    "保留 period 字段向后兼容：_save_backtest_result 同时写入 start_date/end_date 和 period:{start,end}",
-    "equity_curve 格式统一为 [[date, value], ...]（JSON 数组），从引擎 tuple 格式转换",
-    "旧格式 JSON 在读取时做运行时兼容（get_backtest_result 自动补充缺失字段），不做破坏性迁移",
-    "无交易数据检测在 submit 阶段做预检查（检查 data/kline 目录），通过 ValidationError 映射 422",
-    "SSE 错误信息通过 _translate_error() 集中翻译，避免暴露堆栈给前端",
-    "localStorage key 为 'backtest_task_id'，页面挂载时恢复 SSE，completed/failed 时清除"
+    "迁移脚本放 scripts/ 目录独立执行，后端服务层增加防御性兼容读取",
+    "CI 分 3 个 Job（backend-tests、frontend-build、e2e-tests）优化运行时间",
+    "NFR 性能测试使用 Mock API 避免网络波动不稳定",
+    "离线可用通过 grep 构建产物中的外部 URL 验证，非实际断网测试",
+    "路径安全通过单元测试验证服务层路径约束，辅以 API 级 E2E 测试"
   ],
   "regression_risks": [
     {
-      "feature": "#53 回测结果保存",
-      "risk": "高 — JSON 结构新增字段，需验证 backtest-save.spec.ts"
-    },
-    {
       "feature": "#62-68 回测结果展示",
-      "risk": "高 — 页面组件修改，需验证 backtest-result.spec.ts"
+      "risk": "高 — backtest_service.py 兼容逻辑修改可能影响，需回归 backtest-result.spec.ts"
     },
     {
-      "feature": "#56-58 历史列表",
-      "risk": "中 — 日期读取逻辑变化，需验证 backtest-history.spec.ts"
+      "feature": "#56-61 回测历史",
+      "risk": "中 — 迁移脚本可能影响 JSON 格式，需回归 backtest-history.spec.ts"
     },
     {
-      "feature": "#69-73 回测对比",
-      "risk": "中 — 日期字段变化，需验证 backtest-compare.spec.ts"
+      "feature": "#49-55 回测提交流程",
+      "risk": "低 — CI 配置变更不影响功能逻辑"
     }
   ]
 }
