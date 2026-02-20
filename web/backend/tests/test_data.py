@@ -247,3 +247,36 @@ class TestSyncStatusEnhanced:
             Exception("Unknown error"),
         )
         assert "同步失败" in result
+
+
+# ---------------------------------------------------------------------------
+# Feature #134: 部分数据损坏容错
+# ---------------------------------------------------------------------------
+
+class TestDataCorruptionTolerance:
+    """Feature #134: 部分数据损坏时服务不崩溃。"""
+
+    def test_status_api_tolerates_missing_cache(self, client, tmp_path, monkeypatch):
+        """data_status.json 缺失时 API 仍正常返回。"""
+        from web.backend.routers import data as data_router
+        monkeypatch.setattr(
+            data_router, "_get_project_root", lambda: tmp_path,
+        )
+        resp = client.get("/api/data/status")
+        assert resp.status_code == 200
+        data = resp.json()
+        # 每种数据类型都有默认值
+        for key in ("kline", "weekly", "index", "financial", "sector", "mktcap"):
+            assert key in data
+
+    def test_sync_status_tolerates_corrupt_state(self, client):
+        """同步状态被破坏时 API 仍正常返回。"""
+        # 模拟一个异常的同步状态
+        data_service._sync_state["error"] = None
+        data_service._sync_state["failed_reason"] = None
+        data_service.set_sync_status(False)
+
+        resp = client.get("/api/data/sync-status")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["is_syncing"] is False

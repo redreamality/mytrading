@@ -1,4 +1,4 @@
-// ABOUTME: E2E 测试 - 回测结果完整性验证 (#108-#113, #132)。
+// ABOUTME: E2E 测试 - 回测结果完整性验证 (#108-#113, #115, #132)。
 import { test, expect } from '@playwright/test'
 
 /** Mock 含完整字段的回测结果。 */
@@ -204,5 +204,92 @@ test.describe('Feature #132: 单笔交易月度热力图', () => {
       const text = await cell.textContent()
       expect(text).toBe('-')
     }
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Feature #115: 回测结果详情页健壮性扩展测试
+// ---------------------------------------------------------------------------
+
+/** Mock 404 结果 API 响应。 */
+async function mockResultApi404(page: any) {
+  await page.route(/\/api\/backtest\/.*\/result/, (route: any) =>
+    route.fulfill({
+      status: 404,
+      contentType: 'application/json',
+      body: JSON.stringify({ message: '回测结果不存在', detail: 'nonexistent_id' }),
+    }),
+  )
+}
+
+test.describe('Feature #115: trades 为空时显示提示', () => {
+  test('trades 为空数组时显示 "未产生交易" 提示', async ({ page }) => {
+    const noTradesResult = {
+      ...MOCK_FULL_RESULT,
+      metrics: { ...MOCK_FULL_RESULT.metrics, total_trades: 0 },
+      trades: [],
+    }
+    await mockResultApi(page, noTradesResult)
+    await page.goto('/backtest/result/bbi_kdj_2024-01-01_2024-06-30')
+
+    await expect(page.locator('[data-testid="backtest-result-page"]')).toBeVisible()
+    await expect(page.locator('[data-testid="no-trades-message"]')).toBeVisible()
+    await expect(page.getByText('回测期间未产生交易')).toBeVisible()
+  })
+})
+
+test.describe('Feature #115: metrics 部分字段为 null', () => {
+  test('metrics 含 null 值时页面不崩溃', async ({ page }) => {
+    const partialMetricsResult = {
+      ...MOCK_FULL_RESULT,
+      metrics: {
+        ...MOCK_FULL_RESULT.metrics,
+        annualized_return: null,
+        sharpe_ratio: null,
+        profit_factor: null,
+      },
+    }
+    await mockResultApi(page, partialMetricsResult)
+    await page.goto('/backtest/result/bbi_kdj_2024-01-01_2024-06-30')
+
+    await expect(page.locator('[data-testid="backtest-result-page"]')).toBeVisible()
+    // 指标卡片区域可见
+    await expect(page.locator('[data-testid="metrics-cards"]')).toBeVisible()
+  })
+})
+
+test.describe('Feature #115: result_id 不存在返回 404', () => {
+  test('请求不存在的 result_id 时显示错误提示', async ({ page }) => {
+    await mockResultApi404(page)
+    await page.goto('/backtest/result/nonexistent_id')
+
+    await expect(page.locator('[data-testid="result-error"]')).toBeVisible()
+  })
+})
+
+test.describe('Feature #115: 超大 equity_curve', () => {
+  test('1000+ 数据点的 equity_curve 正常渲染', async ({ page }) => {
+    // 生成 1200 个数据点
+    const largeCurve: [string, number][] = []
+    const baseDate = new Date('2020-01-01')
+    let value = 100000
+    for (let i = 0; i < 1200; i++) {
+      const d = new Date(baseDate)
+      d.setDate(d.getDate() + i)
+      const dateStr = d.toISOString().split('T')[0]
+      value += (Math.random() - 0.48) * 500
+      largeCurve.push([dateStr, Math.round(value * 100) / 100])
+    }
+
+    const largeResult = {
+      ...MOCK_FULL_RESULT,
+      equity_curve: largeCurve,
+    }
+    await mockResultApi(page, largeResult)
+    await page.goto('/backtest/result/bbi_kdj_2024-01-01_2024-06-30')
+
+    await expect(page.locator('[data-testid="backtest-result-page"]')).toBeVisible()
+    await expect(page.locator('[data-testid="equity-curve-chart"]')).toBeVisible()
+    await expect(page.locator('[data-testid="drawdown-chart"]')).toBeVisible()
   })
 })
