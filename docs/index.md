@@ -88,6 +88,12 @@ src/mytrading/
 
 configs/
 └── strategies.json   # 策略配置
+
+scripts/
+└── migrate_backtest_results.py  # 回测结果历史文件迁移
+
+.github/workflows/
+└── test.yml          # CI: 后端测试 + 前端构建 + E2E 测试
 ```
 
 ## 策略一览

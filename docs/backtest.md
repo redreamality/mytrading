@@ -469,3 +469,29 @@ Web 界面支持通过「高级参数」折叠面板临时覆盖策略默认参�
 ### 单笔交易月度热力图 (#132)
 
 仅有 1 笔交易时，月度收益热力图只在该交易卖出月份显示收益数据，其他月份显示灰色 `-`
+
+---
+
+## 历史数据迁移
+
+### 迁移脚本 (#114)
+
+早期版本生成的回测结果 JSON 文件可能缺少部分字段（`result_id`、`start_date`/`end_date`、`equity_curve`）。
+`scripts/migrate_backtest_results.py` 提供一键迁移功能：
+
+```bash
+# 迁移默认目录 output/backtest/
+python scripts/migrate_backtest_results.py
+
+# 指定目录
+python scripts/migrate_backtest_results.py --dir /path/to/backtest/results
+```
+
+迁移逻辑：
+- **`result_id`**：如缺失，从文件名（去掉 `.json` 后缀）推断
+- **`start_date` / `end_date`**：如缺失，从 `period.start` / `period.end` 提取
+- **`equity_curve`**：如缺失，补充为空数组 `[]`
+- 已有完整字段的文件不会被修改
+- 损坏的 JSON 文件会被跳过（不影响其他文件）
+
+> **注意**: 后端服务在读取回测结果时也有防御性兼容逻辑（自动补全缺失字段），即使不执行迁移脚本也能正常工作。迁移脚本用于批量修复历史文件。
