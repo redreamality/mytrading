@@ -2205,5 +2205,266 @@
     ],
     "passes": false,
     "depends_on": [119, 120, 121, 122, 123]
+  },
+  {
+    "id": 126,
+    "module": "web-server",
+    "prd_id": "FR-01",
+    "category": "functional",
+    "description": "默认启动时自动在默认浏览器中打开界面（不带 --no-open 参数）",
+    "steps": [
+      "Step 1: 执行 mytrading web（不带 --no-open 参数）",
+      "Step 2: 验证服务启动成功",
+      "Step 3: 验证自动调用系统默认浏览器打开 http://127.0.0.1:18066",
+      "Step 4: 验证浏览器中页面正常加载"
+    ],
+    "passes": false,
+    "depends_on": [1]
+  },
+  {
+    "id": 127,
+    "module": "dashboard",
+    "prd_id": "FR-02",
+    "category": "functional",
+    "description": "仪表板首次无缓存加载时间 < 5 秒",
+    "steps": [
+      "Step 1: 确保 data/ 目录有数据但 data/meta/data_status.json 缓存不存在",
+      "Step 2: 访问仪表板首页",
+      "Step 3: 验证页面完全加载时间 < 5 秒（含实时扫描生成缓存）",
+      "Step 4: 验证所有概览信息正确展示"
+    ],
+    "passes": false,
+    "depends_on": [10, 16]
+  },
+  {
+    "id": 128,
+    "module": "backtest",
+    "prd_id": "FR-05",
+    "category": "functional",
+    "description": "所选日期范围内无交易数据时返回 HTTP 422",
+    "steps": [
+      "Step 1: 发送 POST /api/backtest/run，日期范围设为一个没有交易数据的区间（如未来日期）",
+      "Step 2: 验证返回 HTTP 422",
+      "Step 3: 验证响应 message 包含「所选日期范围内无可用交易数据」",
+      "Step 4: 验证前端表单显示对应错误提示"
+    ],
+    "passes": false,
+    "depends_on": [49]
+  },
+  {
+    "id": 129,
+    "module": "backtest",
+    "prd_id": "FR-05",
+    "category": "functional",
+    "description": "回测过程中发生异常时 SSE 推送 failed 状态和中文错误信息",
+    "steps": [
+      "Step 1: 模拟回测引擎运行中抛出异常",
+      "Step 2: 通过 SSE GET /api/backtest/status/{task_id} 监听状态",
+      "Step 3: 验证收到 status=failed 事件",
+      "Step 4: 验证事件包含 error 字段且为用户可读的中文描述",
+      "Step 5: 验证前端显示错误信息而非原始异常堆栈"
+    ],
+    "passes": false,
+    "depends_on": [50]
+  },
+  {
+    "id": 130,
+    "module": "backtest",
+    "prd_id": "FR-05",
+    "category": "functional",
+    "description": "前端回测 task_id 存入 localStorage，页面刷新后恢复进行中的任务状态",
+    "steps": [
+      "Step 1: 提交回测任务获取 task_id",
+      "Step 2: 验证 task_id 被写入 localStorage",
+      "Step 3: 在回测进行中刷新页面",
+      "Step 4: 验证页面从 localStorage 读取 task_id",
+      "Step 5: 验证页面自动恢复 SSE 连接并显示回测进度",
+      "Step 6: 回测完成后验证 localStorage 中的 task_id 被清除"
+    ],
+    "passes": false,
+    "depends_on": [50, 51]
+  },
+  {
+    "id": 131,
+    "module": "backtest-history",
+    "prd_id": "FR-05b",
+    "category": "functional",
+    "description": "历史回测列表中每条记录可点击查看详情（跳转到结果展示页）",
+    "steps": [
+      "Step 1: 访问回测历史列表",
+      "Step 2: 点击某条回测记录",
+      "Step 3: 验证跳转到该回测的详细结果展示页",
+      "Step 4: 验证结果页显示完整的绩效指标、权益曲线等信息"
+    ],
+    "passes": false,
+    "depends_on": [56, 62]
+  },
+  {
+    "id": 132,
+    "module": "backtest-result",
+    "prd_id": "FR-06",
+    "category": "functional",
+    "description": "回测仅有 1 笔交易时月度热力图只显示该月数据",
+    "steps": [
+      "Step 1: 查看一个仅有 1 笔交易的回测结果",
+      "Step 2: 验证月度收益热力图仅显示该笔交易所在月份的数据",
+      "Step 3: 验证其他月份无数据或显示为灰色/空白",
+      "Step 4: 验证热力图不报错且布局正常"
+    ],
+    "passes": false,
+    "depends_on": [65]
+  },
+  {
+    "id": 133,
+    "module": "strategy-config",
+    "prd_id": "FR-08",
+    "category": "functional",
+    "description": "JSON 文件被外部修改后刷新页面加载最新内容",
+    "steps": [
+      "Step 1: 在策略配置页面查看当前配置",
+      "Step 2: 直接修改 configs/strategies.json 文件（模拟外部编辑）",
+      "Step 3: 刷新策略配置页面",
+      "Step 4: 验证页面显示的内容为外部修改后的最新值"
+    ],
+    "passes": false,
+    "depends_on": [75]
+  },
+  {
+    "id": 134,
+    "module": "data-management",
+    "prd_id": "FR-09",
+    "category": "functional",
+    "description": "部分数据文件损坏时不影响其他数据类型的正常显示",
+    "steps": [
+      "Step 1: 在 data/ 目录中放置一个损坏的数据文件（如截断的 parquet 或 CSV）",
+      "Step 2: 确保其他数据类型的文件正常",
+      "Step 3: 访问数据管理页面",
+      "Step 4: 验证损坏的数据类型显示错误状态或「数据异常」",
+      "Step 5: 验证其他正常数据类型的统计信息正确显示"
+    ],
+    "passes": false,
+    "depends_on": [82, 83]
+  },
+  {
+    "id": 135,
+    "module": "frontend-e2e",
+    "prd_id": "FR-12",
+    "category": "functional",
+    "description": "CI 工作流配置：.github/workflows/test.yml 包含前端构建和 e2e 测试步骤",
+    "steps": [
+      "Step 1: 验证 .github/workflows/test.yml 文件存在",
+      "Step 2: 验证 workflow 包含 pnpm install 步骤",
+      "Step 3: 验证 workflow 包含 pnpm build 步骤",
+      "Step 4: 验证 workflow 包含 pnpm exec playwright test 步骤",
+      "Step 5: 验证 workflow 在 push/PR 事件触发"
+    ],
+    "passes": false,
+    "depends_on": [99]
+  },
+  {
+    "id": 136,
+    "module": "nfr-performance",
+    "prd_id": "FR-04",
+    "category": "functional",
+    "description": "选股结果展示（不含 K 线按需加载）< 2 秒",
+    "steps": [
+      "Step 1: 执行选股获取结果",
+      "Step 2: 从选股 API 返回到页面完全渲染结果列表计时",
+      "Step 3: 验证结果列表（表格）渲染时间 < 2 秒",
+      "Step 4: 验证此时间不包含 K 线图按需加载时间"
+    ],
+    "passes": false,
+    "depends_on": [34]
+  },
+  {
+    "id": 137,
+    "module": "nfr-performance",
+    "prd_id": "FR-06",
+    "category": "functional",
+    "description": "回测结果图表渲染 < 3 秒（1年约250交易日数据量）",
+    "steps": [
+      "Step 1: 获取一个跨度约 1 年的回测结果",
+      "Step 2: 打开回测结果详情页",
+      "Step 3: 验证权益曲线图、回撤曲线图、热力图全部渲染完成时间 < 3 秒",
+      "Step 4: 验证图表交互元素（缩放、hover）可用"
+    ],
+    "passes": false,
+    "depends_on": [62, 63, 64, 65]
+  },
+  {
+    "id": 138,
+    "module": "nfr-performance",
+    "prd_id": "FR-04",
+    "category": "functional",
+    "description": "K 线图交互（缩放、hover）响应时间 < 100ms",
+    "steps": [
+      "Step 1: 展开一只股票的 K 线详情面板",
+      "Step 2: 进行鼠标 hover 操作，验证 tooltip 出现延迟 < 100ms",
+      "Step 3: 进行鼠标滚轮缩放操作，验证图表响应延迟 < 100ms",
+      "Step 4: 进行拖拽平移操作，验证图表跟随延迟 < 100ms"
+    ],
+    "passes": false,
+    "depends_on": [37]
+  },
+  {
+    "id": 139,
+    "module": "nfr-security",
+    "prd_id": "FR-01",
+    "category": "functional",
+    "description": "Web 服务仅监听 127.0.0.1，不暴露到网络",
+    "steps": [
+      "Step 1: 启动 mytrading web",
+      "Step 2: 验证 uvicorn 绑定地址为 127.0.0.1（非 0.0.0.0）",
+      "Step 3: 从同一机器的 localhost 访问验证可达",
+      "Step 4: 验证服务不可通过局域网 IP 从其他设备访问"
+    ],
+    "passes": false,
+    "depends_on": [1]
+  },
+  {
+    "id": 140,
+    "module": "nfr-security",
+    "prd_id": "FR-01",
+    "category": "functional",
+    "description": "文件操作限制在 data/、configs/ 和 output/ 目录内，禁止任意路径读写",
+    "steps": [
+      "Step 1: 尝试通过 API 传入包含路径遍历的参数（如 ../../etc/passwd）",
+      "Step 2: 验证后端拒绝此操作并返回适当错误",
+      "Step 3: 验证所有文件读写 API 的路径参数均有白名单校验",
+      "Step 4: 验证策略配置保存仅写入 configs/strategies.json"
+    ],
+    "passes": false,
+    "depends_on": [1]
+  },
+  {
+    "id": 141,
+    "module": "nfr-usability",
+    "prd_id": "FR-02",
+    "category": "functional",
+    "description": "界面全部使用中文（导航、标签、提示、错误信息等）",
+    "steps": [
+      "Step 1: 访问仪表板页面，验证所有文字为中文",
+      "Step 2: 访问选股页面，验证表单标签、按钮文字为中文",
+      "Step 3: 访问回测页面，验证参数标签、状态提示为中文",
+      "Step 4: 触发一个错误，验证错误提示为中文描述",
+      "Step 5: 验证导航菜单项全部为中文（仪表板、选股、回测、策略配置、数据管理）"
+    ],
+    "passes": false,
+    "depends_on": [1]
+  },
+  {
+    "id": 142,
+    "module": "nfr-compatibility",
+    "prd_id": "FR-01",
+    "category": "functional",
+    "description": "前端构建产物不依赖外部 CDN，离线可用",
+    "steps": [
+      "Step 1: 执行 pnpm build 构建前端",
+      "Step 2: 检查 dist/ 目录中的 HTML/JS/CSS 文件",
+      "Step 3: 验证无任何外部 CDN 引用（如 unpkg、cdnjs、jsdelivr 等）",
+      "Step 4: 断开网络后启动服务，验证页面完整加载（所有资源本地可用）"
+    ],
+    "passes": false,
+    "depends_on": [7]
   }
 ]
