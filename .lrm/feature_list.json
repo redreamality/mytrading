@@ -2022,5 +2022,188 @@
     ],
     "passes": false,
     "depends_on": [111, 112, 113]
+  },
+  {
+    "id": 116,
+    "module": "portfolio",
+    "prd_id": "ADD-09",
+    "category": "functional",
+    "description": "后端 /api/portfolio 路由组 CRUD 接口：创建/读取/更新/删除持仓记录，数据存储在 output/portfolio/ 目录下 JSON 文件，实盘和模拟分开存储",
+    "steps": [
+      "Step 1: POST /api/portfolio/holdings 创建一条实盘持仓记录（含 stock_code、buy_price、quantity、mode='live'），验证返回 201 且含自动生成的 id",
+      "Step 2: GET /api/portfolio/holdings?mode=live 获取实盘持仓列表，验证返回数组中包含刚创建的记录",
+      "Step 3: PUT /api/portfolio/holdings/{id} 修改持仓的 buy_price 和 quantity，验证返回 200 且字段已更新",
+      "Step 4: DELETE /api/portfolio/holdings/{id} 删除该持仓记录，验证返回 200",
+      "Step 5: GET /api/portfolio/holdings?mode=live 验证已删除的记录不再返回",
+      "Step 6: 验证 output/portfolio/live_holdings.json 文件已创建且内容与 API 返回一致",
+      "Step 7: POST /api/portfolio/holdings 创建一条模拟持仓（mode='simulated'），验证存储在 output/portfolio/simulated_holdings.json",
+      "Step 8: GET /api/portfolio/holdings?mode=simulated 验证仅返回模拟持仓，不混入实盘数据"
+    ],
+    "passes": false,
+    "depends_on": [1]
+  },
+  {
+    "id": 117,
+    "module": "portfolio",
+    "prd_id": "ADD-10",
+    "category": "functional",
+    "description": "后端交易记录 API：手动记录买入/卖出操作，卖出时自动计算盈亏并归入已平仓交易列表",
+    "steps": [
+      "Step 1: POST /api/portfolio/trades 记录一笔买入操作（stock_code='000001'、action='buy'、price=10.5、quantity=1000、date='2024-01-15'），验证返回 201",
+      "Step 2: 验证该买入操作同时在 holdings 中创建了对应持仓记录",
+      "Step 3: POST /api/portfolio/trades 记录同一股票的卖出操作（action='sell'、price=12.0、quantity=500），验证返回 201",
+      "Step 4: 验证持仓数量从 1000 减少到 500",
+      "Step 5: GET /api/portfolio/trades?mode=live 获取交易记录列表，验证包含买入和卖出两条记录",
+      "Step 6: GET /api/portfolio/closed-trades?mode=live 获取已平仓交易，验证含一条卖出 500 股的记录且 profit 字段为 (12.0-10.5)*500=750",
+      "Step 7: 全部卖出剩余 500 股后，验证 holdings 中该股票记录被移除",
+      "Step 8: 卖出数量超过持仓数量时返回 400 错误"
+    ],
+    "passes": false,
+    "depends_on": [116]
+  },
+  {
+    "id": 118,
+    "module": "portfolio",
+    "prd_id": "ADD-11",
+    "category": "functional",
+    "description": "后端持仓分析聚合接口：返回总资产/总盈亏/可用资金、仓位分布、行业分布、权益曲线、回撤曲线、月度收益数据",
+    "steps": [
+      "Step 1: 先通过 API 创建多条持仓记录（至少 3 只不同股票，不同行业）",
+      "Step 2: GET /api/portfolio/summary?mode=live 获取汇总数据，验证返回 total_assets（总资产）、total_profit（总盈亏）、available_cash（可用资金）字段",
+      "Step 3: 验证 total_assets = 所有持仓市值 + available_cash",
+      "Step 4: GET /api/portfolio/analysis/position-distribution?mode=live 获取仓位分布，验证返回每只股票的 stock_code、name、weight（百分比），且所有 weight 之和约等于 100",
+      "Step 5: GET /api/portfolio/analysis/industry-distribution?mode=live 获取行业分布，验证返回每个行业的 industry、weight",
+      "Step 6: GET /api/portfolio/analysis/equity-curve?mode=live 获取权益曲线，验证返回含 date 和 equity 的数组",
+      "Step 7: GET /api/portfolio/analysis/monthly-returns?mode=live 获取月度收益数据，验证返回含 year、month、return_rate 的数组",
+      "Step 8: 持仓为空时各分析接口返回空数组或零值，不报错"
+    ],
+    "passes": false,
+    "depends_on": [116, 117]
+  },
+  {
+    "id": 119,
+    "module": "portfolio",
+    "prd_id": "ADD-12",
+    "category": "functional",
+    "description": "前端 PortfolioPage 页面路由注册、侧边栏导航入口、Tab 切换实盘/模拟模式",
+    "steps": [
+      "Step 1: 访问 /portfolio 路由，验证页面正常渲染，不报 404 或白屏",
+      "Step 2: 验证侧边栏导航菜单中出现「持仓管理」入口（图标 + 文字），点击跳转到 /portfolio",
+      "Step 3: 验证页面顶部有 Tab 切换组件，包含「实盘持仓」和「模拟持仓」两个 Tab",
+      "Step 4: 默认显示「实盘持仓」Tab 内容",
+      "Step 5: 点击「模拟持仓」Tab，验证切换成功且页面内容刷新为模拟数据",
+      "Step 6: 刷新页面后 Tab 状态保持（通过 URL query 参数 ?mode=simulated）",
+      "Step 7: 在 App.tsx 中验证 /portfolio 路由已注册到 React Router"
+    ],
+    "passes": false,
+    "depends_on": [1, 7]
+  },
+  {
+    "id": 120,
+    "module": "portfolio",
+    "prd_id": "ADD-13",
+    "category": "functional",
+    "description": "前端持仓概览：当前持仓列表表格（买入价/现价/浮动盈亏/仓位比例）+ 总资产/总盈亏/可用资金汇总卡片",
+    "steps": [
+      "Step 1: 访问 /portfolio 页面，验证顶部显示三张汇总卡片：总资产、总盈亏、可用资金",
+      "Step 2: 验证持仓列表表格包含列：股票代码、股票名称、买入价、现价、持仓数量、市值、浮动盈亏、浮动盈亏率、仓位比例",
+      "Step 3: 验证浮动盈亏为正时显示红色（A 股涨为红），为负时显示绿色",
+      "Step 4: 验证仓位比例 = 该股票市值 / 总资产 * 100%，显示百分比",
+      "Step 5: 持仓为空时显示空状态占位图和「暂无持仓，点击添加」提示",
+      "Step 6: 验证汇总卡片数据与 GET /api/portfolio/summary 返回值一致"
+    ],
+    "passes": false,
+    "depends_on": [118, 119]
+  },
+  {
+    "id": 121,
+    "module": "portfolio",
+    "prd_id": "ADD-14",
+    "category": "functional",
+    "description": "前端历史交易记录表格：完整买卖记录展示，支持按日期/策略/盈亏排序和筛选，盈亏统计汇总",
+    "steps": [
+      "Step 1: 在 /portfolio 页面切换到「交易记录」子 Tab 或区域，验证显示交易记录表格",
+      "Step 2: 验证表格包含列：日期、股票代码、名称、操作（买入/卖出）、价格、数量、金额、盈亏",
+      "Step 3: 点击「日期」列头，验证支持按日期升序/降序排序",
+      "Step 4: 点击「盈亏」列头，验证支持按盈亏金额排序",
+      "Step 5: 使用日期范围筛选器筛选交易记录，验证仅显示范围内的记录",
+      "Step 6: 验证表格底部或顶部显示盈亏统计汇总：总盈亏金额、盈利笔数、亏损笔数、胜率",
+      "Step 7: 交易记录为空时显示「暂无交易记录」占位提示"
+    ],
+    "passes": false,
+    "depends_on": [117, 119]
+  },
+  {
+    "id": 122,
+    "module": "portfolio",
+    "prd_id": "ADD-15",
+    "category": "functional",
+    "description": "前端持仓分析可视化：仓位分布饼图、行业分布图、权益曲线、回撤曲线、月度收益热力图",
+    "steps": [
+      "Step 1: 在 /portfolio 页面切换到「分析」子 Tab 或区域，验证显示图表区域",
+      "Step 2: 验证仓位分布饼图正确渲染，鼠标悬停显示 tooltip（股票名称 + 仓位百分比）",
+      "Step 3: 验证行业分布图正确渲染（饼图或柱状图），展示各行业占比",
+      "Step 4: 验证账户权益曲线使用 ECharts 折线图渲染，X 轴为日期、Y 轴为净值",
+      "Step 5: 验证回撤曲线使用 ECharts 面积图渲染，负值区域填充红色",
+      "Step 6: 验证月度收益热力图渲染，X 轴为月份（1-12），Y 轴为年份，颜色深浅表示收益率",
+      "Step 7: 数据为空时每个图表区域显示对应的占位提示，不抛出 JS 错误"
+    ],
+    "passes": false,
+    "depends_on": [118, 119]
+  },
+  {
+    "id": 123,
+    "module": "portfolio",
+    "prd_id": "ADD-16",
+    "category": "functional",
+    "description": "前端手动操作：添加/修改/删除持仓，手动记录买入和卖出，从选股结果加入持仓时默认填入第二天开盘价",
+    "steps": [
+      "Step 1: 点击「添加持仓」按钮，验证弹出表单弹窗（Modal），包含股票代码、买入价、数量、日期字段",
+      "Step 2: 填写表单并提交，验证持仓列表新增一条记录",
+      "Step 3: 在持仓列表中点击某条记录的「编辑」按钮，验证弹出预填数据的编辑弹窗",
+      "Step 4: 修改买入价格后保存，验证列表中该条记录的价格已更新",
+      "Step 5: 点击某条记录的「删除」按钮，验证弹出确认对话框，确认后记录被移除",
+      "Step 6: 点击「记录卖出」按钮，验证弹出卖出表单（股票代码只读、填写卖出价和数量），提交后持仓数量减少",
+      "Step 7: 从选股结果页面点击「加入持仓」按钮，验证跳转到添加持仓弹窗并自动填入股票代码，价格默认为第二天开盘价",
+      "Step 8: 添加持仓时股票代码为空或数量为 0 时表单校验失败，显示错误提示"
+    ],
+    "passes": false,
+    "depends_on": [116, 117, 119]
+  },
+  {
+    "id": 124,
+    "module": "portfolio",
+    "prd_id": "ADD-17",
+    "category": "style",
+    "description": "Portfolio 页面样式：汇总卡片布局、表格样式、图表容器响应式布局、Tab 切换动画、盈亏色彩主题一致",
+    "steps": [
+      "Step 1: 验证汇总卡片区域使用 Ant Design Card 组件，三张卡片水平排列（flex 或 Grid），等宽分布",
+      "Step 2: 验证持仓列表表格使用 Ant Design Table，支持列宽自适应，溢出时水平滚动",
+      "Step 3: 验证图表容器在页面宽度 < 768px 时纵向堆叠，>= 768px 时双列布局",
+      "Step 4: 验证 Tab 切换有平滑过渡效果，切换时内容区域无闪烁",
+      "Step 5: 验证所有盈亏数值的颜色一致：盈利为红色（#cf1322 或类似），亏损为绿色（#3f8600 或类似）",
+      "Step 6: 验证页面整体风格与已有页面（仪表板、回测结果页）保持一致"
+    ],
+    "passes": false,
+    "depends_on": [119, 120]
+  },
+  {
+    "id": 125,
+    "module": "portfolio",
+    "prd_id": "ADD-18",
+    "category": "functional",
+    "description": "e2e 测试：Portfolio 持仓管理页面核心交互流程验证（路由、Tab 切换、CRUD 操作、图表渲染）",
+    "steps": [
+      "Step 1: 使用 Playwright 打开 /portfolio 页面，验证页面标题或面包屑包含「持仓管理」",
+      "Step 2: 验证侧边栏「持仓管理」菜单项高亮",
+      "Step 3: 切换到「模拟持仓」Tab，验证 URL 包含 mode=simulated，切回「实盘持仓」验证 URL 切换",
+      "Step 4: 点击「添加持仓」，填写表单并提交，验证表格新增一行",
+      "Step 5: 编辑刚添加的持仓记录，修改价格后保存，验证表格中价格已更新",
+      "Step 6: 删除该记录，确认后验证表格行消失",
+      "Step 7: 验证分析图表区域至少渲染了 ECharts canvas 元素（检查 DOM 中存在 canvas 或 svg）",
+      "Step 8: 验证整个操作流程中浏览器控制台无未捕获的 JS 错误"
+    ],
+    "passes": false,
+    "depends_on": [119, 120, 121, 122, 123]
   }
 ]
