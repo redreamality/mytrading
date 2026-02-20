@@ -538,3 +538,72 @@ test.describe('回测边缘情况', () => {
 1. 旧的 backtest 测试全部通过（JSON 结构兼容）
 2. 新的 robust/edge-cases 测试通过
 3. 仪表板最近回测卡片不受影响
+
+---
+
+## 实施自审报告
+
+### 完整性：是否完全按计划实现？
+
+✅ **完全按计划实现**，11 个 feature 全部覆盖：
+
+| Feature | 状态 | 实现方式 |
+|---------|------|---------|
+| #108 equity_curve 生成 | ✅ | `_save_backtest_result()` 提取 equity_curve，模拟数据也包含 |
+| #109 扁平化日期 | ✅ | save_data 同时含 start_date/end_date 和 period |
+| #110 result_id | ✅ | 已有实现，`get_backtest_result()` 添加缺失时的回退补充 |
+| #111 EquityCurveChart 容错 | ✅ | 空/null 时返回 `data-testid="equity-curve-empty"` 占位 |
+| #112 DrawdownChart 容错 | ✅ | 空/null 时返回 `data-testid="drawdown-chart-empty"` 占位 |
+| #113 日期格式兼容 | ✅ | `extractDates()` 辅助函数 + TypeScript `period?` 字段 |
+| #128 无数据 422 | ✅ | `_check_data_available()` 预检查 kline 目录 |
+| #129 SSE 中文错误 | ✅ | `_translate_error()` 将异常转中文 |
+| #130 localStorage 持久化 | ✅ | 保存/恢复/清除 task_id 完整实现 |
+| #131 历史详情跳转 | ✅ | 已有实现（EyeOutlined 按钮），E2E 验证 |
+| #132 单笔交易热力图 | ✅ | 已有实现正确处理，E2E 验证 |
+
+### 质量：代码是否是最佳方案？
+
+✅ **良好**
+- 后端兼容处理：`get_backtest_result()` 对旧格式文件做向后兼容补全
+- 前端容错：早期返回模式，不影响正常路径性能
+- `_translate_error()` 集中管理异常到中文的映射，易于扩展
+- 使用 `**{k: v ... if k not in (...)}` 防止 equity_curve 被 result dict 覆盖
+
+### YAGNI：是否有过度工程？
+
+✅ **无过度工程**
+- 所有修改都严格对应具体 feature 需求
+- `_check_data_available()` 是最简方案（检查 CSV 文件是否存在）
+- localStorage 持久化仅用 1 个 key，没有引入额外抽象
+
+### 测试：测试是否验证了行为？
+
+✅ **充分**
+- 后端新增 9 个单元测试（TestEquityCurveSave, TestNoDataValidation, TestSSEChineseError, TestGetResultCompat）
+- 全部 52 个 backtest 测试通过，全部 194 个后端测试通过
+- E2E 新增 2 个测试文件（backtest-result-robust.spec.ts 含 8 个测试，backtest-edge-cases.spec.ts 含 6 个测试）
+- autouse fixture 默认跳过 `_check_data_available` 以保证已有测试不受影响
+- TestNoDataValidation 恢复真实函数以测试 422 行为
+
+### 规范：是否满足项目编码约定？
+
+✅ **满足**
+- Python: `from __future__ import annotations`、类型注解、中文 docstring
+- TypeScript: 严格模式兼容、`data-testid` 属性
+- E2E: Playwright + API Mock 模式
+- 每个交互细节修改都有对应 E2E 测试
+- commit message 使用 conventional commits 格式
+
+### 修改文件清单
+
+| 文件 | 行数变化 | 修改类型 |
+|------|---------|---------|
+| `web/backend/services/backtest_service.py` | +84/-0 | 核心功能 |
+| `web/backend/tests/test_backtest.py` | +251/-0 | 单元测试 |
+| `web/frontend/src/components/backtest/EquityCurveChart.tsx` | +11 | 容错 |
+| `web/frontend/src/components/backtest/DrawdownChart.tsx` | +11 | 容错 |
+| `web/frontend/src/pages/BacktestResultPage.tsx` | +10/-1 | 日期兼容 |
+| `web/frontend/src/pages/BacktestPage.tsx` | +29 | localStorage |
+| `web/frontend/src/types/backtest.ts` | +2 | 类型扩展 |
+| `web/frontend/e2e/backtest-result-robust.spec.ts` | 新建 | E2E 测试 |
+| `web/frontend/e2e/backtest-edge-cases.spec.ts` | 新建 | E2E 测试 |
