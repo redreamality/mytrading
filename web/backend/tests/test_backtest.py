@@ -245,7 +245,7 @@ class TestBacktestStatusSSE:
 
 
 def _mock_execute(request):
-    """模拟回测执行，返回成功结果。"""
+    """模拟回测执行，返回含基本 metrics 的成功结果（不含 equity_curve）。"""
     return {
         "strategy": request.strategy,
         "metrics": {"total_return": 0.15, "total_trades": 10},
@@ -901,7 +901,7 @@ class TestBacktestCompare:
 # ---------------------------------------------------------------------------
 
 def _mock_execute_with_equity(request):
-    """模拟回测执行，返回含 equity_curve 的结果。"""
+    """模拟回测执行，返回含 equity_curve + trades 的完整结果（用于 #108/#109 测试）。"""
     return {
         "strategy": request.strategy,
         "metrics": {"total_return": 0.15, "total_trades": 10},

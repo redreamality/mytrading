@@ -58,7 +58,11 @@ const MOCK_FULL_RESULT = {
   ],
 }
 
-/** 为 backtest result API 设置 Mock。 */
+/**
+ * 为 backtest result API 设置 Mock 响应。
+ * @param page - Playwright Page 对象
+ * @param data - 要返回的回测结果 JSON 数据
+ */
 async function mockResultApi(page: any, data: any) {
   await page.route(/\/api\/backtest\/.*\/result/, (route: any) =>
     route.fulfill({
