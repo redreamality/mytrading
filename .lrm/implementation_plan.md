@@ -374,3 +374,71 @@ jobs:
 2. **CI 分 3 个 Job**：backend-tests、frontend-build、e2e-tests 并行/串行运行，优化 CI 时间。
 3. **NFR E2E 使用 Mock**：性能测试 Mock API 避免网络波动导致不稳定；安全测试使用代码级验证 + API 测试结合。
 4. **离线可用检查**：通过 grep 构建产物中的外部 URL，而非实际断网测试。
+
+---
+
+## 自审报告 (Self-Review)
+
+### 完整性
+
+| 组别 | 功能 ID | 状态 | 备注 |
+|------|---------|------|------|
+| A 组 | #108-#113, #128-#132 | ✅ 已验证 | 代码和 E2E 测试已在 Iteration 20 完成，全部通过 |
+| B 组 | #114 | ✅ 已实现 | 迁移脚本 + 9 个单元测试全部通过 |
+| B 组 | #115 | ✅ 已实现 | 4 个新 E2E 测试用例追加到 backtest-result-robust.spec.ts |
+| B 组 | #135 | ✅ 已实现 | CI 工作流拆为 3 个 Job: backend-tests, frontend-build, e2e-tests |
+| C 组 | #126 | ✅ 已实现 | web-server.spec.ts 追加 2 个测试 |
+| C 组 | #127 | ✅ 已实现 | dashboard-perf.spec.ts 追加无缓存加载测试 |
+| C 组 | #133 | ✅ 已实现 | 新增 strategy-refresh.spec.ts (2 个测试) |
+| C 组 | #134 | ✅ 已实现 | 新增 data-corruption.spec.ts + test_data.py 追加 2 个单元测试 |
+| C 组 | #136 | ✅ 已实现 | 新增 selection-perf.spec.ts |
+| C 组 | #137 | ✅ 已实现 | 新增 backtest-perf.spec.ts |
+| C 组 | #138 | ✅ 已实现 | 新增 kline-perf.spec.ts |
+| C 组 | #139 | ✅ 已实现 | web-server.spec.ts 追加 2 个测试 |
+| C 组 | #140 | ✅ 已实现 | 新增 test_path_security.py (8 个单元测试) |
+| C 组 | #141 | ✅ 已实现 | 新增 i18n-chinese.spec.ts (5 个测试) |
+| C 组 | #142 | ✅ 已实现 | 新增 offline-build.spec.ts (4 个测试) |
+
+**24/24 功能全部按计划实现。**
+
+### 质量
+
+- **TDD 流程**：#114 迁移脚本严格遵循先写测试再实现的 TDD 流程
+- **Mock 策略**：所有 E2E 测试使用 Playwright route.fulfill() Mock API 响应，避免依赖真实后端数据
+- **性能测试**：使用 Date.now() 差值 + toBeLessThan() 模式，阈值按计划设定
+- **安全测试**：路径安全使用服务层单元测试验证，覆盖路径穿越、目录限制等场景
+
+### YAGNI
+
+- 未引入任何计划外的代码或依赖
+- 迁移脚本保持最简设计（单文件、两个函数）
+- NFR 测试避免过度复杂的测试框架，使用 Playwright 原生能力
+
+### 测试
+
+- **新增单元测试**: 19 个（migration: 9, path_security: 8, data_corruption: 2）
+- **新增/修改 E2E 测试**: 11 个 spec 文件（7 新增 + 4 修改）
+- **自检结果**: `uv run pytest tests/ -v` 141 passed; `uv run pytest web/backend/tests/ -v` 213 passed
+
+### 规范
+
+- [x] 使用中文交流和中文 UI 文本
+- [x] Python 使用 uv，Node 使用 pnpm
+- [x] 函数签名包含类型注解
+- [x] 使用 `from __future__ import annotations`
+- [x] 修改交互细节后加 E2E 测试
+- [x] 文件行数合理（单文件 < 300 行）
+- [x] snake_case 函数/变量
+- [x] E2E 测试使用 data-testid 选择器
+- [x] 错误信息使用中文
+- [x] 写入大文件时少量多次编辑
+- [x] commit message 遵循 conventional commits 格式
+
+### 补充修复（Implementer 二次验证）
+
+- **发现缺失**：`web/frontend/e2e/backtest-persist.spec.ts` 文件在前一次实现中未创建
+- **修复内容**：新增 `backtest-persist.spec.ts`（2 个测试用例）
+  1. 页面刷新后自动从 localStorage 恢复 SSE 连接并显示 spinner
+  2. 恢复的 SSE 完成时正确清除 localStorage
+- **自检结果**：`tests/` 141 passed; `web/backend/tests/` 213 passed
+- **提交**：`feat: add backtest-persist E2E test for localStorage SSE recovery (#130)`
