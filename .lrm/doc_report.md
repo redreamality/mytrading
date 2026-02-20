@@ -1,13 +1,14 @@
 # Documentation Report — Iteration 21
 
 ## 变更范围
-- 涉及文件（共 16 个，含 .lrm/implementation_plan.md）:
+- 涉及文件（共 17 个，含 .lrm/implementation_plan.md）:
   - `scripts/migrate_backtest_results.py` — 新增，回测结果迁移脚本
   - `web/backend/tests/test_backtest_migration.py` — 新增，迁移脚本单元测试
   - `web/backend/tests/test_path_security.py` — 新增，路径安全单元测试
   - `web/backend/tests/test_data.py` — 修改，追加数据损坏容错测试
   - `.github/workflows/test.yml` — 新增，CI 工作流配置
   - `web/frontend/e2e/backtest-perf.spec.ts` — 新增，回测图表渲染性能 E2E
+  - `web/frontend/e2e/backtest-persist.spec.ts` — 新增，localStorage 持久化 SSE 恢复 E2E (#130)
   - `web/frontend/e2e/backtest-result-robust.spec.ts` — 修改，扩展健壮性 E2E
   - `web/frontend/e2e/dashboard-perf.spec.ts` — 修改，追加无缓存加载测试
   - `web/frontend/e2e/data-corruption.spec.ts` — 新增，数据损坏容错 E2E
@@ -36,6 +37,7 @@
 - [x] `offline-build.spec.ts`: ABOUTME ✓、`CDN_PATTERNS` JSDoc ✓ — **已完善，无需修改**
 - [x] `selection-perf.spec.ts`: ABOUTME ✓、`generateMockSelectionResult()` JSDoc ✓ — **已完善，无需修改**
 - [x] `strategy-refresh.spec.ts`: ABOUTME ✓、`MOCK_STRATEGIES_V1`/`V2` JSDoc ✓ — **已完善，无需修改**
+- [x] `backtest-persist.spec.ts`: ABOUTME ✓、`MOCK_STRATEGIES` JSDoc ✓ — **已完善，无需修改**
 - [x] `web-server.spec.ts`: ABOUTME ✓ — **已完善，无需修改**
 
 ### CI 配置文件
@@ -55,9 +57,9 @@
 
 ## 本轮文档变更摘要
 
-本轮共涉及 16 个文件（Iteration 21 实现），文档工作如下：
+本轮共涉及 17 个文件（Iteration 21 实现 + 补充提交），文档工作如下：
 
-1. **代码级文档审查**：所有 4 个 Python 文件和 10 个 TypeScript E2E 文件在实现时已包含完善的 ABOUTME 注释、docstring/JSDoc、类型注解，无需额外补充
+1. **代码级文档审查**：所有 4 个 Python 文件和 11 个 TypeScript E2E 文件在实现时已包含完善的 ABOUTME 注释、docstring/JSDoc、类型注解，无需额外补充
 2. **CI 配置注释**：为 `.github/workflows/test.yml` 添加了工作流概述、Job 分隔标题和关键步骤注释，提升可读性
 3. **项目文档更新**：
    - `docs/backtest.md` 新增「历史数据迁移」章节（#114 迁移脚本用法和规则）
@@ -67,3 +69,5 @@
 - Iteration 21 的代码实现质量较高，所有新增文件在创建时已包含完整的文档注释
 - NFR E2E 测试文件（#126-#142）属于验证性测试，不需要在用户文档中单独记录
 - CI 工作流是本轮关键的基础设施变更，添加注释帮助后续维护者理解 Job 依赖关系
+- `backtest-persist.spec.ts` (#130) 为补充提交，文档已完善（ABOUTME + JSDoc）
+- `docs/backtest.md` 中 #130 localStorage 持久化的用户文档已在上一轮 docs 提交中覆盖
