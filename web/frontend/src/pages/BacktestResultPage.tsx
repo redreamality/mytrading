@@ -1,5 +1,6 @@
 // ABOUTME: 回测结果详情页，展示绩效指标、权益曲线、回撤曲线、月度热力图和交易明细。
 // Feature #62-68: 回测结果全部展示功能。
+// Feature #113: 兼容 start_date/end_date 和 period.start/period.end 两种日期格式。
 
 import { useState, useEffect } from 'react'
 import { useParams } from 'react-router-dom'

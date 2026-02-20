@@ -1,4 +1,4 @@
-# ABOUTME: 回测任务管理服务，提供回测提交、状态查询、历史列表、结果详情、删除和多结果对比等功能。
+# ABOUTME: 回测任务管理服务，提供回测提交、状态查询、历史列表、结果详情、删除、多结果对比、数据预检查和中文错误转换等功能。
 """回测任务管理服务。
 
 Feature #49: 提交回测任务返回 task_id
@@ -10,6 +10,11 @@ Feature #59: 删除回测记录 (delete_backtest_record)
 Feature #61: 损坏 JSON 文件标记
 Feature #62: 获取回测结果完整详情 (get_backtest_result)
 Feature #69: 对比多个回测结果 (compare_backtest_results)
+Feature #108: equity_curve 字段序列化到结果文件
+Feature #109: 扁平化 start_date/end_date 字段
+Feature #110: result_id 兼容处理
+Feature #128: 无交易数据时返回 HTTP 422
+Feature #129: SSE 推送 failed 时包含中文错误信息
 """
 from __future__ import annotations
 
