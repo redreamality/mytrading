@@ -1893,5 +1893,134 @@
     "depends_on": [
       1
     ]
+  },
+  {
+    "id": 108,
+    "module": "backtest-result",
+    "prd_id": "ADD-01",
+    "category": "functional",
+    "description": "后端 backtest_service 保存回测结果时生成完整的 equity_curve 字段（含日期和净值序列）",
+    "steps": [
+      "Step 1: 执行一次回测 POST /api/backtest/run 并等待完成",
+      "Step 2: 读取 output/backtest/ 中生成的 JSON 结果文件",
+      "Step 3: 验证 JSON 包含 equity_curve 字段且为数组",
+      "Step 4: 验证 equity_curve 每个元素含 date（字符串，格式 YYYY-MM-DD）和 equity（数字）",
+      "Step 5: 验证 equity_curve 长度 >= 1 且首日 equity 等于初始资金",
+      "Step 6: 验证 equity_curve 日期序列按时间升序排列"
+    ],
+    "passes": false,
+    "depends_on": [49]
+  },
+  {
+    "id": 109,
+    "module": "backtest-result",
+    "prd_id": "ADD-02",
+    "category": "functional",
+    "description": "后端回测结果 JSON 使用扁平化日期字段 start_date 和 end_date（而非嵌套 period:{start,end}）",
+    "steps": [
+      "Step 1: 执行一次回测并等待完成",
+      "Step 2: 读取 output/backtest/ 中生成的 JSON 结果文件",
+      "Step 3: 验证 JSON 顶层包含 start_date 字段（字符串，格式 YYYY-MM-DD）",
+      "Step 4: 验证 JSON 顶层包含 end_date 字段（字符串，格式 YYYY-MM-DD）",
+      "Step 5: 验证不存在嵌套的 period.start / period.end 结构，或即使存在也同时有扁平字段",
+      "Step 6: 验证 GET /api/backtest/{id} 返回的响应也包含扁平化的 start_date 和 end_date"
+    ],
+    "passes": false,
+    "depends_on": [49]
+  },
+  {
+    "id": 110,
+    "module": "backtest-result",
+    "prd_id": "ADD-03",
+    "category": "functional",
+    "description": "后端回测结果 JSON 包含唯一的 result_id 字段",
+    "steps": [
+      "Step 1: 执行一次回测并等待完成",
+      "Step 2: 读取 output/backtest/ 中生成的 JSON 结果文件",
+      "Step 3: 验证 JSON 包含 result_id 字段且为非空字符串",
+      "Step 4: 执行第二次回测，验证第二个 JSON 的 result_id 与第一个不同",
+      "Step 5: 验证 GET /api/backtest/{id} 返回的响应包含 result_id 字段"
+    ],
+    "passes": false,
+    "depends_on": [49]
+  },
+  {
+    "id": 111,
+    "module": "backtest-result",
+    "prd_id": "ADD-04",
+    "category": "functional",
+    "description": "前端 EquityCurveChart 组件在 equity_curve 为 undefined/null/空数组时不崩溃，显示占位提示",
+    "steps": [
+      "Step 1: 模拟 GET /api/backtest/{id} 返回的结果中 equity_curve 字段为 undefined",
+      "Step 2: 访问 /backtest/result/:id 页面",
+      "Step 3: 验证页面不白屏、无 JS 运行时错误",
+      "Step 4: 验证权益曲线区域显示「暂无权益曲线数据」或类似占位提示",
+      "Step 5: 模拟 equity_curve 为空数组 []，验证同样显示占位提示而非崩溃"
+    ],
+    "passes": false,
+    "depends_on": [63]
+  },
+  {
+    "id": 112,
+    "module": "backtest-result",
+    "prd_id": "ADD-05",
+    "category": "functional",
+    "description": "前端 DrawdownChart 组件在 equity_curve 缺失时不崩溃，显示占位提示",
+    "steps": [
+      "Step 1: 模拟 GET /api/backtest/{id} 返回的结果中 equity_curve 为 undefined",
+      "Step 2: 访问 /backtest/result/:id 页面",
+      "Step 3: 验证回撤曲线区域不抛出运行时错误",
+      "Step 4: 验证回撤曲线区域显示「暂无回撤数据」或类似占位提示",
+      "Step 5: 验证其他组件（绩效指标卡片、交易明细表）仍正常渲染"
+    ],
+    "passes": false,
+    "depends_on": [64]
+  },
+  {
+    "id": 113,
+    "module": "backtest-result",
+    "prd_id": "ADD-06",
+    "category": "functional",
+    "description": "前端回测结果页面兼容 start_date/end_date 扁平字段和 period:{start,end} 嵌套字段",
+    "steps": [
+      "Step 1: 模拟后端返回含 start_date 和 end_date 扁平字段的回测结果",
+      "Step 2: 访问 /backtest/result/:id 页面，验证日期范围正确显示",
+      "Step 3: 模拟后端返回仅含 period:{start,end} 嵌套结构的旧格式结果",
+      "Step 4: 验证前端也能正确解析并显示日期范围，不抛出 TypeError",
+      "Step 5: 验证 TypeScript 类型定义兼容两种格式"
+    ],
+    "passes": false,
+    "depends_on": [62]
+  },
+  {
+    "id": 114,
+    "module": "backtest-result",
+    "prd_id": "ADD-07",
+    "category": "functional",
+    "description": "历史回测 JSON 结果文件迁移：补充 equity_curve、扁平化日期字段、添加 result_id",
+    "steps": [
+      "Step 1: 在 output/backtest/ 放置一个缺少 equity_curve、使用 period:{start,end} 结构、无 result_id 的旧格式 JSON 文件",
+      "Step 2: 调用 GET /api/backtest/history 验证旧文件能被正确列出（不因格式问题跳过）",
+      "Step 3: 调用 GET /api/backtest/{id} 读取旧文件，验证后端对缺失字段有兜底处理（equity_curve 返回空数组或从 trades 重算，日期字段自动扁平化，result_id 自动生成）",
+      "Step 4: 验证前端 /backtest/result/:id 页面能正常渲染旧格式结果（降级展示，不崩溃）"
+    ],
+    "passes": false,
+    "depends_on": [56, 108, 109, 110]
+  },
+  {
+    "id": 115,
+    "module": "frontend-e2e",
+    "prd_id": "ADD-08",
+    "category": "functional",
+    "description": "e2e 测试：回测结果详情页 /backtest/result/:id 在各种数据条件下均不崩溃",
+    "steps": [
+      "Step 1: 使用 Playwright 打开 /backtest/result/:id 页面，mock 完整数据，验证权益曲线图、回撤图、指标卡片、交易明细均正常渲染",
+      "Step 2: mock equity_curve 为 undefined，验证页面不白屏、显示占位提示",
+      "Step 3: mock 日期字段为 period:{start,end} 旧格式，验证日期范围正确显示",
+      "Step 4: mock result_id 缺失，验证页面不崩溃",
+      "Step 5: 验证以上所有场景中浏览器控制台无未捕获的 JS 错误"
+    ],
+    "passes": false,
+    "depends_on": [111, 112, 113]
   }
 ]
