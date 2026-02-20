@@ -22,7 +22,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from web.backend.exceptions import ConflictError, NotFoundError
+from web.backend.exceptions import ConflictError, NotFoundError, ValidationError
 from web.backend.schemas.backtest import BacktestRunRequest, BacktestStatusEvent
 from web.backend.services.data_service import is_syncing
 
@@ -43,12 +43,14 @@ async def submit_backtest(request: BacktestRunRequest) -> str:
 
     Feature #52: 同一时间最多 1 个回测任务
     Feature #55: 数据同步期间拒绝提交
+    Feature #128: 日期范围内无交易数据时返回 HTTP 422
 
     Returns:
         task_id (UUID v4)
 
     Raises:
         ConflictError: 已有任务运行中 (409) 或数据同步中 (409)
+        ValidationError: 无可用交易数据 (422)
     """
     global _current_task  # noqa: PLW0603
 
@@ -58,6 +60,9 @@ async def submit_backtest(request: BacktestRunRequest) -> str:
             code="DATA_SYNCING",
             message="数据同步中，请等待完成后再提交回测",
         )
+
+    # Feature #128: 快速预检查是否有可用数据
+    _check_data_available()
 
     # Feature #52: 同一时间最多 1 个回测任务
     if _current_task and _current_task["status"] in ("pending", "running"):
@@ -134,8 +139,10 @@ async def run_backtest_task(
     except Exception as e:
         logger.exception("回测任务失败: %s", e)
         if _current_task and _current_task["task_id"] == task_id:
+            # Feature #129: 用户可读的中文错误信息
+            error_msg = _translate_error(e)
             _current_task["status"] = "failed"
-            _current_task["error"] = str(e)
+            _current_task["error"] = error_msg
             _current_task["progress"] = "回测失败"
 
 
@@ -181,8 +188,40 @@ def _execute_backtest_sync(request: BacktestRunRequest) -> dict[str, Any]:
                 "win_rate": 0.0,
                 "total_trades": 0,
             },
+            "trades": [],
+            "equity_curve": [[request.start_date, request.initial_capital]],
             "message": "回测引擎尚未实现，返回占位结果",
         }
+
+
+def _translate_error(e: Exception) -> str:
+    """将异常转换为用户可读的中文错误描述。
+
+    Feature #129: SSE 推送 failed 状态时包含中文错误信息。
+    """
+    msg = str(e)
+    if "No kline data" in msg or "no data" in msg.lower():
+        return "无可用 K 线数据，请先同步数据"
+    if "Invalid date" in msg:
+        return "日期格式无效，请检查输入"
+    if isinstance(e, ValueError):
+        return f"参数错误：{msg}"
+    if isinstance(e, FileNotFoundError):
+        return "数据文件缺失，请检查数据目录"
+    return f"回测执行异常：{msg}"
+
+
+def _check_data_available() -> None:
+    """检查是否有可用的 K 线数据。
+
+    Feature #128: 日期范围内无交易数据时返回 HTTP 422。
+    """
+    kline_dir = _get_project_root() / "data" / "kline" / "cn-equity" / "day" / "qfq"
+    if not kline_dir.exists() or not any(kline_dir.glob("*.csv")):
+        raise ValidationError(
+            message="所选日期范围内无可用交易数据",
+            detail="data/kline/cn-equity/day/qfq/ 目录下无 CSV 文件，请先同步数据",
+        )
 
 
 def _get_project_root() -> Path:
@@ -196,6 +235,9 @@ def _save_backtest_result(
     """将回测结果保存到 output/backtest/ 目录。
 
     Feature #53: 回测完成后结果自动保存。
+    Feature #108: 确保 equity_curve 字段存在。
+    Feature #109: 扁平化 start_date/end_date 字段。
+    Feature #110: 包含唯一 result_id。
 
     文件名格式: {strategy}_{start}_{end}.json
     返回 result_id（文件名不含 .json）。
@@ -206,10 +248,18 @@ def _save_backtest_result(
     result_id = f"{request.strategy}_{request.start_date}_{request.end_date}"
     filepath = output_dir / f"{result_id}.json"
 
+    # Feature #108: 确保 equity_curve 存在
+    equity_curve = result.get("equity_curve", [])
+    # 如果引擎返回 tuple 格式 [(date, value), ...]，转为 [[date, value], ...]
+    if equity_curve and isinstance(equity_curve[0], tuple):
+        equity_curve = [[str(d), v] for d, v in equity_curve]
+
     save_data = {
-        "result_id": result_id,
+        "result_id": result_id,                             # Feature #110
         "strategy": request.strategy,
-        "period": {"start": request.start_date, "end": request.end_date},
+        "start_date": request.start_date,                   # Feature #109: 扁平化
+        "end_date": request.end_date,                       # Feature #109: 扁平化
+        "period": {"start": request.start_date, "end": request.end_date},  # 向后兼容
         "params": {
             "initial_capital": request.initial_capital,
             "max_positions": request.max_positions,
@@ -218,7 +268,8 @@ def _save_backtest_result(
         },
         "strategy_params": request.strategy_params,
         "generated_at": datetime.now().isoformat(),
-        **result,
+        "equity_curve": equity_curve,                       # Feature #108
+        **{k: v for k, v in result.items() if k not in ("equity_curve",)},
     }
     filepath.write_text(json.dumps(save_data, ensure_ascii=False, indent=2))
     logger.info("回测结果已保存: %s", filepath)
@@ -242,11 +293,12 @@ def compare_backtest_results(result_ids: list[str]) -> dict[str, Any]:
     items = []
     for rid in result_ids:
         result = get_backtest_result(rid)
+        # Feature #109: 兼容扁平+嵌套两种日期格式
         items.append({
             "result_id": rid,
             "strategy": result.get("strategy", ""),
-            "start_date": result.get("period", {}).get("start", ""),
-            "end_date": result.get("period", {}).get("end", ""),
+            "start_date": result.get("start_date") or result.get("period", {}).get("start", ""),
+            "end_date": result.get("end_date") or result.get("period", {}).get("end", ""),
             "metrics": result.get("metrics", {}),
             "equity_curve": result.get("equity_curve", []),
             "params": result.get("params"),
@@ -289,11 +341,12 @@ def get_backtest_history(
         result_id = filepath.stem
         try:
             raw = json.loads(filepath.read_text(encoding="utf-8"))
+            # Feature #109: 兼容扁平+嵌套两种日期格式
             record = {
                 "result_id": result_id,
                 "strategy": raw.get("strategy", ""),
-                "start_date": raw.get("period", {}).get("start", ""),
-                "end_date": raw.get("period", {}).get("end", ""),
+                "start_date": raw.get("start_date") or raw.get("period", {}).get("start", ""),
+                "end_date": raw.get("end_date") or raw.get("period", {}).get("end", ""),
                 "total_return": raw.get("metrics", {}).get("total_return"),
                 "max_drawdown": raw.get("metrics", {}).get("max_drawdown"),
                 "generated_at": raw.get("generated_at", ""),
@@ -359,6 +412,19 @@ def get_backtest_result(result_id: str) -> dict[str, Any]:
             message="回测结果文件已损坏",
             detail=f"{result_id}: {e}",
         )
+
+    # Feature #109/#113: 兼容旧格式，自动添加扁平字段
+    if "start_date" not in raw and "period" in raw:
+        raw["start_date"] = raw["period"].get("start", "")
+        raw["end_date"] = raw["period"].get("end", "")
+
+    # Feature #108: 兼容缺少 equity_curve 的旧文件
+    if "equity_curve" not in raw:
+        raw["equity_curve"] = []
+
+    # Feature #110: 兼容缺少 result_id 的旧文件
+    if "result_id" not in raw:
+        raw["result_id"] = result_id
 
     return raw
 

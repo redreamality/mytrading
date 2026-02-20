@@ -24,6 +24,9 @@ import { fetchSyncStatus } from '../api/data'
 import AdvancedParamsPanel from '../components/backtest/AdvancedParamsPanel'
 import BacktestHistoryList from '../components/backtest/BacktestHistoryList'
 
+// Feature #130: localStorage 持久化 key
+const BACKTEST_TASK_KEY = 'backtest_task_id'
+
 // Feature #46: 默认参数值（与 BacktestConfig 一致）
 const DEFAULT_INITIAL_CAPITAL = 100000
 const DEFAULT_MAX_POSITIONS = 5
@@ -108,6 +111,27 @@ function BacktestPage() {
       .catch(() => {})
   }, [])
 
+  // Feature #130: 页面加载时从 localStorage 恢复 task_id
+  useEffect(() => {
+    const savedTaskId = localStorage.getItem(BACKTEST_TASK_KEY)
+    if (savedTaskId) {
+      setSubmitting(true)
+      subscribeBacktestStatus(savedTaskId, (event) => {
+        setTaskStatus(event)
+        if (event.status === 'completed') {
+          message.success('回测完成')
+          setSubmitting(false)
+          localStorage.removeItem(BACKTEST_TASK_KEY)
+          setRefreshCounter(prev => prev + 1)
+        } else if (event.status === 'failed') {
+          message.error(event.error || '回测失败')
+          setSubmitting(false)
+          localStorage.removeItem(BACKTEST_TASK_KEY)
+        }
+      })
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Feature #47: 参数校验
   const validateForm = useCallback((): boolean => {
     const errors: FormErrors = {
@@ -171,16 +195,21 @@ function BacktestPage() {
       const resp = await submitBacktest(request)
       message.success('回测任务已提交')
 
+      // Feature #130: 保存 task_id 到 localStorage
+      localStorage.setItem(BACKTEST_TASK_KEY, resp.task_id)
+
       // Feature #50: 订阅 SSE 状态推送
       subscribeBacktestStatus(resp.task_id, (event) => {
         setTaskStatus(event)
         if (event.status === 'completed') {
           message.success('回测完成')
           setSubmitting(false)
+          localStorage.removeItem(BACKTEST_TASK_KEY)  // Feature #130: 清除
           setRefreshCounter(prev => prev + 1)
         } else if (event.status === 'failed') {
           message.error(event.error || '回测失败')
           setSubmitting(false)
+          localStorage.removeItem(BACKTEST_TASK_KEY)  // Feature #130: 清除
         }
       })
     } catch (err: any) {

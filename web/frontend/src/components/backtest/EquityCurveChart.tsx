@@ -14,6 +14,17 @@ interface EquityCurveChartProps {
  * 使用 ECharts 折线图，支持 dataZoom 缩放和 tooltip hover。
  */
 function EquityCurveChart({ equityCurve }: EquityCurveChartProps) {
+  // Feature #111: 容错处理 — equity_curve 缺失时不崩溃
+  if (!equityCurve || equityCurve.length === 0) {
+    return (
+      <Card style={{ marginBottom: 16 }}>
+        <div data-testid="equity-curve-empty" style={{ textAlign: 'center', padding: 40, color: '#999' }}>
+          暂无权益曲线数据
+        </div>
+      </Card>
+    )
+  }
+
   const dates = equityCurve.map(item => item[0])
   const values = equityCurve.map(item => item[1])
 

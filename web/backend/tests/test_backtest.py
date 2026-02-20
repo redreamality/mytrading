@@ -23,6 +23,9 @@ from httpx import ASGITransport
 from web.backend.main import create_app
 from web.backend.services import backtest_service, data_service
 
+# 保存真实的 _check_data_available 引用，供需要测试数据预检查的测试使用
+_real_check_data_available = backtest_service._check_data_available
+
 
 @pytest.fixture
 def app():
@@ -36,10 +39,12 @@ def client(app):
 
 
 @pytest.fixture(autouse=True)
-def _reset_state():
+def _reset_state(monkeypatch):
     """每个测试前重置全局状态。"""
     backtest_service._reset_task()
     data_service.set_sync_status(False)
+    # Feature #128: 默认跳过数据预检查，避免依赖真实文件系统
+    monkeypatch.setattr(backtest_service, "_check_data_available", lambda: None)
     yield
     backtest_service._reset_task()
     data_service.set_sync_status(False)
@@ -881,3 +886,247 @@ class TestBacktestCompare:
         assert resp.status_code == 200
         data = resp.json()
         assert len(data["items"]) == 4
+
+
+# ---------------------------------------------------------------------------
+# Feature #108: equity_curve 生成验证
+# Feature #109: 扁平化日期字段验证
+# Feature #128: 无交易数据 422 验证
+# Feature #129: SSE failed 中文错误验证
+# ---------------------------------------------------------------------------
+
+def _mock_execute_with_equity(request):
+    """模拟回测执行，返回含 equity_curve 的结果。"""
+    return {
+        "strategy": request.strategy,
+        "metrics": {"total_return": 0.15, "total_trades": 10},
+        "trades": [],
+        "equity_curve": [
+            [request.start_date, 100000.0],
+            [request.end_date, 115000.0],
+        ],
+    }
+
+
+class TestEquityCurveSave:
+    """Feature #108: equity_curve 保存到结果文件。"""
+
+    @pytest.mark.asyncio
+    async def test_saved_result_contains_equity_curve(
+        self, client, tmp_path, monkeypatch,
+    ):
+        """保存的结果文件包含 equity_curve 字段。"""
+        import asyncio
+
+        monkeypatch.setattr(
+            backtest_service, "_get_project_root", lambda: tmp_path,
+        )
+        # Feature #128: 需要创建 kline 数据目录以通过预检查
+        kline_dir = tmp_path / "data" / "kline" / "cn-equity" / "day" / "qfq"
+        kline_dir.mkdir(parents=True, exist_ok=True)
+        (kline_dir / "000001.csv").write_text("date,open\n")
+
+        monkeypatch.setattr(
+            backtest_service, "_execute_backtest_sync",
+            _mock_execute_with_equity,
+        )
+
+        resp = await client.post("/api/backtest/run", json=VALID_REQUEST)
+        assert resp.status_code == 200
+
+        for _ in range(30):
+            if (
+                backtest_service._current_task
+                and backtest_service._current_task["status"]
+                in ("completed", "failed")
+            ):
+                break
+            await asyncio.sleep(0.1)
+
+        result_id = backtest_service._current_task["result_id"]
+        output_dir = tmp_path / "output" / "backtest"
+        filepath = output_dir / f"{result_id}.json"
+        data = json.loads(filepath.read_text(encoding="utf-8"))
+
+        assert "equity_curve" in data
+        assert len(data["equity_curve"]) == 2
+        assert data["equity_curve"][0][0] == "2024-01-01"
+
+    @pytest.mark.asyncio
+    async def test_saved_result_has_flat_dates(
+        self, client, tmp_path, monkeypatch,
+    ):
+        """Feature #109: 保存的结果包含扁平化 start_date/end_date。"""
+        import asyncio
+
+        monkeypatch.setattr(
+            backtest_service, "_get_project_root", lambda: tmp_path,
+        )
+        kline_dir = tmp_path / "data" / "kline" / "cn-equity" / "day" / "qfq"
+        kline_dir.mkdir(parents=True, exist_ok=True)
+        (kline_dir / "000001.csv").write_text("date,open\n")
+
+        monkeypatch.setattr(
+            backtest_service, "_execute_backtest_sync",
+            _mock_execute_with_equity,
+        )
+
+        resp = await client.post("/api/backtest/run", json=VALID_REQUEST)
+        assert resp.status_code == 200
+
+        for _ in range(30):
+            if (
+                backtest_service._current_task
+                and backtest_service._current_task["status"]
+                in ("completed", "failed")
+            ):
+                break
+            await asyncio.sleep(0.1)
+
+        result_id = backtest_service._current_task["result_id"]
+        output_dir = tmp_path / "output" / "backtest"
+        filepath = output_dir / f"{result_id}.json"
+        data = json.loads(filepath.read_text(encoding="utf-8"))
+
+        assert data["start_date"] == "2024-01-01"
+        assert data["end_date"] == "2024-06-30"
+        # 向后兼容: period 字段也存在
+        assert data["period"]["start"] == "2024-01-01"
+
+
+class TestNoDataValidation:
+    """Feature #128: 无交易数据返回 422。"""
+
+    @pytest.mark.asyncio
+    async def test_no_kline_data_returns_422(self, client, tmp_path, monkeypatch):
+        """无 K 线数据目录时返回 422。"""
+        # 恢复真实的 _check_data_available（autouse fixture 默认 mock 为 no-op）
+        monkeypatch.setattr(
+            backtest_service, "_check_data_available",
+            _real_check_data_available,
+        )
+        monkeypatch.setattr(
+            backtest_service, "_get_project_root", lambda: tmp_path,
+        )
+        # 不创建 kline 数据目录
+        resp = await client.post("/api/backtest/run", json=VALID_REQUEST)
+        assert resp.status_code == 422
+        body = resp.json()
+        assert "无可用交易数据" in body["message"]
+
+    @pytest.mark.asyncio
+    async def test_empty_kline_dir_returns_422(self, client, tmp_path, monkeypatch):
+        """K 线数据目录存在但无 CSV 文件时返回 422。"""
+        monkeypatch.setattr(
+            backtest_service, "_check_data_available",
+            _real_check_data_available,
+        )
+        monkeypatch.setattr(
+            backtest_service, "_get_project_root", lambda: tmp_path,
+        )
+        kline_dir = tmp_path / "data" / "kline" / "cn-equity" / "day" / "qfq"
+        kline_dir.mkdir(parents=True, exist_ok=True)
+
+        resp = await client.post("/api/backtest/run", json=VALID_REQUEST)
+        assert resp.status_code == 422
+
+
+class TestSSEChineseError:
+    """Feature #129: SSE failed 中文错误信息。"""
+
+    @pytest.mark.asyncio
+    async def test_failed_task_has_chinese_error(self, client, tmp_path, monkeypatch):
+        """任务失败时错误信息为中文。"""
+        import asyncio
+
+        monkeypatch.setattr(
+            backtest_service, "_get_project_root", lambda: tmp_path,
+        )
+        kline_dir = tmp_path / "data" / "kline" / "cn-equity" / "day" / "qfq"
+        kline_dir.mkdir(parents=True, exist_ok=True)
+        (kline_dir / "000001.csv").write_text("date,open\n")
+
+        def _failing_execute(request):
+            raise ValueError("No kline data loaded for date range")
+
+        monkeypatch.setattr(
+            backtest_service, "_execute_backtest_sync", _failing_execute,
+        )
+
+        resp = await client.post("/api/backtest/run", json=VALID_REQUEST)
+        assert resp.status_code == 200
+
+        for _ in range(30):
+            if (
+                backtest_service._current_task
+                and backtest_service._current_task["status"]
+                in ("completed", "failed")
+            ):
+                break
+            await asyncio.sleep(0.1)
+
+        assert backtest_service._current_task["status"] == "failed"
+        error_msg = backtest_service._current_task["error"]
+        # Feature #129: 错误信息应该是中文
+        assert "K 线数据" in error_msg or "数据" in error_msg
+
+
+class TestGetResultCompat:
+    """Feature #108/#109/#110: get_backtest_result 兼容处理。"""
+
+    @pytest.mark.asyncio
+    async def test_old_format_gets_flat_dates(self, client, tmp_path, monkeypatch):
+        """旧格式文件（仅 period）自动添加 start_date/end_date。"""
+        monkeypatch.setattr(
+            backtest_service, "_get_project_root", lambda: tmp_path,
+        )
+        output_dir = tmp_path / "output" / "backtest"
+        # 创建一个只有 period 的旧格式文件
+        _create_backtest_file(output_dir, "old_2024-01-01_2024-06-30")
+
+        resp = await client.get(
+            "/api/backtest/old_2024-01-01_2024-06-30/result",
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["start_date"] == "2024-01-01"
+        assert data["end_date"] == "2024-06-30"
+
+    @pytest.mark.asyncio
+    async def test_old_format_gets_empty_equity_curve(
+        self, client, tmp_path, monkeypatch,
+    ):
+        """旧格式文件缺少 equity_curve 时返回空数组。"""
+        monkeypatch.setattr(
+            backtest_service, "_get_project_root", lambda: tmp_path,
+        )
+        output_dir = tmp_path / "output" / "backtest"
+        _create_backtest_file(output_dir, "old_2024-01-01_2024-06-30")
+
+        resp = await client.get(
+            "/api/backtest/old_2024-01-01_2024-06-30/result",
+        )
+        data = resp.json()
+        assert data["equity_curve"] == []
+
+    @pytest.mark.asyncio
+    async def test_old_format_gets_result_id(
+        self, client, tmp_path, monkeypatch,
+    ):
+        """Feature #110: 旧格式文件缺少 result_id 时自动补充。"""
+        monkeypatch.setattr(
+            backtest_service, "_get_project_root", lambda: tmp_path,
+        )
+        output_dir = tmp_path / "output" / "backtest"
+        output_dir.mkdir(parents=True, exist_ok=True)
+        # 创建一个没有 result_id 的文件
+        filepath = output_dir / "no_id_test.json"
+        filepath.write_text(json.dumps({
+            "strategy": "test",
+            "period": {"start": "2024-01-01", "end": "2024-06-30"},
+            "metrics": {},
+        }))
+
+        resp = await client.get("/api/backtest/no_id_test/result")
+        data = resp.json()
+        assert data["result_id"] == "no_id_test"

@@ -174,4 +174,6 @@ export interface BacktestResultDetail {
   equity_curve: [string, number][]
   /** 回测参数（初始资金、持仓数等） */
   params: Record<string, any>
+  /** Feature #113: 兼容旧格式日期 */
+  period?: { start: string; end: string }
 }

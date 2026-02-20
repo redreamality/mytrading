@@ -12,6 +12,14 @@ import DrawdownChart from '../components/backtest/DrawdownChart'
 import MonthlyHeatmap from '../components/backtest/MonthlyHeatmap'
 import TradeTable from '../components/backtest/TradeTable'
 
+/** Feature #113: 从结果中提取日期，兼容 start_date/end_date 和 period.start/period.end 两种格式。 */
+function extractDates(result: BacktestResultDetail): { startDate: string; endDate: string } {
+  return {
+    startDate: result.start_date || result.period?.start || '',
+    endDate: result.end_date || result.period?.end || '',
+  }
+}
+
 /**
  * Feature #62-68: 回测结果详情页。
  * 路由: /backtest/result/:id
@@ -69,7 +77,7 @@ function BacktestResultPage() {
       <Typography.Title level={4} style={{ marginBottom: 16 }}>
         {result.strategy} 回测结果
         <Typography.Text type="secondary" style={{ fontSize: 14, marginLeft: 12 }}>
-          {result.start_date || result.params?.start_date} ~ {result.end_date || result.params?.end_date}
+          {extractDates(result).startDate} ~ {extractDates(result).endDate}
         </Typography.Text>
       </Typography.Title>
 

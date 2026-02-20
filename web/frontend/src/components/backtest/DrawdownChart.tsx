@@ -14,6 +14,17 @@ interface DrawdownChartProps {
  * 从 equity_curve 计算回撤百分比，使用 ECharts 区域图展示。
  */
 function DrawdownChart({ equityCurve }: DrawdownChartProps) {
+  // Feature #112: 容错处理 — equity_curve 缺失时不崩溃
+  if (!equityCurve || equityCurve.length === 0) {
+    return (
+      <Card style={{ marginBottom: 16 }}>
+        <div data-testid="drawdown-chart-empty" style={{ textAlign: 'center', padding: 40, color: '#999' }}>
+          暂无回撤数据
+        </div>
+      </Card>
+    )
+  }
+
   // 计算回撤序列
   const dates: string[] = []
   const drawdowns: number[] = []
