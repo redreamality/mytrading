@@ -3,6 +3,7 @@ import {
   DashboardOutlined,
   StockOutlined,
   LineChartOutlined,
+  WalletOutlined,
   SettingOutlined,
   DatabaseOutlined,
 } from '@ant-design/icons'
@@ -14,6 +15,7 @@ const menuItems = [
   { key: '/dashboard', icon: <DashboardOutlined />, label: '仪表板' },
   { key: '/selection', icon: <StockOutlined />, label: '选股' },
   { key: '/backtest', icon: <LineChartOutlined />, label: '回测' },
+  { key: '/portfolio', icon: <WalletOutlined />, label: '持仓管理' },
   { key: '/strategy-config', icon: <SettingOutlined />, label: '策略配置' },
   { key: '/data-management', icon: <DatabaseOutlined />, label: '数据管理' },
 ]

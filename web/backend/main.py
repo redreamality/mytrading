@@ -125,6 +125,10 @@ def create_app() -> FastAPI:
     from web.backend.routers.backtest import router as backtest_router
     app.include_router(backtest_router)
 
+    # Feature 116-118: Portfolio API
+    from web.backend.routers.portfolio import router as portfolio_router
+    app.include_router(portfolio_router)
+
     # ----------------------------------------------------------
     # Feature 7: Static file serving (production mode)
     # ----------------------------------------------------------
