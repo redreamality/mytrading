@@ -1,62 +1,43 @@
-# Documentation Report — Iteration 24 (文档补全)
+# Documentation Report — Iteration 25
 
 ## 变更范围
-- Iteration 24 为验证性迭代，唯一的代码变更为:
-  - `web/frontend/e2e/backtest-edge-cases.spec.ts` — 修复 #129 SSE 错误测试的 Playwright strict mode violation (964c333)
-- 本次文档审查覆盖了 Iteration 23-24 涉及的所有 25 个功能（#108-#115, #126-#142）相关文件
+- 涉及文件: `src/mytrading/cli_main.py`, `web/backend/services/dashboard_service.py`
+- 本轮为最终验证迭代（25 个功能 #108-#115, #126-#142 全部验证通过），无新增功能代码
+- 变更内容为文档补全：添加 ABOUTME 注释 + 模块/函数 docstring
 
 ## 代码级文档
 
-### 本次新增文档
+### 已在本轮提交中完成的文档（由 Implementer 添加）
 
-- [x] `DashboardPage.tsx`: 添加 ABOUTME 注释（含 Feature #14, #15, #17, #18, #127）+ JSDoc 组件说明
-- [x] `BacktestPage.tsx`: 添加 JSDoc 组件说明（ABOUTME 已存在）
+- [x] `src/mytrading/cli_main.py`:
+  - 添加 ABOUTME 注释（Feature #1-#5, #126, #139）
+  - 添加模块级 docstring（含子命令说明和 Usage 示例）
+  - 添加 `_parse_args()` 函数 docstring（Google style，含 Args/Returns）
+  - 扩展 `_run_web_server()` docstring（从英文单行改为中文详细说明，含 Feature 列表）
+  - 添加 `main()` 函数 docstring（含 Args/Returns）
+  - 类型注解：所有函数已有完整类型标注 ✅
+
+- [x] `web/backend/services/dashboard_service.py`:
+  - 添加 ABOUTME 注释（Feature #14-#17, #127）
+  - 扩展模块级 docstring（新增核心功能列表：5 项）
+  - 扩展 `get_dashboard_overview()` docstring（从单行改为详细的 6 步聚合说明 + Returns）
+  - 类型注解：所有函数已有完整类型标注 ✅
 
 ### 已有文档确认完整（无需修改）
 
-**后端 Python 文件（全部已有 ABOUTME + docstring + 类型注解）：**
-- [x] `backtest_service.py`: ABOUTME + 模块 docstring（含 Feature #49-62, #108-110, #128-129）
-- [x] `data_service.py`: ABOUTME + 模块 docstring（含 Feature #86-92）
-- [x] `strategy_service.py`: ABOUTME + 模块 docstring（含 Feature #74, #76）
-- [x] `migrate_backtest_results.py`: ABOUTME + 模块 docstring + 用法说明（Feature #114）
-
-**前端组件文件（全部已有 ABOUTME + JSDoc + TypeScript 接口定义）：**
-- [x] `EquityCurveChart.tsx`: ABOUTME + JSDoc + EquityCurveChartProps 接口
-- [x] `DrawdownChart.tsx`: ABOUTME + JSDoc + DrawdownChartProps 接口
-- [x] `MonthlyHeatmap.tsx`: ABOUTME + JSDoc + MonthlyHeatmapProps 接口
-- [x] `MetricsCards.tsx`: ABOUTME + JSDoc + MetricConfig/MetricsCardsProps 接口
-- [x] `BacktestHistoryList.tsx`: ABOUTME + JSDoc + BacktestHistoryListProps 接口
-- [x] `BacktestResultPage.tsx`: ABOUTME + JSDoc + extractDates 类型注解
-- [x] `BacktestPage.tsx`: ABOUTME + JSDoc（本次新增）+ FormErrors 接口
-
-**E2E 测试文件（全部已有 ABOUTME 注释）：**
-- [x] `backtest-result-robust.spec.ts` (#108-113, #115, #132)
-- [x] `backtest-edge-cases.spec.ts` (#128-131)
-- [x] `backtest-persist.spec.ts` (#130)
-- [x] `web-server.spec.ts` (#1, #5, #126, #139)
-- [x] `dashboard-perf.spec.ts` (#17, #127)
-- [x] `strategy-refresh.spec.ts` (#133)
-- [x] `data-corruption.spec.ts` (#134)
-- [x] `selection-perf.spec.ts` (#136)
-- [x] `backtest-perf.spec.ts` (#137)
-- [x] `kline-perf.spec.ts` (#138)
-- [x] `i18n-chinese.spec.ts` (#141)
-- [x] `offline-build.spec.ts` (#142)
-
-**后端单元测试文件（全部已有 ABOUTME 注释）：**
-- [x] `test_backtest_migration.py` (#114)
-- [x] `test_path_security.py` (#140)
+文件中的其他函数均已在 Iteration 24 或更早完成文档化：
+- `dashboard_service.py`: `_get_project_root`, `_extract_last_date`, `_get_latest_date_from_csvs`, `_scan_data_status`, `_write_data_status_cache`, `_check_data_outdated`, `read_data_status_cache`, `get_latest_trading_date`, `_load_strategies_info`, `_get_latest_selection`, `_get_latest_backtest` — 全部已有 docstring ✅
 
 ## 项目级文档
-- [ ] README.md: 已包含完整功能说明和 API 端点列表，无需更新
+
+- [x] README.md: 更新了 Web UI 章节的启动说明
+  - 新增一键启动命令 `uv run python -m mytrading web`（推荐方式）
+  - 补充 `--no-open` 和 `--port` 参数说明
+  - 保留开发模式的分离启动方式
 - [ ] CHANGELOG.md: 项目无此文件，跳过
-- [ ] docs/backtest.md: 回测相关特性文档已完整记录，无需更新
-- [ ] docs/index.md: 项目结构无变化，无需更新
-- [ ] docs/cli.md: CLI 命令无变化，无需更新
-- [ ] docs/strategies.md: 策略文档无变化，无需更新
-- [ ] docs/indicators.md: 技术指标无变化，无需更新
+- [ ] docs/: 无需更新（本轮无新增功能/API/CLI 命令）
 
 ## 备注
-- 本轮发现 `DashboardPage.tsx` 缺少 ABOUTME 和 JSDoc 注释，`BacktestPage.tsx` 缺少 JSDoc 注释，已补全
-- Iteration 24 为验证性收官迭代，25 个功能全部测试通过，项目进度 142/142 (100%)
-- `.github/workflows/test.yml` 为 CI 配置文件（YAML 格式），不适用 ABOUTME 注释规范，但已有 Feature #135 说明注释
+- 本轮 Iteration 25 是最终验证迭代，所有 142 个功能已全部通过
+- 两个变更文件的文档改进（ABOUTME + docstring）已在 Implementer 提交 d4970d3 中完成
+- README.md 新增了集成 CLI 启动 Web UI 的说明（`mytrading web` 命令），与 Feature #126（自动打开浏览器）和 #139（仅监听 127.0.0.1）相关

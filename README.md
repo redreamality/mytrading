@@ -32,10 +32,14 @@ uv run python -m mytrading backtest --strategy bbi_kdj --start 2024-01-01 --end 
 项目提供基于 React + Ant Design 的 Web 管理界面：
 
 ```bash
-# 启动后端 (FastAPI)
-cd web/backend && uv run uvicorn web.backend.main:create_app --factory --reload
+# 一键启动（推荐，前端需先构建）
+cd web/frontend && pnpm install && pnpm build
+uv run python -m mytrading web          # 默认 http://127.0.0.1:18066，自动打开浏览器
+uv run python -m mytrading web --no-open # 不自动打开浏览器
+uv run python -m mytrading web --port 8080 # 指定端口
 
-# 启动前端 (Vite)
+# 开发模式（前后端分别启动，支持热重载）
+cd web/backend && uv run uvicorn web.backend.main:create_app --factory --reload
 cd web/frontend && pnpm install && pnpm dev
 ```
 
