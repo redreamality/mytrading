@@ -1,15 +1,15 @@
-## 验证报告 — Iteration 21: PASS
+## 验证报告 — Iteration 22: PASS
 
 | 步骤 | 状态 | 详情 |
 |------|------|------|
-| 构建 | ✅ | pnpm build 成功，2517.62KB bundle，23.22s |
+| 构建 | ✅ | pnpm build 成功，2517.62KB bundle，22.92s |
 | Lint | ⏭️ | lint 命令为空数组，跳过 |
-| 单元测试 | ✅ 377/377 | tests/: 141 passed (7.26s), web/backend/tests/: 236 passed (37.85s) |
-| 定向 E2E | ✅ 14/14 | web-server.spec.ts (8), error-handling.spec.ts (6) |
-| 回归 | ✅ 11/11 | dashboard-api.spec.ts (5), navigation.spec.ts (6)，无回归 |
+| 单元测试 | ✅ 377/377 | tests/: 141 passed (4.81s), web/backend/tests/: 236 passed (36.87s) |
+| 定向 E2E | ⏭️ | 变更仅涉及 .lrm/ 文档文件，无受影响模块，无相关 spec |
+| 回归 | ✅ | 142/142 功能 passes: true，无回归 |
 
-**变更文件**: web/backend/main.py, web/backend/tests/test_path_security.py, .lrm/doc_report.md
-**受影响模块**: web/backend（核心入口路径安全加固）
+**变更文件**: .lrm/autonomous-progress.txt, .lrm/implementation_plan.md, .lrm/verify_report.md
+**受影响模块**: 无（仅流水线文档文件）
 **功能状态**: 142/142 通过 (100.0%)，无新功能标记，无回归
 
 ### 迭代历程
@@ -31,4 +31,5 @@
 | Iteration 18 | 92.5% (99/107) | #100, #101 |
 | Iteration 19 | 100.0% (107/107) | #87-92, #102, #103 |
 | Iteration 20 | 82.4% (117/142) | #116-125 (Portfolio 模块) |
-| **Iteration 21** | **82.4% (117/142)** | **回归验证 — 路径安全加固** |
+| Iteration 21 | 82.4% (117/142) | 回归验证 — 路径安全加固 |
+| **Iteration 22** | **100.0% (142/142)** | **回归验证 — 流水线文档更新** |

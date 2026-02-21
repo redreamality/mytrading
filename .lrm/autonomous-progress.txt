@@ -342,3 +342,9 @@ Features: 回归验证（路径安全加固：web/backend/main.py + test_path_se
 Build: ✓ (2517.62KB bundle, 23.22s)  Tests: 377/377 (tests/: 141, web/backend/tests/: 236)  E2E: 14/14  Regressions: None (11/11 回归通过: dashboard-api 5, navigation 6)
 Progress: 117/142 (82.4%) — 无新功能标记（本轮为路径安全加固回归验证）
 - Changed files: web/backend/main.py, web/backend/tests/test_path_security.py, .lrm/doc_report.md
+
+=== Iteration 22: PASS ===
+Features: 回归验证（.lrm/ 流水线文档更新）
+Build: ✓ (2517.62KB bundle, 22.92s)  Tests: 377/377 (tests/: 141, web/backend/tests/: 236)  E2E: skipped（无受影响模块）  Regressions: None
+Progress: 142/142 (100.0%) — 无新功能标记（本轮为流水线文档变更回归验证）
+- Changed files: .lrm/autonomous-progress.txt, .lrm/implementation_plan.md, .lrm/verify_report.md
