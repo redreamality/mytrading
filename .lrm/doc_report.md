@@ -1,77 +1,47 @@
-# Documentation Report — Iteration 22
+# Documentation Report — Iteration 23
 
 ## 变更范围
-- 涉及文件（共 22 个，含 .lrm/implementation_plan.md）:
-  - **后端新增（4 个）**:
-    - `web/backend/schemas/portfolio.py` — Pydantic 请求/响应模型
-    - `web/backend/services/portfolio_service.py` — 持仓存储与盈亏计算业务逻辑
-    - `web/backend/routers/portfolio.py` — FastAPI 路由端点
-    - `web/backend/tests/test_portfolio.py` — 后端单元测试
-  - **前端新增（14 个）**:
-    - `web/frontend/src/types/portfolio.ts` — TypeScript 类型定义
-    - `web/frontend/src/api/portfolio.ts` — API 调用封装
-    - `web/frontend/src/pages/PortfolioPage.tsx` — 持仓管理主页面
-    - `web/frontend/src/components/portfolio/PortfolioSummaryCards.tsx` — 汇总卡片
-    - `web/frontend/src/components/portfolio/HoldingsTable.tsx` — 持仓表格
-    - `web/frontend/src/components/portfolio/TradeHistoryTable.tsx` — 历史交易表格
-    - `web/frontend/src/components/portfolio/PositionPieChart.tsx` — 仓位分布饼图
-    - `web/frontend/src/components/portfolio/IndustryPieChart.tsx` — 行业分布饼图
-    - `web/frontend/src/components/portfolio/PortfolioEquityCurve.tsx` — 权益曲线
-    - `web/frontend/src/components/portfolio/PortfolioDrawdown.tsx` — 回撤曲线
-    - `web/frontend/src/components/portfolio/PortfolioMonthlyHeatmap.tsx` — 月度热力图
-    - `web/frontend/src/components/portfolio/BuyModal.tsx` — 买入弹窗
-    - `web/frontend/src/components/portfolio/SellModal.tsx` — 卖出弹窗
-    - `web/frontend/e2e/portfolio.spec.ts` — E2E 测试
-  - **修改文件（3 个）**:
-    - `web/backend/main.py` — 注册 portfolio 路由（3 行追加）
-    - `web/frontend/src/App.tsx` — 添加 Portfolio 路由（2 行追加）
-    - `web/frontend/src/components/AppLayout.tsx` — 添加导航菜单项（1 行追加）
+- 涉及文件（共 3 个源代码文件）:
+  - `web/frontend/src/components/backtest/MetricsCards.tsx` — 修复 null 指标值导致页面崩溃
+  - `web/frontend/e2e/i18n-chinese.spec.ts` — 修复 strict mode violation 选择器
+  - `web/frontend/e2e/offline-build.spec.ts` — 修复 ESM 模块 `__dirname` 未定义
 
 ## 代码级文档
 
-### Python 文件
-- [x] `web/backend/services/portfolio_service.py`: ABOUTME ✓、模块 docstring ✓、所有公共函数 docstring ✓、类型注解 ✓ — **已完善，无需修改**
-- [x] `web/backend/schemas/portfolio.py`: ABOUTME ✓、模块 docstring ✓、所有 Pydantic 模型 docstring ✓、Field description ✓ — **已完善，无需修改**
-- [x] `web/backend/routers/portfolio.py`: ABOUTME ✓、模块 docstring ✓、所有路由函数 docstring（含 Feature 标注）✓、类型注解 ✓ — **已完善，无需修改**
-- [x] `web/backend/tests/test_portfolio.py`: ABOUTME ✓、模块 docstring ✓、所有测试类 docstring ✓、测试方法 docstring ✓ — **已完善，无需修改**
-- [x] `web/backend/main.py`: 已有完善文档，新增 3 行仅为 import + include_router，含注释标注 Feature #116-#118 — **无需修改**
+### MetricsCards.tsx
+- [x] ABOUTME 注释: 已存在 `// ABOUTME: 回测绩效指标卡片组件，以网格布局展示 11 个指标。` — **无需修改**
+- [x] JSDoc: `formatValue()` 注释已同步更新为 `格式化指标值，null/undefined 时显示 "--"。` — **实现时已更新**
+- [x] JSDoc: `getColor()` 注释已同步更新为 `获取指标颜色，null 时不着色。` — **实现时已更新**
+- [x] 类型注解: 参数类型已从 `number` 扩展为 `number | null | undefined` — **实现时已更新**
+- [x] Feature 标注: 已有 `#62`、`#68` 标注 — **无需修改**
 
-### TypeScript 文件
-- [x] `types/portfolio.ts`: ABOUTME ✓ → **已补充** Feature 标注 + 所有 interface/type 的 JSDoc 注释（11 个）
-- [x] `api/portfolio.ts`: ABOUTME ✓、所有函数 JSDoc ✓（含 Feature 标注和 API 路径） — **已完善，无需修改**
-- [x] `pages/PortfolioPage.tsx`: ABOUTME ✓、Feature #119 标注 ✓ — **已完善，无需修改**
-- [x] `components/portfolio/PortfolioSummaryCards.tsx`: ABOUTME ✓、Feature #120 ✓ — **已完善，无需修改**
-- [x] `components/portfolio/HoldingsTable.tsx`: ABOUTME ✓、Feature #120 ✓ — **已完善，无需修改**
-- [x] `components/portfolio/TradeHistoryTable.tsx`: ABOUTME ✓、Feature #121 ✓ — **已完善，无需修改**
-- [x] `components/portfolio/PositionPieChart.tsx`: ABOUTME ✓、Feature #122 ✓ — **已完善，无需修改**
-- [x] `components/portfolio/IndustryPieChart.tsx`: ABOUTME ✓、Feature #122 ✓ — **已完善，无需修改**
-- [x] `components/portfolio/PortfolioEquityCurve.tsx`: ABOUTME ✓、Feature #122 ✓ — **已完善，无需修改**
-- [x] `components/portfolio/PortfolioDrawdown.tsx`: ABOUTME ✓、Feature #122 ✓ — **已完善，无需修改**
-- [x] `components/portfolio/PortfolioMonthlyHeatmap.tsx`: ABOUTME ✓、Feature #122 ✓ — **已完善，无需修改**
-- [x] `components/portfolio/BuyModal.tsx`: ABOUTME ✓、Feature #123 ✓ — **已完善，无需修改**
-- [x] `components/portfolio/SellModal.tsx`: ABOUTME ✓、Feature #123 ✓ — **已完善，无需修改**
-- [x] `components/AppLayout.tsx`: → **已补充** ABOUTME 注释
-- [x] `App.tsx`: ABOUTME ✓ — **已完善，无需修改**
-- [x] `e2e/portfolio.spec.ts`: ABOUTME ✓、Feature #125 ✓、辅助函数 JSDoc ✓ — **已完善，无需修改**
+### i18n-chinese.spec.ts
+- [x] ABOUTME 注释: 已存在 `// ABOUTME: E2E 测试 - 全中文界面验证 (#141)。` — **无需修改**
+- [x] 内联注释: 选择器修复处已添加解释注释（如 `使用 role 定位菜单项，避免与页面标题冲突`、`使用 banner role 定位 header`） — **实现时已更新**
+
+### offline-build.spec.ts
+- [x] ABOUTME 注释: 已存在 `// ABOUTME: E2E 测试 - 离线可用验证，确保构建产物无外部 CDN 引用 (#142)。` — **无需修改**
+- [x] JSDoc: CDN_PATTERNS 常量注释已存在 — **无需修改**
+- [x] ESM 兼容: 新增 `fileURLToPath` + `import.meta.url` 为标准 ESM 写法，代码自解释 — **无需额外注释**
 
 ## 项目级文档
-- [x] `docs/index.md`: **已更新** — 在项目结构树中添加 `web/` 模块完整目录（backend routers/services/schemas + frontend pages/components/api/types/e2e）
-- [ ] `README.md`: 项目根目录无此文件，跳过
-- [ ] `CHANGELOG.md`: 项目无此文件，跳过
+- [ ] README.md: 本轮无新功能/新 API/新命令，无需更新
+- [ ] CHANGELOG.md: 项目无此文件，跳过
+- [ ] docs/backtest.md: 本轮涉及的特性（#108-#115, #128-#132 等）在之前的迭代中已记录完毕，无需更新
+- [ ] docs/index.md: 无结构变化，无需更新
 
 ## 本轮文档变更摘要
 
-本轮共涉及 22 个文件（Iteration 22: Portfolio 持仓管理模块 #116-#125），文档工作如下：
+本轮为 Iteration 23 最终收官迭代，目标是验证并修复剩余 25 个功能的 E2E 测试。实际代码变更仅 3 个文件，且均为最小化 bug 修复：
 
-1. **代码级文档审查**：所有 4 个 Python 文件和 14 个 TypeScript 文件在实现时已包含完善的 ABOUTME 注释、docstring/JSDoc、Feature 标注和类型注解
-2. **文档补充**：
-   - `types/portfolio.ts`: 为 11 个 interface/type 添加 JSDoc 描述注释 + Feature 标注
-   - `AppLayout.tsx`: 添加 ABOUTME 注释（修改文件之前缺失）
-3. **项目文档更新**：
-   - `docs/index.md`: 在项目结构树中新增 `web/` 模块完整目录树，包含后端路由/服务/Schema 和前端页面/组件/API/类型/E2E 的文件映射
+1. **MetricsCards.tsx**: null 值防御性守卫 — JSDoc 和类型注解已在实现时同步更新
+2. **i18n-chinese.spec.ts**: Playwright 选择器优化 — 内联注释已在实现时同步更新
+3. **offline-build.spec.ts**: ESM `__dirname` 兼容 — 标准写法，自解释
+
+**结论：本轮无需额外的文档补充。** 所有变更的代码在实现时已包含完善的文档注释更新。
 
 ## 备注
-- Iteration 22 的代码实现质量很高，所有 18 个新建文件在创建时已包含完整的文档注释（ABOUTME + docstring/JSDoc + Feature 标注）
-- 仅有 2 个文件需要文档补充：`types/portfolio.ts`（添加 JSDoc）和 `AppLayout.tsx`（添加 ABOUTME）
-- `docs/index.md` 之前没有 Web 模块的结构信息，本轮补充了完整的 `web/` 目录树
-- 项目没有 README.md 和 CHANGELOG.md，因此跳过这两项
+- 本轮为纯 bug 修复迭代，未新增功能、API 或配置项，不影响用户文档
+- 3 个文件的修改量都很小（MetricsCards ~10 行、i18n-chinese ~15 行、offline-build ~4 行），且实现者已同步更新了相关注释
+- 项目文档（README.md、docs/backtest.md）中相关特性的描述在之前的迭代中已经完成记录
+- 由于无实际文档变更，本轮不创建 git commit
