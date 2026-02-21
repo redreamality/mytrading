@@ -1,54 +1,88 @@
 {
-  "plan_name": "Iteration 25 — 最终 8 功能收尾 (#87-92, #102, #103)",
-  "target_features": [87, 88, 89, 90, 91, 92, 102, 103],
+  "plan_name": "Iteration 26: 最终 25 功能验证通过 (#108-#115, #126-#142)",
+  "target_features": [108, 109, 110, 111, 112, 113, 114, 115, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142],
   "steps": [
     {
-      "step": 1,
-      "description": "确认 Git 状态干净，无影响功能验证的未提交源码变更",
+      "step": 0,
+      "description": "环境清理：终止占用 18066 端口的旧进程",
       "files": []
     },
     {
+      "step": 1,
+      "description": "前端构建：pnpm install && pnpm build，验证 dist/ 生成",
+      "files": ["web/frontend/dist/"]
+    },
+    {
       "step": 2,
-      "description": "运行前端构建，确认 pnpm build 通过",
-      "files": ["web/frontend/package.json", "web/frontend/vite.config.ts"]
+      "description": "后端全量单元测试：pytest tests/ + web/backend/tests/（预期 377 passed，覆盖 #140 路径安全）",
+      "files": [
+        "tests/",
+        "web/backend/tests/",
+        "web/backend/tests/test_path_security.py"
+      ]
     },
     {
       "step": 3,
-      "description": "运行全量单元测试（tests/ + web/backend/tests/），确认无回归",
-      "files": ["tests/", "web/backend/tests/"]
+      "description": "Batch A E2E：backtest-result-robust.spec.ts 验证 #108-#115, #132（12 个测试）",
+      "files": [
+        "web/frontend/e2e/backtest-result-robust.spec.ts",
+        "web/backend/services/backtest_service.py",
+        "web/frontend/src/components/backtest/EquityCurveChart.tsx",
+        "web/frontend/src/components/backtest/DrawdownChart.tsx",
+        "web/frontend/src/components/backtest/MonthlyHeatmap.tsx",
+        "web/frontend/src/pages/BacktestResultPage.tsx"
+      ]
     },
     {
       "step": 4,
-      "description": "运行目标 E2E 测试（4 个 spec 文件，19 个测试），验证 #87-92, #102, #103",
+      "description": "Batch B E2E：backtest-edge-cases + backtest-persist 验证 #128-#131",
       "files": [
-        "web/frontend/e2e/data-sync-progress.spec.ts",
-        "web/frontend/e2e/data-sync-cross-page.spec.ts",
-        "web/frontend/e2e/data-sync-flow.spec.ts",
-        "web/frontend/e2e/backtest-compare.spec.ts"
+        "web/frontend/e2e/backtest-edge-cases.spec.ts",
+        "web/frontend/e2e/backtest-persist.spec.ts",
+        "web/frontend/src/pages/BacktestPage.tsx",
+        "web/frontend/src/components/backtest/BacktestHistoryList.tsx"
       ]
     },
     {
       "step": 5,
-      "description": "运行全量 E2E 回归测试，确认已通过功能无回归",
-      "files": ["web/frontend/e2e/"]
+      "description": "Batch C E2E：web-server + dashboard-perf + strategy-refresh + data-corruption 验证 #126, #127, #133, #134；文件检查验证 #135",
+      "files": [
+        "web/frontend/e2e/web-server.spec.ts",
+        "web/frontend/e2e/dashboard-perf.spec.ts",
+        "web/frontend/e2e/strategy-refresh.spec.ts",
+        "web/frontend/e2e/data-corruption.spec.ts",
+        ".github/workflows/test.yml"
+      ]
     },
     {
       "step": 6,
-      "description": "如有非已知原因失败，做最小修复并重新验证",
+      "description": "Batch D+E+F E2E：性能/安全/可用性 NFR 验证 #136-#142",
       "files": [
-        "web/frontend/src/pages/DataManagementPage.tsx",
-        "web/frontend/src/pages/SelectionPage.tsx",
-        "web/frontend/src/pages/BacktestPage.tsx",
-        "web/frontend/src/pages/BacktestComparePage.tsx"
+        "web/frontend/e2e/selection-perf.spec.ts",
+        "web/frontend/e2e/backtest-perf.spec.ts",
+        "web/frontend/e2e/kline-perf.spec.ts",
+        "web/frontend/e2e/i18n-chinese.spec.ts",
+        "web/frontend/e2e/offline-build.spec.ts"
       ]
+    },
+    {
+      "step": 7,
+      "description": "全量回归测试：pnpm exec playwright test，确保已通过的 117 个功能无回归",
+      "files": ["web/frontend/e2e/"]
+    },
+    {
+      "step": 8,
+      "description": "更新 feature_list.json：按依赖链顺序标记 25 个功能 passes: true，验证 142/142 (100%)",
+      "files": [".lrm/feature_list.json"]
     }
   ],
-  "test_strategy": "验证收尾轮：运行已有 E2E 测试确认 8 个功能通过，如有失败做最小修复，全量回归确认无新问题",
+  "test_strategy": "验证迭代：先运行已有 E2E/单元测试分批确认，再全量回归，最后标记。失败分类：真实回归修代码、环境问题清理重跑、并发超时单独重跑。Implementer 确认测试通过后直接更新 feature_list.json。",
   "tech_decisions": [
-    "验证优先：本轮核心是运行测试确认通过，而非写新代码",
-    "最小修复原则：如有测试失败，优先修 E2E 测试，不改业务代码",
-    "保持现有架构：不改动轮询机制、Mock 策略、组件结构",
-    "已知并发问题容忍：选股 API 并发超时是预存在问题，单独重跑通过即可",
-    "端口冲突处理：如果 18066 端口被占用，先终止旧进程再重试"
+    "不新建文件：所有 25 功能的代码和测试均已存在",
+    "最小化修改：仅在测试失败时做最小修复",
+    "Implementer 直接标记 feature_list.json：解决 Iteration 25 Verifier 标记缺失问题",
+    "依赖链顺序：先标记 #108-110/#111-113 解除 #114/#115 阻塞",
+    "#135 验证方式：检查 YAML 文件内容，无需运行 CI pipeline",
+    "#114 迁移逻辑：get_backtest_result() 读取时自动补全，无需迁移脚本"
   ]
 }
