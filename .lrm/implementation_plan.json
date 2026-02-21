@@ -1,74 +1,87 @@
 {
-  "plan_name": "Iteration 23：最终收官 — 剩余 25 个功能验证 (#108-#115, #126-#142)",
+  "plan_name": "Iteration 24：最终收官 — 剩余 25 个功能验证通过 (#108-#115, #126-#142)",
   "target_features": [108, 109, 110, 111, 112, 113, 114, 115, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142],
   "steps": [
     {
       "step": 1,
-      "description": "环境验证和构建检查：pnpm build + pytest 全部通过",
-      "files": ["web/frontend/package.json", "pyproject.toml"]
+      "description": "环境准备与前端构建：pnpm install + pnpm build，确保 dist/ 产物生成",
+      "files": ["web/frontend/package.json", "web/frontend/vite.config.ts"]
     },
     {
       "step": 2,
-      "description": "Batch A — backtest-result 模块 E2E 验证 (#108-#115, #132)：运行 backtest-result-robust.spec.ts 验证后端字段格式和前端容错渲染",
+      "description": "后端全量单元测试：pytest tests/ + web/backend/tests/，含 test_backtest_migration.py (#114) 和 test_path_security.py (#140)",
       "files": [
-        "web/frontend/e2e/backtest-result-robust.spec.ts",
-        "web/frontend/e2e/backtest-save.spec.ts",
-        "web/backend/services/backtest_service.py",
-        "web/frontend/src/pages/BacktestResultPage.tsx",
-        "web/frontend/src/components/backtest/EquityCurveChart.tsx",
-        "web/frontend/src/components/backtest/DrawdownChart.tsx",
-        "web/frontend/src/components/backtest/MonthlyHeatmap.tsx"
+        "web/backend/tests/test_backtest_migration.py",
+        "web/backend/tests/test_path_security.py",
+        "scripts/migrate_backtest_results.py"
       ]
     },
     {
       "step": 3,
-      "description": "Batch B — 回测增强 E2E 验证 (#128-#131)：运行 backtest-edge-cases.spec.ts 和 backtest-persist.spec.ts 验证异常处理、localStorage 持久化和历史跳转",
+      "description": "Batch A E2E — backtest-result 模块 (#108-#115, #132)：验证 equity_curve、result_id、扁平日期、前端容错渲染、迁移兼容、热力图",
       "files": [
-        "web/frontend/e2e/backtest-edge-cases.spec.ts",
-        "web/frontend/e2e/backtest-persist.spec.ts",
+        "web/frontend/e2e/backtest-result-robust.spec.ts",
         "web/backend/services/backtest_service.py",
-        "web/frontend/src/pages/BacktestPage.tsx"
+        "web/frontend/src/pages/BacktestResultPage.tsx",
+        "web/frontend/src/components/backtest/EquityCurveChart.tsx",
+        "web/frontend/src/components/backtest/DrawdownChart.tsx",
+        "web/frontend/src/components/backtest/MonthlyHeatmap.tsx",
+        "web/frontend/src/components/backtest/MetricsCards.tsx"
       ]
     },
     {
       "step": 4,
-      "description": "跨模块功能 E2E 验证 (#126, #127, #133, #134)：web-server、dashboard 性能、策略刷新、数据损坏容错",
+      "description": "Batch B E2E — 回测增强 (#128-#131)：验证 422 错误响应、SSE failed 中文错误、localStorage 持久化、历史记录跳转",
       "files": [
-        "web/frontend/e2e/web-server.spec.ts",
-        "web/frontend/e2e/dashboard-ui.spec.ts",
-        "web/frontend/e2e/strategy-refresh.spec.ts",
-        "web/frontend/e2e/data-corruption.spec.ts",
-        "web/backend/services/data_service.py",
-        "web/backend/services/dashboard_service.py",
-        "web/backend/services/strategy_service.py"
+        "web/frontend/e2e/backtest-edge-cases.spec.ts",
+        "web/frontend/e2e/backtest-persist.spec.ts",
+        "web/backend/services/backtest_service.py",
+        "web/frontend/src/pages/BacktestPage.tsx",
+        "web/frontend/src/components/backtest/BacktestHistoryList.tsx"
       ]
     },
     {
       "step": 5,
-      "description": "NFR 测试验证 (#135-#142)：性能（选股<2s、回测<3s、K线<100ms）、安全（127.0.0.1、路径限制）、可用性（全中文）、兼容性（离线可用）",
+      "description": "Batch C E2E — 跨模块 (#126, #127, #133, #134, #135)：web-server 自动打开浏览器、仪表板性能、策略刷新、数据损坏容错、CI 工作流检查",
+      "files": [
+        "web/frontend/e2e/web-server.spec.ts",
+        "web/frontend/e2e/dashboard-perf.spec.ts",
+        "web/frontend/e2e/strategy-refresh.spec.ts",
+        "web/frontend/e2e/data-corruption.spec.ts",
+        ".github/workflows/test.yml",
+        "web/backend/services/data_service.py",
+        "web/backend/services/strategy_service.py"
+      ]
+    },
+    {
+      "step": 6,
+      "description": "Batch D+E+F E2E — NFR (#136-#142)：性能（选股<2s、回测<3s、K线<100ms）、安全（127.0.0.1、路径限制）、中文界面、离线可用",
       "files": [
         "web/frontend/e2e/selection-perf.spec.ts",
         "web/frontend/e2e/backtest-perf.spec.ts",
         "web/frontend/e2e/kline-perf.spec.ts",
         "web/frontend/e2e/i18n-chinese.spec.ts",
         "web/frontend/e2e/offline-build.spec.ts",
-        ".github/workflows/test.yml",
-        "web/backend/main.py",
         "src/mytrading/cli_main.py"
       ]
     },
     {
-      "step": 6,
-      "description": "全量回归测试：运行全部 Playwright 测试确保 117 个已通过功能无回归",
+      "step": 7,
+      "description": "全量回归测试：运行全部 Playwright E2E 确保已通过的 117 个功能无回归，并发超时需单独重跑确认",
       "files": ["web/frontend/e2e/"]
+    },
+    {
+      "step": 8,
+      "description": "标记功能通过：按依赖链顺序更新 feature_list.json（先 #108-110 → #114，先 #111-113 → #115，然后其余全部）",
+      "files": [".lrm/feature_list.json"]
     }
   ],
-  "test_strategy": "本轮所有测试文件已存在，按依赖链顺序分批运行：先 backtest-result (Batch A)，再 backtest-edge/persist (Batch B)，再跨模块测试，最后 NFR 测试和全量回归。重点关注 #114/#115 的阻塞解除顺序。",
+  "test_strategy": "验证-修复-重验策略：1) 运行已有测试确认通过；2) 失败项逐一分析根因修复；3) 重验确认；4) 全量回归。按依赖链顺序：Batch A (#108-115,#132) → Batch B (#128-131) → Batch C (#126-127,#133-135) → Batch D+E+F (#136-142)。#114 依赖 #108+#109+#110，#115 依赖 #111+#112+#113。",
   "tech_decisions": [
-    "不新建文件：所有代码和 E2E 测试已存在，本轮只做修复和验证",
-    "分批按依赖链运行测试：#108-#113 → #114 → #115 依序解除阻塞",
-    "#140 路径安全：如现有测试不足，需在后端添加路径校验中间件",
-    "#135 CI 验证：检查 test.yml 文件内容而非运行 CI",
-    "并发超时处理：选股 API ~140s 为已知非功能缺陷，单独重跑确认"
+    "无需新建文件：Iteration 23 已完成全部代码和测试，本轮重点是验证和标记通过",
+    "按依赖链顺序验证：先 #108-110 和 #111-113，再 #114 和 #115（解除阻塞）",
+    "最小化修改：仅在测试失败时修复，优先保留 commit ea91d21 的已有修复",
+    "#135 CI 验证：检查 test.yml 文件结构（3 个 Job + depends 关系）",
+    "并发超时已知问题：选股 API ~140s 导致并发测试 page.goto 超时，非功能缺陷，单独重跑确认"
   ]
 }
