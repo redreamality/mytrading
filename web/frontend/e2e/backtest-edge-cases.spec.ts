@@ -152,8 +152,8 @@ test.describe('Feature #129: SSE failed 中文错误信息', () => {
     // 点击提交
     await page.locator('[data-testid="run-backtest-btn"]').click()
 
-    // 验证中文错误信息
-    await expect(page.getByText('无可用 K 线数据，请先同步数据')).toBeVisible({ timeout: 5000 })
+    // 验证中文错误信息（页面可能同时在 Alert 和 Notification 中显示，用 first() 避免 strict mode）
+    await expect(page.getByText('无可用 K 线数据，请先同步数据').first()).toBeVisible({ timeout: 5000 })
   })
 })
 
