@@ -1,73 +1,77 @@
-# Documentation Report — Iteration 21
+# Documentation Report — Iteration 22
 
 ## 变更范围
-- 涉及文件（共 17 个，含 .lrm/implementation_plan.md）:
-  - `scripts/migrate_backtest_results.py` — 新增，回测结果迁移脚本
-  - `web/backend/tests/test_backtest_migration.py` — 新增，迁移脚本单元测试
-  - `web/backend/tests/test_path_security.py` — 新增，路径安全单元测试
-  - `web/backend/tests/test_data.py` — 修改，追加数据损坏容错测试
-  - `.github/workflows/test.yml` — 新增，CI 工作流配置
-  - `web/frontend/e2e/backtest-perf.spec.ts` — 新增，回测图表渲染性能 E2E
-  - `web/frontend/e2e/backtest-persist.spec.ts` — 新增，localStorage 持久化 SSE 恢复 E2E (#130)
-  - `web/frontend/e2e/backtest-result-robust.spec.ts` — 修改，扩展健壮性 E2E
-  - `web/frontend/e2e/dashboard-perf.spec.ts` — 修改，追加无缓存加载测试
-  - `web/frontend/e2e/data-corruption.spec.ts` — 新增，数据损坏容错 E2E
-  - `web/frontend/e2e/i18n-chinese.spec.ts` — 新增，全中文界面验证 E2E
-  - `web/frontend/e2e/kline-perf.spec.ts` — 新增，K 线交互性能 E2E
-  - `web/frontend/e2e/offline-build.spec.ts` — 新增，离线可用验证 E2E
-  - `web/frontend/e2e/selection-perf.spec.ts` — 新增，选股性能 E2E
-  - `web/frontend/e2e/strategy-refresh.spec.ts` — 新增，策略刷新 E2E
-  - `web/frontend/e2e/web-server.spec.ts` — 修改，追加自动打开浏览器和 127.0.0.1 测试
+- 涉及文件（共 22 个，含 .lrm/implementation_plan.md）:
+  - **后端新增（4 个）**:
+    - `web/backend/schemas/portfolio.py` — Pydantic 请求/响应模型
+    - `web/backend/services/portfolio_service.py` — 持仓存储与盈亏计算业务逻辑
+    - `web/backend/routers/portfolio.py` — FastAPI 路由端点
+    - `web/backend/tests/test_portfolio.py` — 后端单元测试
+  - **前端新增（14 个）**:
+    - `web/frontend/src/types/portfolio.ts` — TypeScript 类型定义
+    - `web/frontend/src/api/portfolio.ts` — API 调用封装
+    - `web/frontend/src/pages/PortfolioPage.tsx` — 持仓管理主页面
+    - `web/frontend/src/components/portfolio/PortfolioSummaryCards.tsx` — 汇总卡片
+    - `web/frontend/src/components/portfolio/HoldingsTable.tsx` — 持仓表格
+    - `web/frontend/src/components/portfolio/TradeHistoryTable.tsx` — 历史交易表格
+    - `web/frontend/src/components/portfolio/PositionPieChart.tsx` — 仓位分布饼图
+    - `web/frontend/src/components/portfolio/IndustryPieChart.tsx` — 行业分布饼图
+    - `web/frontend/src/components/portfolio/PortfolioEquityCurve.tsx` — 权益曲线
+    - `web/frontend/src/components/portfolio/PortfolioDrawdown.tsx` — 回撤曲线
+    - `web/frontend/src/components/portfolio/PortfolioMonthlyHeatmap.tsx` — 月度热力图
+    - `web/frontend/src/components/portfolio/BuyModal.tsx` — 买入弹窗
+    - `web/frontend/src/components/portfolio/SellModal.tsx` — 卖出弹窗
+    - `web/frontend/e2e/portfolio.spec.ts` — E2E 测试
+  - **修改文件（3 个）**:
+    - `web/backend/main.py` — 注册 portfolio 路由（3 行追加）
+    - `web/frontend/src/App.tsx` — 添加 Portfolio 路由（2 行追加）
+    - `web/frontend/src/components/AppLayout.tsx` — 添加导航菜单项（1 行追加）
 
 ## 代码级文档
 
 ### Python 文件
-- [x] `scripts/migrate_backtest_results.py`: ABOUTME ✓、模块 docstring ✓、`migrate_backtest_json()` Google style docstring ✓、`migrate_all()` docstring ✓、`main()` docstring ✓、类型注解 ✓ — **已完善，无需修改**
-- [x] `web/backend/tests/test_backtest_migration.py`: ABOUTME ✓、模块 docstring ✓、类 docstring ✓、所有测试方法 docstring ✓ — **已完善，无需修改**
-- [x] `web/backend/tests/test_path_security.py`: ABOUTME ✓、模块 docstring ✓、类 docstring ✓、所有测试方法 docstring ✓ — **已完善，无需修改**
-- [x] `web/backend/tests/test_data.py`: ABOUTME ✓、新增 `TestDataCorruptionTolerance` 类 docstring ✓、测试方法 docstring ✓ — **已完善，无需修改**
+- [x] `web/backend/services/portfolio_service.py`: ABOUTME ✓、模块 docstring ✓、所有公共函数 docstring ✓、类型注解 ✓ — **已完善，无需修改**
+- [x] `web/backend/schemas/portfolio.py`: ABOUTME ✓、模块 docstring ✓、所有 Pydantic 模型 docstring ✓、Field description ✓ — **已完善，无需修改**
+- [x] `web/backend/routers/portfolio.py`: ABOUTME ✓、模块 docstring ✓、所有路由函数 docstring（含 Feature 标注）✓、类型注解 ✓ — **已完善，无需修改**
+- [x] `web/backend/tests/test_portfolio.py`: ABOUTME ✓、模块 docstring ✓、所有测试类 docstring ✓、测试方法 docstring ✓ — **已完善，无需修改**
+- [x] `web/backend/main.py`: 已有完善文档，新增 3 行仅为 import + include_router，含注释标注 Feature #116-#118 — **无需修改**
 
-### TypeScript E2E 文件
-- [x] `backtest-perf.spec.ts`: ABOUTME ✓、`generateLargeResult()` JSDoc ✓ — **已完善，无需修改**
-- [x] `backtest-result-robust.spec.ts`: ABOUTME ✓、`MOCK_FULL_RESULT` JSDoc ✓、`mockResultApi()` JSDoc ✓、`mockResultApi404()` JSDoc ✓ — **已完善，无需修改**
-- [x] `dashboard-perf.spec.ts`: ABOUTME ✓、Feature 注释 ✓ — **已完善，无需修改**
-- [x] `data-corruption.spec.ts`: ABOUTME ✓、`MOCK_DATA_STATUS_PARTIAL` JSDoc ✓ — **已完善，无需修改**
-- [x] `i18n-chinese.spec.ts`: ABOUTME ✓ — **已完善，无需修改**
-- [x] `kline-perf.spec.ts`: ABOUTME ✓、`generateMockKlineData()` JSDoc ✓ — **已完善，无需修改**
-- [x] `offline-build.spec.ts`: ABOUTME ✓、`CDN_PATTERNS` JSDoc ✓ — **已完善，无需修改**
-- [x] `selection-perf.spec.ts`: ABOUTME ✓、`generateMockSelectionResult()` JSDoc ✓ — **已完善，无需修改**
-- [x] `strategy-refresh.spec.ts`: ABOUTME ✓、`MOCK_STRATEGIES_V1`/`V2` JSDoc ✓ — **已完善，无需修改**
-- [x] `backtest-persist.spec.ts`: ABOUTME ✓、`MOCK_STRATEGIES` JSDoc ✓ — **已完善，无需修改**
-- [x] `web-server.spec.ts`: ABOUTME ✓ — **已完善，无需修改**
-
-### CI 配置文件
-- [x] `.github/workflows/test.yml`: **添加了注释文档**
-  - 顶部添加工作流概述注释（3 个 Job 的功能和依赖关系说明）
-  - 每个 Job 添加分隔注释（Job 1/2/3 标题）
-  - 关键步骤添加行内注释（核心库测试 vs Web 后端测试、Python/Node 环境用途、Playwright 安装说明）
+### TypeScript 文件
+- [x] `types/portfolio.ts`: ABOUTME ✓ → **已补充** Feature 标注 + 所有 interface/type 的 JSDoc 注释（11 个）
+- [x] `api/portfolio.ts`: ABOUTME ✓、所有函数 JSDoc ✓（含 Feature 标注和 API 路径） — **已完善，无需修改**
+- [x] `pages/PortfolioPage.tsx`: ABOUTME ✓、Feature #119 标注 ✓ — **已完善，无需修改**
+- [x] `components/portfolio/PortfolioSummaryCards.tsx`: ABOUTME ✓、Feature #120 ✓ — **已完善，无需修改**
+- [x] `components/portfolio/HoldingsTable.tsx`: ABOUTME ✓、Feature #120 ✓ — **已完善，无需修改**
+- [x] `components/portfolio/TradeHistoryTable.tsx`: ABOUTME ✓、Feature #121 ✓ — **已完善，无需修改**
+- [x] `components/portfolio/PositionPieChart.tsx`: ABOUTME ✓、Feature #122 ✓ — **已完善，无需修改**
+- [x] `components/portfolio/IndustryPieChart.tsx`: ABOUTME ✓、Feature #122 ✓ — **已完善，无需修改**
+- [x] `components/portfolio/PortfolioEquityCurve.tsx`: ABOUTME ✓、Feature #122 ✓ — **已完善，无需修改**
+- [x] `components/portfolio/PortfolioDrawdown.tsx`: ABOUTME ✓、Feature #122 ✓ — **已完善，无需修改**
+- [x] `components/portfolio/PortfolioMonthlyHeatmap.tsx`: ABOUTME ✓、Feature #122 ✓ — **已完善，无需修改**
+- [x] `components/portfolio/BuyModal.tsx`: ABOUTME ✓、Feature #123 ✓ — **已完善，无需修改**
+- [x] `components/portfolio/SellModal.tsx`: ABOUTME ✓、Feature #123 ✓ — **已完善，无需修改**
+- [x] `components/AppLayout.tsx`: → **已补充** ABOUTME 注释
+- [x] `App.tsx`: ABOUTME ✓ — **已完善，无需修改**
+- [x] `e2e/portfolio.spec.ts`: ABOUTME ✓、Feature #125 ✓、辅助函数 JSDoc ✓ — **已完善，无需修改**
 
 ## 项目级文档
-- [x] `docs/backtest.md`: 新增「历史数据迁移」章节
-  - 迁移脚本用法（默认目录和 `--dir` 参数）
-  - 迁移逻辑说明（`result_id`、`start_date`/`end_date`、`equity_curve` 的补充规则）
-  - 防御性兼容说明（即使不执行迁移，后端也能自动兼容旧格式）
-- [x] `docs/index.md`: 在项目结构树中追加 `scripts/` 目录和 `.github/workflows/` 目录
+- [x] `docs/index.md`: **已更新** — 在项目结构树中添加 `web/` 模块完整目录（backend routers/services/schemas + frontend pages/components/api/types/e2e）
 - [ ] `README.md`: 项目根目录无此文件，跳过
 - [ ] `CHANGELOG.md`: 项目无此文件，跳过
 
 ## 本轮文档变更摘要
 
-本轮共涉及 17 个文件（Iteration 21 实现 + 补充提交），文档工作如下：
+本轮共涉及 22 个文件（Iteration 22: Portfolio 持仓管理模块 #116-#125），文档工作如下：
 
-1. **代码级文档审查**：所有 4 个 Python 文件和 11 个 TypeScript E2E 文件在实现时已包含完善的 ABOUTME 注释、docstring/JSDoc、类型注解，无需额外补充
-2. **CI 配置注释**：为 `.github/workflows/test.yml` 添加了工作流概述、Job 分隔标题和关键步骤注释，提升可读性
+1. **代码级文档审查**：所有 4 个 Python 文件和 14 个 TypeScript 文件在实现时已包含完善的 ABOUTME 注释、docstring/JSDoc、Feature 标注和类型注解
+2. **文档补充**：
+   - `types/portfolio.ts`: 为 11 个 interface/type 添加 JSDoc 描述注释 + Feature 标注
+   - `AppLayout.tsx`: 添加 ABOUTME 注释（修改文件之前缺失）
 3. **项目文档更新**：
-   - `docs/backtest.md` 新增「历史数据迁移」章节（#114 迁移脚本用法和规则）
-   - `docs/index.md` 在项目结构树中补充 `scripts/` 和 `.github/workflows/` 目录
+   - `docs/index.md`: 在项目结构树中新增 `web/` 模块完整目录树，包含后端路由/服务/Schema 和前端页面/组件/API/类型/E2E 的文件映射
 
 ## 备注
-- Iteration 21 的代码实现质量较高，所有新增文件在创建时已包含完整的文档注释
-- NFR E2E 测试文件（#126-#142）属于验证性测试，不需要在用户文档中单独记录
-- CI 工作流是本轮关键的基础设施变更，添加注释帮助后续维护者理解 Job 依赖关系
-- `backtest-persist.spec.ts` (#130) 为补充提交，文档已完善（ABOUTME + JSDoc）
-- `docs/backtest.md` 中 #130 localStorage 持久化的用户文档已在上一轮 docs 提交中覆盖
+- Iteration 22 的代码实现质量很高，所有 18 个新建文件在创建时已包含完整的文档注释（ABOUTME + docstring/JSDoc + Feature 标注）
+- 仅有 2 个文件需要文档补充：`types/portfolio.ts`（添加 JSDoc）和 `AppLayout.tsx`（添加 ABOUTME）
+- `docs/index.md` 之前没有 Web 模块的结构信息，本轮补充了完整的 `web/` 目录树
+- 项目没有 README.md 和 CHANGELOG.md，因此跳过这两项

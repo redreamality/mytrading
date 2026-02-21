@@ -94,6 +94,34 @@ scripts/
 
 .github/workflows/
 └── test.yml          # CI: 后端测试 + 前端构建 + E2E 测试
+
+web/
+├── backend/
+│   ├── main.py              # FastAPI 应用入口
+│   ├── routers/             # API 路由
+│   │   ├── dashboard.py     # 仪表板 API
+│   │   ├── selection.py     # 选股 API
+│   │   ├── backtest.py      # 回测 API
+│   │   ├── portfolio.py     # 持仓管理 API (#116-#118)
+│   │   ├── strategy.py      # 策略配置 API
+│   │   ├── data.py          # 数据同步 API
+│   │   └── kline.py         # K 线 API
+│   ├── services/            # 业务逻辑服务
+│   │   └── portfolio_service.py  # 持仓存储与盈亏计算
+│   └── schemas/             # Pydantic 数据模型
+│       └── portfolio.py     # 持仓/交易/分析 Schema
+└── frontend/
+    ├── src/
+    │   ├── pages/           # 页面组件
+    │   │   └── PortfolioPage.tsx  # 持仓管理主页面 (#119)
+    │   ├── components/
+    │   │   └── portfolio/   # 持仓管理子组件 (#120-#124)
+    │   ├── api/             # API 调用封装
+    │   │   └── portfolio.ts
+    │   └── types/           # TypeScript 类型定义
+    │       └── portfolio.ts
+    └── e2e/                 # E2E 测试
+        └── portfolio.spec.ts  # 持仓管理 E2E (#125)
 ```
 
 ## 策略一览

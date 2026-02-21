@@ -1,3 +1,4 @@
+// ABOUTME: 应用全局布局组件，包含侧边栏导航菜单、顶部标题栏和内容区域。
 import { Layout, Menu } from 'antd'
 import {
   DashboardOutlined,
