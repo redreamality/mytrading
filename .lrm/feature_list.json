@@ -1960,7 +1960,7 @@
       "Step 5: 验证 equity_curve 长度 >= 1 且首日 equity 等于初始资金",
       "Step 6: 验证 equity_curve 日期序列按时间升序排列"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       49
     ]
@@ -1979,7 +1979,7 @@
       "Step 5: 验证不存在嵌套的 period.start / period.end 结构，或即使存在也同时有扁平字段",
       "Step 6: 验证 GET /api/backtest/{id} 返回的响应也包含扁平化的 start_date 和 end_date"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       49
     ]
@@ -1997,7 +1997,7 @@
       "Step 4: 执行第二次回测，验证第二个 JSON 的 result_id 与第一个不同",
       "Step 5: 验证 GET /api/backtest/{id} 返回的响应包含 result_id 字段"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       49
     ]
@@ -2015,7 +2015,7 @@
       "Step 4: 验证权益曲线区域显示「暂无权益曲线数据」或类似占位提示",
       "Step 5: 模拟 equity_curve 为空数组 []，验证同样显示占位提示而非崩溃"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       63
     ]
@@ -2033,7 +2033,7 @@
       "Step 4: 验证回撤曲线区域显示「暂无回撤数据」或类似占位提示",
       "Step 5: 验证其他组件（绩效指标卡片、交易明细表）仍正常渲染"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       64
     ]
@@ -2051,7 +2051,7 @@
       "Step 4: 验证前端也能正确解析并显示日期范围，不抛出 TypeError",
       "Step 5: 验证 TypeScript 类型定义兼容两种格式"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       62
     ]
@@ -2068,7 +2068,7 @@
       "Step 3: 调用 GET /api/backtest/{id} 读取旧文件，验证后端对缺失字段有兜底处理（equity_curve 返回空数组或从 trades 重算，日期字段自动扁平化，result_id 自动生成）",
       "Step 4: 验证前端 /backtest/result/:id 页面能正常渲染旧格式结果（降级展示，不崩溃）"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       56,
       108,
@@ -2089,7 +2089,7 @@
       "Step 4: mock result_id 缺失，验证页面不崩溃",
       "Step 5: 验证以上所有场景中浏览器控制台无未捕获的 JS 错误"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       111,
       112,
@@ -2323,7 +2323,7 @@
       "Step 3: 验证自动调用系统默认浏览器打开 http://127.0.0.1:18066",
       "Step 4: 验证浏览器中页面正常加载"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       1
     ]
@@ -2340,7 +2340,7 @@
       "Step 3: 验证页面完全加载时间 < 5 秒（含实时扫描生成缓存）",
       "Step 4: 验证所有概览信息正确展示"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       10,
       16
@@ -2358,7 +2358,7 @@
       "Step 3: 验证响应 message 包含「所选日期范围内无可用交易数据」",
       "Step 4: 验证前端表单显示对应错误提示"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       49
     ]
@@ -2376,7 +2376,7 @@
       "Step 4: 验证事件包含 error 字段且为用户可读的中文描述",
       "Step 5: 验证前端显示错误信息而非原始异常堆栈"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       50
     ]
@@ -2395,7 +2395,7 @@
       "Step 5: 验证页面自动恢复 SSE 连接并显示回测进度",
       "Step 6: 回测完成后验证 localStorage 中的 task_id 被清除"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       50,
       51
@@ -2413,7 +2413,7 @@
       "Step 3: 验证跳转到该回测的详细结果展示页",
       "Step 4: 验证结果页显示完整的绩效指标、权益曲线等信息"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       56,
       62
@@ -2431,7 +2431,7 @@
       "Step 3: 验证其他月份无数据或显示为灰色/空白",
       "Step 4: 验证热力图不报错且布局正常"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       65
     ]
@@ -2448,7 +2448,7 @@
       "Step 3: 刷新策略配置页面",
       "Step 4: 验证页面显示的内容为外部修改后的最新值"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       75
     ]
@@ -2466,7 +2466,7 @@
       "Step 4: 验证损坏的数据类型显示错误状态或「数据异常」",
       "Step 5: 验证其他正常数据类型的统计信息正确显示"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       82,
       83
@@ -2485,7 +2485,7 @@
       "Step 4: 验证 workflow 包含 pnpm exec playwright test 步骤",
       "Step 5: 验证 workflow 在 push/PR 事件触发"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       99
     ]
@@ -2502,7 +2502,7 @@
       "Step 3: 验证结果列表（表格）渲染时间 < 2 秒",
       "Step 4: 验证此时间不包含 K 线图按需加载时间"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       34
     ]
@@ -2519,7 +2519,7 @@
       "Step 3: 验证权益曲线图、回撤曲线图、热力图全部渲染完成时间 < 3 秒",
       "Step 4: 验证图表交互元素（缩放、hover）可用"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       62,
       63,
@@ -2539,7 +2539,7 @@
       "Step 3: 进行鼠标滚轮缩放操作，验证图表响应延迟 < 100ms",
       "Step 4: 进行拖拽平移操作，验证图表跟随延迟 < 100ms"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       37
     ]
@@ -2556,7 +2556,7 @@
       "Step 3: 从同一机器的 localhost 访问验证可达",
       "Step 4: 验证服务不可通过局域网 IP 从其他设备访问"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       1
     ]
@@ -2573,7 +2573,7 @@
       "Step 3: 验证所有文件读写 API 的路径参数均有白名单校验",
       "Step 4: 验证策略配置保存仅写入 configs/strategies.json"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       1
     ]
@@ -2591,7 +2591,7 @@
       "Step 4: 触发一个错误，验证错误提示为中文描述",
       "Step 5: 验证导航菜单项全部为中文（仪表板、选股、回测、策略配置、数据管理）"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       1
     ]
@@ -2608,7 +2608,7 @@
       "Step 3: 验证无任何外部 CDN 引用（如 unpkg、cdnjs、jsdelivr 等）",
       "Step 4: 断开网络后启动服务，验证页面完整加载（所有资源本地可用）"
     ],
-    "passes": false,
+    "passes": true,
     "depends_on": [
       7
     ]
