@@ -336,3 +336,9 @@ Progress: 117/142 (82.4%)
   - #124: Portfolio 页面样式 (2 E2E: 汇总卡片布局/盈亏颜色编码)
   - #125: Portfolio E2E 测试覆盖 (17/17 全部通过)
 - Changed files: web/frontend/src/components/AppLayout.tsx, web/frontend/src/types/portfolio.ts, web/frontend/e2e/portfolio.spec.ts, web/backend/routers/portfolio.py, web/backend/services/portfolio_service.py, web/backend/schemas/portfolio.py, web/backend/tests/test_portfolio.py, docs/index.md
+
+=== Iteration 21: PASS ===
+Features: 回归验证（路径安全加固：web/backend/main.py + test_path_security.py）
+Build: ✓ (2517.62KB bundle, 23.22s)  Tests: 377/377 (tests/: 141, web/backend/tests/: 236)  E2E: 14/14  Regressions: None (11/11 回归通过: dashboard-api 5, navigation 6)
+Progress: 117/142 (82.4%) — 无新功能标记（本轮为路径安全加固回归验证）
+- Changed files: web/backend/main.py, web/backend/tests/test_path_security.py, .lrm/doc_report.md

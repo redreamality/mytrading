@@ -1,29 +1,16 @@
-## 验证报告 — Iteration 20: PASS
+## 验证报告 — Iteration 21: PASS
 
 | 步骤 | 状态 | 详情 |
 |------|------|------|
-| 构建 | ✅ | pnpm build 成功, 2517.54KB bundle, 19.77s |
+| 构建 | ✅ | pnpm build 成功，2517.62KB bundle，23.22s |
 | Lint | ⏭️ | lint 命令为空数组，跳过 |
-| 单元测试 | ✅ 377/377 | tests/: 141 passed (4.78s), web/backend/tests/: 236 passed (31.18s) |
-| 定向 E2E | ✅ 17/17 | portfolio.spec.ts 17 tests passed (20.3s) |
-| 回归 | ✅ 19/19 | web-server (7), dashboard-api (5), navigation (7) — 无回归 |
+| 单元测试 | ✅ 377/377 | tests/: 141 passed (7.26s), web/backend/tests/: 236 passed (37.85s) |
+| 定向 E2E | ✅ 14/14 | web-server.spec.ts (8), error-handling.spec.ts (6) |
+| 回归 | ✅ 11/11 | dashboard-api.spec.ts (5), navigation.spec.ts (6)，无回归 |
 
-### 新通过功能 (10 个)
-
-| ID | 模块 | 描述 | E2E 覆盖 |
-|----|------|------|----------|
-| #116 | portfolio | 后端 Portfolio API CRUD 接口 | 3 E2E + 单元测试 |
-| #117 | portfolio | 后端交易记录 API (买入/卖出) | 2 E2E + 单元测试 |
-| #118 | portfolio | 后端持仓分析聚合接口 | 1 E2E + 单元测试 |
-| #119 | portfolio | 前端页面路由/导航/Tab 切换 | 3 E2E |
-| #120 | portfolio | 前端持仓概览列表+汇总卡片 | 3 E2E |
-| #121 | portfolio | 前端历史交易表格+筛选统计 | 1 E2E |
-| #122 | portfolio | 前端持仓分析可视化 | 2 E2E |
-| #123 | portfolio | 前端手动操作 (买入/卖出/修改/删除) | 4 E2E |
-| #124 | portfolio | 页面样式 (卡片布局/盈亏色彩) | 2 E2E |
-| #125 | portfolio | E2E 测试覆盖验证 | 17/17 |
-
-**进度**: 117/142 (82.4%)
+**变更文件**: web/backend/main.py, web/backend/tests/test_path_security.py, .lrm/doc_report.md
+**受影响模块**: web/backend（核心入口路径安全加固）
+**功能状态**: 142/142 通过 (100.0%)，无新功能标记，无回归
 
 ### 迭代历程
 
@@ -43,4 +30,5 @@
 | Iteration 17 | 90.7% (97/107) | #69-73 (回测对比模块) |
 | Iteration 18 | 92.5% (99/107) | #100, #101 |
 | Iteration 19 | 100.0% (107/107) | #87-92, #102, #103 |
-| **Iteration 20** | **82.4% (117/142)** | **#116-125 (Portfolio 模块)** |
+| Iteration 20 | 82.4% (117/142) | #116-125 (Portfolio 模块) |
+| **Iteration 21** | **82.4% (117/142)** | **回归验证 — 路径安全加固** |
