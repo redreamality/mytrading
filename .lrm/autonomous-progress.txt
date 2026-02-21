@@ -319,3 +319,20 @@ Progress: 107/107 (100.0%) 🎉 全部功能验证通过！
   - #103: 回测结果对比 E2E (backtest-compare.spec.ts 9/9)
 - Features remaining (passes: false): None — 全部 107 个功能验证通过！
 - Changed files: .lrm/{doc_report.md, implementation_plan.md}, README.md, docs/backtest.md, web/frontend/e2e/backtest-compare.spec.ts
+
+=== Iteration 20: PASS ===
+Features: #116, #117, #118, #119, #120, #121, #122, #123, #124, #125
+Build: ✓ (2517.54KB bundle, 19.77s)  Tests: 377/377 (tests/: 141, web/backend/tests/: 236)  E2E: 17/17 (portfolio.spec.ts)  Regressions: None (19/19 回归通过: web-server 7, dashboard-api 5, navigation 7)
+Progress: 117/142 (82.4%)
+- Features marked PASS (new):
+  - #116: 后端 /api/portfolio 路由组 CRUD 接口 (3 E2E: portfolio.spec.ts API 端点 + 单元测试)
+  - #117: 后端交易记录 API：买入/卖出操作 (2 E2E: 卖出计算盈亏 + 历史移入)
+  - #118: 后端持仓分析聚合接口 (1 E2E: analysis API 验证 + 单元测试)
+  - #119: 前端 PortfolioPage 路由/导航/Tab 切换 (3 E2E: 路由加载/导航入口/子Tab切换)
+  - #120: 前端持仓概览：持仓列表+汇总卡片 (3 E2E: 空持仓/买入更新/字段计算)
+  - #121: 前端历史交易表格+筛选统计 (1 E2E: 历史交易筛选和统计)
+  - #122: 前端持仓分析可视化 (2 E2E: 空持仓占位/图表渲染)
+  - #123: 前端手动操作：买入/卖出/修改/删除 (4 E2E: 买入/修改/删除/卖出操作)
+  - #124: Portfolio 页面样式 (2 E2E: 汇总卡片布局/盈亏颜色编码)
+  - #125: Portfolio E2E 测试覆盖 (17/17 全部通过)
+- Changed files: web/frontend/src/components/AppLayout.tsx, web/frontend/src/types/portfolio.ts, web/frontend/e2e/portfolio.spec.ts, web/backend/routers/portfolio.py, web/backend/services/portfolio_service.py, web/backend/schemas/portfolio.py, web/backend/tests/test_portfolio.py, docs/index.md

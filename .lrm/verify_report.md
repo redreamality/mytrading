@@ -1,26 +1,29 @@
-## 验证报告 — Iteration 19: PASS 🎉
+## 验证报告 — Iteration 20: PASS
 
 | 步骤 | 状态 | 详情 |
 |------|------|------|
-| 构建 | ✅ | pnpm build 成功，2421.55KB bundle，13.59s |
+| 构建 | ✅ | pnpm build 成功, 2517.54KB bundle, 19.77s |
 | Lint | ⏭️ | lint 命令为空数组，跳过 |
-| 单元测试 | ✅ 327/327 | tests/: 141 passed (3.52s), web/backend/tests/: 186 passed (27.00s) |
-| 定向 E2E | ✅ 19/19 | backtest-compare (9), data-sync-progress (6), data-sync-cross-page (2), data-sync-flow (2) |
-| 回归 | ✅ 18/18 | data-management (9), backtest-compare (9) — 无回归 |
+| 单元测试 | ✅ 377/377 | tests/: 141 passed (4.78s), web/backend/tests/: 236 passed (31.18s) |
+| 定向 E2E | ✅ 17/17 | portfolio.spec.ts 17 tests passed (20.3s) |
+| 回归 | ✅ 19/19 | web-server (7), dashboard-api (5), navigation (7) — 无回归 |
 
-### 新通过功能 (8 个)
-| ID | 模块 | 描述 | E2E Spec |
+### 新通过功能 (10 个)
+
+| ID | 模块 | 描述 | E2E 覆盖 |
 |----|------|------|----------|
-| #87 | data-management | 数据同步期间界面显示实时进度 + 按钮禁用 | data-sync-progress.spec.ts (2) |
-| #88 | data-management | 同步完成后自动刷新数据状态卡片 | data-sync-progress.spec.ts (1) |
-| #89 | data-management | 同步期间选股/回测页面执行按钮禁用 | data-sync-cross-page.spec.ts (2) |
-| #90 | data-management | 同步期间用户可继续浏览其他页面 | data-sync-progress.spec.ts (1) |
-| #91 | data-management | 网络不可用时同步失败显示错误信息 | data-sync-progress.spec.ts (1) |
-| #92 | data-management | 关闭页面重新打开后恢复同步状态 | data-sync-progress.spec.ts (1) |
-| #102 | frontend-e2e | 完整同步流程 E2E | data-sync-flow.spec.ts (2) |
-| #103 | frontend-e2e | 回测结果对比 E2E | backtest-compare.spec.ts (9) |
+| #116 | portfolio | 后端 Portfolio API CRUD 接口 | 3 E2E + 单元测试 |
+| #117 | portfolio | 后端交易记录 API (买入/卖出) | 2 E2E + 单元测试 |
+| #118 | portfolio | 后端持仓分析聚合接口 | 1 E2E + 单元测试 |
+| #119 | portfolio | 前端页面路由/导航/Tab 切换 | 3 E2E |
+| #120 | portfolio | 前端持仓概览列表+汇总卡片 | 3 E2E |
+| #121 | portfolio | 前端历史交易表格+筛选统计 | 1 E2E |
+| #122 | portfolio | 前端持仓分析可视化 | 2 E2E |
+| #123 | portfolio | 前端手动操作 (买入/卖出/修改/删除) | 4 E2E |
+| #124 | portfolio | 页面样式 (卡片布局/盈亏色彩) | 2 E2E |
+| #125 | portfolio | E2E 测试覆盖验证 | 17/17 |
 
-**进度**: 107/107 (100.0%) — 全部功能验证通过！🎉
+**进度**: 117/142 (82.4%)
 
 ### 迭代历程
 
@@ -38,5 +41,6 @@
 | Iteration 15 | 52.3% (56/107) | 回归验证 — 核心模块优化 |
 | Iteration 16 | 52.3% (56/107) | 回归验证 — 文档+核心模块变更 |
 | Iteration 17 | 90.7% (97/107) | #69-73 (回测对比模块) |
-| Iteration 18 | 92.5% (99/107) | #100, #101 (回测流程E2E + 策略持久化E2E) |
-| **Iteration 19** | **100.0% (107/107)** | **#87-92, #102, #103 (数据同步UI + E2E)** |
+| Iteration 18 | 92.5% (99/107) | #100, #101 |
+| Iteration 19 | 100.0% (107/107) | #87-92, #102, #103 |
+| **Iteration 20** | **82.4% (117/142)** | **#116-125 (Portfolio 模块)** |
