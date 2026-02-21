@@ -6,12 +6,13 @@ test.describe('Feature #141: 全中文界面', () => {
     await page.goto('/dashboard')
     await page.waitForLoadState('networkidle')
 
-    // 验证侧边栏菜单项为中文
-    await expect(page.getByText('仪表板')).toBeVisible()
-    await expect(page.getByText('选股')).toBeVisible()
-    await expect(page.getByText('回测')).toBeVisible()
-    await expect(page.getByText('策略配置')).toBeVisible()
-    await expect(page.getByText('数据管理')).toBeVisible()
+    // 验证侧边栏菜单项为中文（使用 role 定位菜单项，避免与页面标题冲突）
+    const menu = page.getByRole('menu')
+    await expect(menu.getByText('仪表板')).toBeVisible()
+    await expect(menu.getByText('选股')).toBeVisible()
+    await expect(menu.getByText('回测')).toBeVisible()
+    await expect(menu.getByText('策略配置')).toBeVisible()
+    await expect(menu.getByText('数据管理')).toBeVisible()
   })
 
   test('HTML lang 属性为 zh-CN', async ({ page }) => {
@@ -24,8 +25,8 @@ test.describe('Feature #141: 全中文界面', () => {
     await page.goto('/dashboard')
     await page.waitForLoadState('networkidle')
 
-    // Header 中应显示中文页面名称
-    await expect(page.getByText('仪表板')).toBeVisible()
+    // Header 中应显示中文页面名称（使用 banner role 定位 header）
+    await expect(page.getByRole('banner')).toContainText('仪表板')
   })
 
   test('回测页面标签为中文', async ({ page }) => {
@@ -71,8 +72,8 @@ test.describe('Feature #141: 全中文界面', () => {
     await page.goto('/strategy-config')
     await page.waitForLoadState('networkidle')
 
-    // Header 中显示 "策略配置"
-    await expect(page.getByText('策略配置')).toBeVisible()
+    // Header 中显示 "策略配置"（使用 banner role 定位 header，避免与菜单冲突）
+    await expect(page.getByRole('banner')).toContainText('策略配置')
   })
 
   test('数据管理页面为中文', async ({ page }) => {
@@ -102,6 +103,7 @@ test.describe('Feature #141: 全中文界面', () => {
     await page.goto('/data-management')
     await page.waitForLoadState('networkidle')
 
-    await expect(page.getByText('数据管理')).toBeVisible()
+    // Header 中显示 "数据管理"（使用 banner role 定位 header，避免与菜单和标题冲突）
+    await expect(page.getByRole('banner')).toContainText('数据管理')
   })
 })

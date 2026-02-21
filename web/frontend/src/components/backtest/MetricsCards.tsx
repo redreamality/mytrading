@@ -29,16 +29,17 @@ const METRIC_CONFIGS: MetricConfig[] = [
   { key: 'profit_factor', label: '盈亏比', format: 'num', colored: true },
 ]
 
-/** 格式化指标值。 */
-function formatValue(value: number, format: string): string {
+/** 格式化指标值，null/undefined 时显示 "--"。 */
+function formatValue(value: number | null | undefined, format: string): string {
+  if (value == null) return '--'
   if (format === 'pct') return `${(value * 100).toFixed(2)}%`
   if (format === 'int') return String(Math.round(value))
   return value.toFixed(2)
 }
 
-/** 获取指标颜色。 */
-function getColor(value: number, colored: boolean, invertColor?: boolean): string | undefined {
-  if (!colored) return undefined
+/** 获取指标颜色，null 时不着色。 */
+function getColor(value: number | null | undefined, colored: boolean, invertColor?: boolean): string | undefined {
+  if (!colored || value == null) return undefined
   const effectiveValue = invertColor ? -value : value
   if (effectiveValue > 0) return '#52c41a'
   if (effectiveValue < 0) return '#ff4d4f'
@@ -60,6 +61,7 @@ function MetricsCards({ metrics }: MetricsCardsProps) {
   }
 
   return (
+    <div data-testid="metrics-cards">
     <div
       data-testid="metrics-grid"
       style={{
@@ -91,6 +93,7 @@ function MetricsCards({ metrics }: MetricsCardsProps) {
           </Card>
         )
       })}
+    </div>
     </div>
   )
 }
