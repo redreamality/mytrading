@@ -1,104 +1,74 @@
 {
-  "plan_name": "Iteration 22 — Portfolio 持仓管理模块 (#116-#125)",
-  "target_features": [116, 117, 118, 119, 120, 121, 122, 123, 124, 125],
+  "plan_name": "Iteration 23：最终收官 — 剩余 25 个功能验证 (#108-#115, #126-#142)",
+  "target_features": [108, 109, 110, 111, 112, 113, 114, 115, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142],
   "steps": [
     {
       "step": 1,
-      "description": "后端数据层：Portfolio 存储服务（JSON 文件持久化，实盘/模拟分开存储，持仓 CRUD）",
-      "files": [
-        "web/backend/services/portfolio_service.py",
-        "web/backend/schemas/portfolio.py"
-      ]
+      "description": "环境验证和构建检查：pnpm build + pytest 全部通过",
+      "files": ["web/frontend/package.json", "pyproject.toml"]
     },
     {
       "step": 2,
-      "description": "后端路由：Portfolio API 端点（CRUD + 买卖 + 分析聚合）",
+      "description": "Batch A — backtest-result 模块 E2E 验证 (#108-#115, #132)：运行 backtest-result-robust.spec.ts 验证后端字段格式和前端容错渲染",
       "files": [
-        "web/backend/routers/portfolio.py",
-        "web/backend/main.py"
+        "web/frontend/e2e/backtest-result-robust.spec.ts",
+        "web/frontend/e2e/backtest-save.spec.ts",
+        "web/backend/services/backtest_service.py",
+        "web/frontend/src/pages/BacktestResultPage.tsx",
+        "web/frontend/src/components/backtest/EquityCurveChart.tsx",
+        "web/frontend/src/components/backtest/DrawdownChart.tsx",
+        "web/frontend/src/components/backtest/MonthlyHeatmap.tsx"
       ]
     },
     {
       "step": 3,
-      "description": "后端单元测试：CRUD、交易记录盈亏计算、持仓分析聚合（~25 个测试）",
+      "description": "Batch B — 回测增强 E2E 验证 (#128-#131)：运行 backtest-edge-cases.spec.ts 和 backtest-persist.spec.ts 验证异常处理、localStorage 持久化和历史跳转",
       "files": [
-        "web/backend/tests/test_portfolio.py"
+        "web/frontend/e2e/backtest-edge-cases.spec.ts",
+        "web/frontend/e2e/backtest-persist.spec.ts",
+        "web/backend/services/backtest_service.py",
+        "web/frontend/src/pages/BacktestPage.tsx"
       ]
     },
     {
       "step": 4,
-      "description": "前端路由注册 + 侧边栏导航入口 + PortfolioPage 页面框架（实盘/模拟 Tab）",
+      "description": "跨模块功能 E2E 验证 (#126, #127, #133, #134)：web-server、dashboard 性能、策略刷新、数据损坏容错",
       "files": [
-        "web/frontend/src/App.tsx",
-        "web/frontend/src/components/AppLayout.tsx",
-        "web/frontend/src/pages/PortfolioPage.tsx",
-        "web/frontend/src/types/portfolio.ts",
-        "web/frontend/src/api/portfolio.ts"
+        "web/frontend/e2e/web-server.spec.ts",
+        "web/frontend/e2e/dashboard-ui.spec.ts",
+        "web/frontend/e2e/strategy-refresh.spec.ts",
+        "web/frontend/e2e/data-corruption.spec.ts",
+        "web/backend/services/data_service.py",
+        "web/backend/services/dashboard_service.py",
+        "web/backend/services/strategy_service.py"
       ]
     },
     {
       "step": 5,
-      "description": "前端持仓概览组件：汇总卡片（总资产/总盈亏/可用资金）+ 持仓列表表格",
+      "description": "NFR 测试验证 (#135-#142)：性能（选股<2s、回测<3s、K线<100ms）、安全（127.0.0.1、路径限制）、可用性（全中文）、兼容性（离线可用）",
       "files": [
-        "web/frontend/src/components/portfolio/PortfolioSummaryCards.tsx",
-        "web/frontend/src/components/portfolio/HoldingsTable.tsx"
+        "web/frontend/e2e/selection-perf.spec.ts",
+        "web/frontend/e2e/backtest-perf.spec.ts",
+        "web/frontend/e2e/kline-perf.spec.ts",
+        "web/frontend/e2e/i18n-chinese.spec.ts",
+        "web/frontend/e2e/offline-build.spec.ts",
+        ".github/workflows/test.yml",
+        "web/backend/main.py",
+        "src/mytrading/cli_main.py"
       ]
     },
     {
       "step": 6,
-      "description": "前端历史交易表格：排序/筛选/统计汇总",
-      "files": [
-        "web/frontend/src/components/portfolio/TradeHistoryTable.tsx"
-      ]
-    },
-    {
-      "step": 7,
-      "description": "前端持仓分析可视化：仓位分布饼图、行业分布饼图、权益曲线、回撤曲线、月度热力图",
-      "files": [
-        "web/frontend/src/components/portfolio/PositionPieChart.tsx",
-        "web/frontend/src/components/portfolio/IndustryPieChart.tsx",
-        "web/frontend/src/components/portfolio/PortfolioEquityCurve.tsx",
-        "web/frontend/src/components/portfolio/PortfolioDrawdown.tsx",
-        "web/frontend/src/components/portfolio/PortfolioMonthlyHeatmap.tsx"
-      ]
-    },
-    {
-      "step": 8,
-      "description": "前端手动操作：买入弹窗 + 卖出弹窗（含盈亏预览）",
-      "files": [
-        "web/frontend/src/components/portfolio/BuyModal.tsx",
-        "web/frontend/src/components/portfolio/SellModal.tsx"
-      ]
-    },
-    {
-      "step": 9,
-      "description": "样式调整：汇总卡片网格布局、盈亏色彩主题、响应式布局、Tab 动画",
-      "files": [
-        "web/frontend/src/pages/PortfolioPage.tsx",
-        "web/frontend/src/components/portfolio/PortfolioSummaryCards.tsx",
-        "web/frontend/src/components/portfolio/HoldingsTable.tsx"
-      ]
-    },
-    {
-      "step": 10,
-      "description": "E2E 测试：路由/导航/Tab切换/CRUD操作/历史交易/分析图表/样式验证（~15 个测试）",
-      "files": [
-        "web/frontend/e2e/portfolio.spec.ts"
-      ]
-    },
-    {
-      "step": 11,
-      "description": "回归测试：验证导航/服务器/仪表板/选股/回测功能无破坏",
-      "files": []
+      "description": "全量回归测试：运行全部 Playwright 测试确保 117 个已通过功能无回归",
+      "files": ["web/frontend/e2e/"]
     }
   ],
-  "test_strategy": "TDD 模式：先写后端单元测试（~25个）→ 实现后端 → 先写 E2E 框架 → 实现前端 → 全量回归。后端使用 tmp_path 隔离，E2E 使用 API Mock + 真实服务器混合测试。",
+  "test_strategy": "本轮所有测试文件已存在，按依赖链顺序分批运行：先 backtest-result (Batch A)，再 backtest-edge/persist (Batch B)，再跨模块测试，最后 NFR 测试和全量回归。重点关注 #114/#115 的阻塞解除顺序。",
   "tech_decisions": [
-    "数据存储使用 JSON 文件（output/portfolio/live/ 和 sim/ 分开），与项目已有存储模式一致",
-    "前端图表统一使用 ECharts（与 K 线图组件一致）",
-    "使用 Ant Design Segmented 组件实现实盘/模拟 Tab 切换",
-    "卖出盈亏计算简化版：不计手续费（gross_pnl = net_pnl），与手动记录场景匹配",
-    "买入已有股票时采用加权平均买入价合并持仓",
-    "Portfolio API 通过 query parameter mode=live|sim 区分模式，所有端点共用"
+    "不新建文件：所有代码和 E2E 测试已存在，本轮只做修复和验证",
+    "分批按依赖链运行测试：#108-#113 → #114 → #115 依序解除阻塞",
+    "#140 路径安全：如现有测试不足，需在后端添加路径校验中间件",
+    "#135 CI 验证：检查 test.yml 文件内容而非运行 CI",
+    "并发超时处理：选股 API ~140s 为已知非功能缺陷，单独重跑确认"
   ]
 }

@@ -1,786 +1,247 @@
-# Iteration 22 实施计划：Portfolio 持仓管理模块 (#116-#125)
+# Iteration 23 实施计划：剩余全部 25 个功能验证 (#108-#115, #126-#142)
 
 ## 概述
 
-本轮实现 Portfolio 持仓管理模块的全部 10 个功能，包括后端 CRUD API、交易记录、持仓分析聚合，以及前端页面（持仓概览、历史交易、分析可视化、手动操作）和样式。
+本轮为**最终收官迭代**，目标是将剩余 25 个功能全部标记为通过。
 
-**目标功能**：#116, #117, #118, #119, #120, #121, #122, #123, #124, #125
+经侦察确认：所有 25 个功能的**代码实现**和**E2E 测试**均已存在，但尚未通过 Verifier 验证。本轮工作核心是运行测试、修复失败项、确保全部通过。
 
-**进度预期**：107/142 → 117/142 (75% → 82.4%)
+**当前进度**：117/142 (82.4%)
+**目标进度**：142/142 (100%) 🎯
 
 ---
 
 ## 功能清单
 
-| ID | 描述 | 依赖 | 类型 |
-|----|------|------|------|
-| #116 | 后端 /api/portfolio CRUD 接口（实盘/模拟分开存储） | #1 ✅ | 后端 |
-| #117 | 后端交易记录 API（买入/卖出/盈亏计算） | #116 | 后端 |
-| #118 | 后端持仓分析聚合接口（总资产/仓位/行业/曲线/热力图） | #116, #117 | 后端 |
-| #119 | 前端 PortfolioPage 路由 + 侧边栏 + Tab 切换（实盘/模拟） | #1 ✅, #7 ✅ | 前端 |
-| #120 | 前端持仓概览（表格 + 汇总卡片） | #118, #119 | 前端 |
-| #121 | 前端历史交易记录表格（排序/筛选/统计） | #117, #119 | 前端 |
-| #122 | 前端持仓分析可视化（饼图/曲线/热力图） | #118, #119 | 前端 |
-| #123 | 前端手动操作（添加/修改/删除/买卖记录） | #116, #117, #119 | 前端 |
-| #124 | Portfolio 页面样式（卡片/表格/图表/响应式） | #119, #120 | 样式 |
-| #125 | E2E 测试（路由/Tab/CRUD/图表） | #119-#123 | 测试 |
+### Batch A：backtest-result 模块 (#108-#115, #132) — 9 个功能
+
+| ID | 描述 | 依赖 | E2E 测试文件 | 代码状态 |
+|----|------|------|-------------|---------|
+| #108 | 后端 equity_curve 字段生成 | #49 ✅ | backtest-result-robust.spec.ts | ✅ 已实现 |
+| #109 | 扁平化日期字段 start_date/end_date | #49 ✅ | backtest-result-robust.spec.ts | ✅ 已实现 |
+| #110 | result_id 唯一标识 | #49 ✅ | backtest-result-robust.spec.ts | ✅ 已实现 |
+| #111 | EquityCurveChart 空数据不崩溃 | #63 ✅ | backtest-result-robust.spec.ts | ✅ 已实现 |
+| #112 | DrawdownChart 空数据不崩溃 | #64 ✅ | backtest-result-robust.spec.ts | ✅ 已实现 |
+| #113 | 结果页兼容两种日期格式 | #62 ✅ | backtest-result-robust.spec.ts | ✅ 已实现 |
+| #114 | 旧格式 JSON 迁移兼容 | #56 ✅, #108, #109, #110 | backtest-result-robust.spec.ts | ✅ 已实现 |
+| #115 | 结果详情页多条件不崩溃 | #111, #112, #113 | backtest-result-robust.spec.ts | ✅ 已实现 |
+| #132 | 单笔交易月度热力图 | #65 ✅ | backtest-result-robust.spec.ts | ✅ 已实现 |
+
+### Batch B：回测增强 + 跨模块 (#126-#131, #133-#142) — 16 个功能
+
+| ID | 模块 | 描述 | E2E 测试文件 | 代码状态 |
+|----|------|------|-------------|---------|
+| #126 | web-server | 自动打开浏览器 | web-server.spec.ts | ✅ 已实现 |
+| #127 | dashboard | 首次无缓存加载 < 5s | dashboard-ui.spec.ts | ✅ 已实现 |
+| #128 | backtest | 无交易数据返回 422 | backtest-edge-cases.spec.ts | ✅ 已实现 |
+| #129 | backtest | SSE 推送 failed 中文错误 | backtest-edge-cases.spec.ts | ✅ 已实现 |
+| #130 | backtest | localStorage 持久化 task_id | backtest-persist.spec.ts | ✅ 已实现 |
+| #131 | backtest-history | 历史记录点击跳转详情 | backtest-edge-cases.spec.ts | ✅ 已实现 |
+| #132 | backtest-result | 单笔交易热力图 | backtest-result-robust.spec.ts | ✅ 已实现 |
+| #133 | strategy-config | 外部修改后刷新加载 | strategy-refresh.spec.ts | ✅ 已实现 |
+| #134 | data-management | 损坏文件不影响其他类型 | data-corruption.spec.ts | ✅ 已实现 |
+| #135 | frontend-e2e | CI 包含前端+E2E | .github/workflows/test.yml | ✅ 已实现 |
+| #136 | nfr-performance | 选股结果展示 < 2s | selection-perf.spec.ts | ✅ 已实现 |
+| #137 | nfr-performance | 回测图表渲染 < 3s | backtest-perf.spec.ts | ✅ 已实现 |
+| #138 | nfr-performance | K线交互响应 < 100ms | kline-perf.spec.ts | ✅ 已实现 |
+| #139 | nfr-security | 仅监听 127.0.0.1 | web-server.spec.ts | ✅ 已实现 |
+| #140 | nfr-security | 文件操作目录限制 | web-server.spec.ts | 需确认 |
+| #141 | nfr-usability | 界面全中文 | i18n-chinese.spec.ts | ✅ 已实现 |
+| #142 | nfr-compatibility | 离线可用无CDN | offline-build.spec.ts | ✅ 已实现 |
 
 ---
 
-## Step 1: 后端数据层 — Portfolio 存储服务
+## 实施步骤
 
-### 文件：`web/backend/services/portfolio_service.py`（新建）
+### Step 1: 环境验证和构建检查
 
-Portfolio 数据存储在 `output/portfolio/` 目录下 JSON 文件，实盘和模拟分开：
+**目标**：确认构建通过、单元测试全部通过
 
-```
-output/portfolio/
-├── live/                   # 实盘模式
-│   ├── holdings.json       # 当前持仓列表
-│   ├── trades.json         # 已平仓交易记录
-│   └── config.json         # 组合配置（初始资金等）
-└── sim/                    # 模拟模式
-    ├── holdings.json
-    ├── trades.json
-    └── config.json
+```bash
+cd web/frontend && pnpm install && pnpm build
+uv run pytest tests/ -v
+uv run pytest web/backend/tests/ -v
 ```
 
-### 核心函数签名
+**文件**：无修改
 
-```python
-from __future__ import annotations
-from pathlib import Path
+### Step 2: 运行 Batch A E2E 测试 — backtest-result 模块
 
-OUTPUT_DIR = Path("output/portfolio")
+**目标**：验证 #108-#115, #132
 
-def _get_mode_dir(mode: str) -> Path:
-    """获取模式目录路径。mode: 'live' | 'sim'"""
-
-def _load_json(path: Path) -> list | dict:
-    """安全加载 JSON，不存在则返回空列表/字典"""
-
-def _save_json(path: Path, data: list | dict) -> None:
-    """原子写入 JSON"""
-
-# --- 配置 ---
-def get_portfolio_config(mode: str = "live") -> dict:
-    """获取组合配置。默认初始资金 100 万"""
-
-def update_portfolio_config(mode: str, config: dict) -> dict:
-    """更新组合配置"""
-
-# --- 持仓 CRUD (#116) ---
-def list_holdings(mode: str = "live") -> list[dict]:
-    """获取当前持仓列表，含计算字段（cost_basis, market_value, pnl 等）"""
-
-def get_holding(mode: str, code: str) -> dict | None:
-    """获取单个持仓"""
-
-def create_holding(mode: str, data: dict) -> dict:
-    """创建持仓记录（手动添加）。重复代码返回 409 错误"""
-
-def update_holding(mode: str, code: str, data: dict) -> dict:
-    """更新持仓记录（如现价、名称、行业）"""
-
-def delete_holding(mode: str, code: str) -> bool:
-    """删除持仓记录"""
-
-# --- 交易记录 (#117) ---
-def record_buy(mode: str, data: dict) -> dict:
-    """记录买入操作。若该股票已有持仓：追加持仓（加权平均买入价）"""
-
-def record_sell(mode: str, data: dict) -> dict:
-    """
-    记录卖出操作：
-    1. 验证持仓存在且股数充足
-    2. 计算盈亏：gross_pnl = (sell_price - buy_price) * shares
-    3. 计算收益率：return_pct = (sell_price - buy_price) / buy_price
-    4. 计算持仓天数：holding_days = (sell_date - buy_date).days
-    5. 全部卖出 → 删除持仓；部分卖出 → 减少股数
-    6. 归入 trades.json
-    """
-
-def list_trades(mode: str = "live") -> list[dict]:
-    """获取已平仓交易列表"""
-
-# --- 持仓分析 (#118) ---
-def get_portfolio_analysis(mode: str = "live") -> dict:
-    """
-    聚合分析返回：
-    - summary: 总资产/总盈亏/总盈亏率/可用资金/持仓数/总仓位比例
-    - holdings: 持仓列表（含仓位比例）
-    - position_distribution: [{name: "代码 名称", value: 市值}, ...]
-    - industry_distribution: [{name: "行业", value: 合计市值}, ...]
-    - equity_curve: 从 trades 和 holdings 推算权益变化
-    - drawdown_curve: 从 equity_curve 计算回撤
-    - monthly_returns: 从 trades 按月统计收益率
-    """
+**测试命令**：
+```bash
+cd web/frontend && pnpm exec playwright test backtest-result-robust.spec.ts backtest-save.spec.ts
 ```
 
-### 盈亏计算详细逻辑（#117）
+**关键验证点**：
+- backtest-result-robust.spec.ts 应覆盖 #108-#113, #115, #132 全部
+- 测试通过 API mock 验证后端字段格式
+- 测试通过 route mock 验证前端容错渲染
 
-```python
-def record_sell(mode, data):
-    holdings = _load_json(...)
-    holding = find_by_code(holdings, data["code"])
+**可能需要修复的文件**（如测试失败）：
+- `web/backend/services/backtest_service.py` — equity_curve 序列化、日期字段格式
+- `web/frontend/src/pages/BacktestResultPage.tsx` — 日期兼容逻辑
+- `web/frontend/src/components/backtest/EquityCurveChart.tsx` — 空数据处理
+- `web/frontend/src/components/backtest/DrawdownChart.tsx` — 空数据处理
+- `web/frontend/src/components/backtest/MonthlyHeatmap.tsx` — 单交易处理
 
-    # 验证
-    if not holding:
-        raise NotFoundError("持仓不存在")
-    if data["shares"] > holding["shares"]:
-        raise ValidationError("卖出股数超过持仓股数")
+### Step 3: 运行 Batch B E2E 测试 — 回测增强
 
-    # 计算盈亏
-    from datetime import datetime
-    buy_date = datetime.strptime(holding["buy_date"], "%Y-%m-%d").date()
-    sell_date = datetime.strptime(data["sell_date"], "%Y-%m-%d").date()
+**目标**：验证 #128, #129, #130, #131
 
-    gross_pnl = (data["sell_price"] - holding["buy_price"]) * data["shares"]
-    return_pct = (data["sell_price"] - holding["buy_price"]) / holding["buy_price"]
-    holding_days = (sell_date - buy_date).days
-
-    trade = {
-        "code": data["code"],
-        "name": holding.get("name", ""),
-        "buy_date": holding["buy_date"],
-        "sell_date": data["sell_date"],
-        "buy_price": holding["buy_price"],
-        "sell_price": data["sell_price"],
-        "shares": data["shares"],
-        "return_pct": round(return_pct, 6),
-        "holding_days": holding_days,
-        "exit_reason": data.get("exit_reason", ""),
-        "strategy_name": holding.get("strategy_name", ""),
-        "gross_pnl": round(gross_pnl, 2),
-        "net_pnl": round(gross_pnl, 2),  # 简化版，不计手续费
-    }
-
-    # 更新持仓
-    if data["shares"] == holding["shares"]:
-        holdings.remove(holding)  # 全部卖出
-    else:
-        holding["shares"] -= data["shares"]  # 部分卖出
-
-    # 保存
-    _save_json(holdings_path, holdings)
-    trades = _load_json(trades_path)
-    trades.append(trade)
-    _save_json(trades_path, trades)
-
-    return trade
+**测试命令**：
+```bash
+cd web/frontend && pnpm exec playwright test backtest-edge-cases.spec.ts backtest-persist.spec.ts
 ```
+
+**关键验证点**：
+- #128: 无交易数据 → API 返回 422
+- #129: 异常时 SSE → `{"status": "failed", "error": "中文错误信息"}`
+- #130: localStorage 存储/恢复 task_id
+- #131: 历史记录行点击 → 导航到 `/backtest/result/:id`
+
+**可能需要修复的文件**：
+- `web/backend/services/backtest_service.py` — 异常处理和 422 逻辑
+- `web/frontend/src/pages/BacktestPage.tsx` — localStorage 逻辑
+- `web/frontend/src/pages/BacktestResultPage.tsx` — 路由参数处理
+
+### Step 4: 运行跨模块功能测试
+
+**目标**：验证 #126, #127, #133, #134
+
+**测试命令**：
+```bash
+cd web/frontend && pnpm exec playwright test web-server.spec.ts dashboard-ui.spec.ts strategy-refresh.spec.ts data-corruption.spec.ts
+```
+
+**关键验证点**：
+- #126: 自动打开浏览器（E2E 环境使用 `--no-open` 间接验证）
+- #127: 仪表板无缓存加载 < 5s（性能测试）
+- #133: 策略 JSON 外部修改后刷新页面加载最新（每次从文件读取无缓存）
+- #134: 损坏的数据文件不影响其他类型正常展示（try-except 兜底）
+
+**可能需要修复的文件**：
+- `web/backend/services/data_service.py` — 损坏文件容错
+- `web/backend/services/dashboard_service.py` — 数据状态扫描容错
+
+### Step 5: 运行 NFR 测试（性能/安全/可用性/兼容性）
+
+**目标**：验证 #135-#142
+
+**测试命令**：
+```bash
+cd web/frontend && pnpm exec playwright test selection-perf.spec.ts backtest-perf.spec.ts kline-perf.spec.ts i18n-chinese.spec.ts offline-build.spec.ts
+```
+
+**关键验证点**：
+- #135: CI 工作流文件已存在且包含前端构建+E2E步骤（检查文件）
+- #136: 选股结果页面加载 < 2s
+- #137: 回测结果图表渲染 < 3s
+- #138: K线缩放/hover 响应 < 100ms
+- #139: 服务仅 127.0.0.1（已在 cli_main.py host="127.0.0.1"）
+- #140: 文件操作限制（需确认后端是否有路径校验中间件）
+- #141: 界面全中文（Ant Design zhCN + 自定义标签）
+- #142: 无 CDN 依赖（Vite 打包全本地）
+
+**可能需要修复的文件**：
+- `web/backend/main.py` — 路径安全中间件（#140 可能需要新增）
+- `.github/workflows/test.yml` — CI 配置确认
+
+### Step 6: 全量回归测试
+
+**目标**：确保已通过的 117 个功能无回归
+
+```bash
+cd web/frontend && pnpm exec playwright test
+```
+
+**已知风险**：
+- 选股 API 耗时 ~140s 可能导致并发测试超时（已知非功能缺陷）
+- 需要先终止可能占用 18066 端口的旧进程
 
 ---
 
-## Step 2: 后端 Schema 定义
-
-### 文件：`web/backend/schemas/portfolio.py`（新建）
-
-```python
-from __future__ import annotations
-from pydantic import BaseModel, Field
-
-# --- 配置 ---
-class PortfolioConfig(BaseModel):
-    initial_cash: float = 1000000.0
-    mode: str = "live"
-
-class PortfolioConfigUpdate(BaseModel):
-    initial_cash: float | None = None
-
-# --- 持仓 (#116) ---
-class HoldingCreate(BaseModel):
-    code: str = Field(..., description="股票代码")
-    name: str = Field(default="", description="股票名称")
-    buy_date: str = Field(..., description="买入日期 YYYY-MM-DD")
-    buy_price: float = Field(..., gt=0, description="买入价格")
-    shares: int = Field(..., gt=0, description="买入股数")
-    strategy_name: str = Field(default="", description="策略名称")
-    industry: str = Field(default="", description="行业")
-
-class HoldingUpdate(BaseModel):
-    current_price: float | None = None
-    name: str | None = None
-    industry: str | None = None
-
-class HoldingRecord(BaseModel):
-    code: str
-    name: str = ""
-    buy_date: str
-    buy_price: float
-    shares: int
-    current_price: float = 0.0
-    strategy_name: str = ""
-    industry: str = ""
-    created_at: str = ""
-    cost_basis: float = 0.0
-    market_value: float = 0.0
-    unrealized_pnl: float = 0.0
-    unrealized_pnl_pct: float = 0.0
-    position_ratio: float = 0.0
-
-# --- 交易记录 (#117) ---
-class BuyRequest(BaseModel):
-    code: str
-    name: str = ""
-    buy_date: str
-    buy_price: float = Field(..., gt=0)
-    shares: int = Field(..., gt=0)
-    strategy_name: str = ""
-    industry: str = ""
-
-class SellRequest(BaseModel):
-    code: str
-    sell_date: str
-    sell_price: float = Field(..., gt=0)
-    shares: int = Field(..., gt=0)
-    exit_reason: str = ""
-
-class ClosedTradeRecord(BaseModel):
-    code: str
-    name: str = ""
-    buy_date: str
-    sell_date: str
-    buy_price: float
-    sell_price: float
-    shares: int
-    return_pct: float
-    holding_days: int
-    exit_reason: str = ""
-    strategy_name: str = ""
-    gross_pnl: float = 0.0
-    net_pnl: float = 0.0
-
-# --- 持仓分析 (#118) ---
-class PortfolioSummary(BaseModel):
-    total_assets: float
-    total_market_value: float
-    available_cash: float
-    total_pnl: float
-    total_pnl_pct: float
-    position_count: int
-    total_position_ratio: float
-
-class DistributionItem(BaseModel):
-    name: str
-    value: float
-
-class MonthlyReturn(BaseModel):
-    month: str
-    return_pct: float
-
-class PortfolioAnalysis(BaseModel):
-    summary: PortfolioSummary
-    holdings: list[HoldingRecord]
-    position_distribution: list[DistributionItem]
-    industry_distribution: list[DistributionItem]
-    equity_curve: list[list]
-    drawdown_curve: list[list]
-    monthly_returns: list[MonthlyReturn]
-```
-
----
-
-## Step 3: 后端路由
-
-### 文件：`web/backend/routers/portfolio.py`（新建）
-
-```python
-router = APIRouter(prefix="/api/portfolio", tags=["portfolio"])
-
-# 持仓 CRUD (#116)
-GET  /api/portfolio/holdings?mode=live         → list_holdings
-GET  /api/portfolio/holdings/{code}?mode=live  → get_holding
-POST /api/portfolio/holdings?mode=live         → create_holding
-PUT  /api/portfolio/holdings/{code}?mode=live  → update_holding
-DEL  /api/portfolio/holdings/{code}?mode=live  → delete_holding
-
-# 交易记录 (#117)
-POST /api/portfolio/buy?mode=live              → record_buy
-POST /api/portfolio/sell?mode=live             → record_sell
-GET  /api/portfolio/trades?mode=live           → list_trades
-
-# 持仓分析 (#118)
-GET  /api/portfolio/analysis?mode=live         → get_analysis
-
-# 配置
-GET  /api/portfolio/config?mode=live           → get_config
-PUT  /api/portfolio/config?mode=live           → update_config
-```
-
-### 修改文件：`web/backend/main.py`
-
-在 backtest 路由注册下方（第 126 行之后）添加：
-
-```python
-# Feature 116-118: Portfolio API
-from web.backend.routers.portfolio import router as portfolio_router
-app.include_router(portfolio_router)
-```
-
----
-
-## Step 4: 后端单元测试
-
-### 文件：`web/backend/tests/test_portfolio.py`（新建）
-
-测试用例（~25 个），使用 `tmp_path` 隔离数据：
-
-```python
-# --- #116: CRUD ---
-test_create_holding()               # POST 创建持仓成功，返回 201
-test_create_holding_duplicate()     # 重复代码返回 409
-test_list_holdings_empty()          # 空列表返回 []
-test_list_holdings()                # 返回持仓列表含计算字段
-test_get_holding()                  # 返回单个持仓
-test_get_holding_not_found()        # 不存在返回 404
-test_update_holding()               # PUT 更新 current_price
-test_delete_holding()               # DELETE 删除成功
-test_mode_isolation()               # live/sim 数据隔离
-
-# --- #117: 交易记录 ---
-test_record_buy_new()               # 买入新股票创建持仓
-test_record_buy_existing()          # 买入已有股票追加（加权平均）
-test_record_sell_full()             # 全部卖出 → 删除持仓 + 生成交易记录
-test_record_sell_partial()          # 部分卖出 → 减少股数
-test_record_sell_no_holding()       # 无持仓卖出返回 404
-test_record_sell_exceed_shares()    # 超额卖出返回 422
-test_sell_pnl_calculation()         # 验证盈亏计算精度
-test_list_trades_empty()            # 空交易列表
-test_list_trades()                  # 返回交易记录列表
-
-# --- #118: 持仓分析 ---
-test_analysis_empty()               # 无持仓时 summary 显示初始资金
-test_analysis_summary()             # 总资产/总盈亏/可用资金正确
-test_analysis_position_distribution()  # 仓位分布数据
-test_analysis_industry_distribution()  # 行业分布数据
-test_analysis_monthly_returns()     # 月度收益统计
-```
-
----
-
-## Step 5: 前端页面路由 + 导航 (#119)
-
-### 修改文件：`web/frontend/src/components/AppLayout.tsx`
-
-添加导航项（在"回测"之后，"策略配置"之前）：
-
-```tsx
-import { WalletOutlined } from '@ant-design/icons'
-
-const menuItems = [
-  { key: '/dashboard', icon: <DashboardOutlined />, label: '仪表板' },
-  { key: '/selection', icon: <StockOutlined />, label: '选股' },
-  { key: '/backtest', icon: <LineChartOutlined />, label: '回测' },
-  { key: '/portfolio', icon: <WalletOutlined />, label: '持仓管理' },  // ← 新增
-  { key: '/strategy-config', icon: <SettingOutlined />, label: '策略配置' },
-  { key: '/data-management', icon: <DatabaseOutlined />, label: '数据管理' },
-]
-```
-
-### 修改文件：`web/frontend/src/App.tsx`
-
-添加路由（在 backtest 路由组之后）：
-
-```tsx
-import PortfolioPage from './pages/PortfolioPage'
-
-// Routes 中添加：
-<Route path="/portfolio" element={<PortfolioPage />} />
-```
-
----
-
-## Step 6: 前端类型定义
-
-### 文件：`web/frontend/src/types/portfolio.ts`（新建）
-
-```typescript
-export interface HoldingRecord {
-  code: string
-  name: string
-  buy_date: string
-  buy_price: number
-  shares: number
-  current_price: number
-  strategy_name: string
-  industry: string
-  created_at: string
-  cost_basis: number
-  market_value: number
-  unrealized_pnl: number
-  unrealized_pnl_pct: number
-  position_ratio: number
-}
-
-export interface ClosedTradeRecord {
-  code: string
-  name: string
-  buy_date: string
-  sell_date: string
-  buy_price: number
-  sell_price: number
-  shares: number
-  return_pct: number
-  holding_days: number
-  exit_reason: string
-  strategy_name: string
-  gross_pnl: number
-  net_pnl: number
-}
-
-export interface PortfolioSummary {
-  total_assets: number
-  total_market_value: number
-  available_cash: number
-  total_pnl: number
-  total_pnl_pct: number
-  position_count: number
-  total_position_ratio: number
-}
-
-export interface DistributionItem {
-  name: string
-  value: number
-}
-
-export interface MonthlyReturn {
-  month: string
-  return_pct: number
-}
-
-export interface PortfolioAnalysis {
-  summary: PortfolioSummary
-  holdings: HoldingRecord[]
-  position_distribution: DistributionItem[]
-  industry_distribution: DistributionItem[]
-  equity_curve: [string, number][]
-  drawdown_curve: [string, number][]
-  monthly_returns: MonthlyReturn[]
-}
-
-export type PortfolioMode = 'live' | 'sim'
-```
-
----
-
-## Step 7: 前端 API 层
-
-### 文件：`web/frontend/src/api/portfolio.ts`（新建）
-
-```typescript
-const BASE = '/api/portfolio'
-
-export async function fetchHoldings(mode: PortfolioMode = 'live'): Promise<HoldingRecord[]>
-export async function createHolding(mode: PortfolioMode, data: HoldingCreate): Promise<HoldingRecord>
-export async function updateHolding(mode: PortfolioMode, code: string, data: HoldingUpdate): Promise<HoldingRecord>
-export async function deleteHolding(mode: PortfolioMode, code: string): Promise<void>
-export async function recordBuy(mode: PortfolioMode, data: BuyRequest): Promise<HoldingRecord>
-export async function recordSell(mode: PortfolioMode, data: SellRequest): Promise<ClosedTradeRecord>
-export async function fetchTrades(mode: PortfolioMode = 'live'): Promise<ClosedTradeRecord[]>
-export async function fetchAnalysis(mode: PortfolioMode = 'live'): Promise<PortfolioAnalysis>
-```
-
----
-
-## Step 8: 前端 PortfolioPage 主页面 (#119)
-
-### 文件：`web/frontend/src/pages/PortfolioPage.tsx`（新建）
-
-页面结构：
-
-```tsx
-function PortfolioPage() {
-  const [mode, setMode] = useState<PortfolioMode>('live')
-  const [activeTab, setActiveTab] = useState('overview')
-  const [buyModalVisible, setBuyModalVisible] = useState(false)
-  const [sellModalVisible, setSellModalVisible] = useState(false)
-
-  // 数据加载
-  const { holdings, trades, analysis, loading, refresh } = usePortfolioData(mode)
-
-  return (
-    <div data-testid="portfolio-page">
-      {/* 实盘/模拟切换 (#119) */}
-      <Segmented
-        data-testid="portfolio-mode-switch"
-        options={[
-          { label: '实盘', value: 'live' },
-          { label: '模拟', value: 'sim' },
-        ]}
-        value={mode}
-        onChange={(v) => setMode(v as PortfolioMode)}
-      />
-
-      <Tabs
-        data-testid="portfolio-tabs"
-        activeKey={activeTab}
-        onChange={setActiveTab}
-        items={[
-          {
-            key: 'overview',
-            label: '持仓概览',
-            children: (
-              <>
-                <PortfolioSummaryCards summary={analysis?.summary} />
-                <HoldingsTable
-                  holdings={holdings}
-                  onSell={(code) => { setSelectedCode(code); setSellModalVisible(true) }}
-                  onDelete={(code) => handleDelete(code)}
-                />
-              </>
-            ),
-          },
-          {
-            key: 'trades',
-            label: '历史交易',
-            children: <TradeHistoryTable trades={trades} />,
-          },
-          {
-            key: 'analysis',
-            label: '持仓分析',
-            children: (
-              <>
-                <Row gutter={16}>
-                  <Col span={12}><PositionPieChart data={analysis?.position_distribution} /></Col>
-                  <Col span={12}><IndustryPieChart data={analysis?.industry_distribution} /></Col>
-                </Row>
-                <PortfolioEquityCurve data={analysis?.equity_curve} />
-                <PortfolioDrawdown data={analysis?.drawdown_curve} />
-                <PortfolioMonthlyHeatmap data={analysis?.monthly_returns} />
-              </>
-            ),
-          },
-        ]}
-      />
-
-      {/* 浮动操作按钮 (#123) */}
-      <FloatButton.Group shape="circle" style={{ right: 24, bottom: 24 }}>
-        <FloatButton
-          data-testid="buy-btn"
-          icon={<PlusOutlined />}
-          tooltip="买入"
-          onClick={() => setBuyModalVisible(true)}
-        />
-        <FloatButton
-          data-testid="sell-btn"
-          icon={<MinusOutlined />}
-          tooltip="卖出"
-          onClick={() => setSellModalVisible(true)}
-        />
-      </FloatButton.Group>
-
-      <BuyModal visible={buyModalVisible} onClose={...} onConfirm={handleBuy} />
-      <SellModal visible={sellModalVisible} holdings={holdings} onClose={...} onConfirm={handleSell} />
-    </div>
-  )
-}
-```
-
----
-
-## Step 9: 前端组件详细设计
-
-### 目录：`web/frontend/src/components/portfolio/`（新建）
-
-#### PortfolioSummaryCards.tsx (#120)
-- 3 个 `Card` + `Statistic` 组件
-- 总资产（中性色）、总盈亏（盈绿亏红）、可用资金（中性色）
-- 网格布局 `Row gutter={16}` / `Col span={8}`
-- `data-testid`: `portfolio-summary-cards`, `total-assets`, `total-pnl`, `available-cash`
-
-#### HoldingsTable.tsx (#120)
-- Ant Design `Table` 组件
-- 列：代码、名称、买入价、现价、浮动盈亏(元)、浮动盈亏(%)、仓位比例、操作
-- 操作列：编辑/卖出/删除按钮
-- 空状态：`<Empty description="暂无持仓" />`
-- 盈亏颜色编码：盈利 `#52c41a`、亏损 `#ff4d4f`
-- `data-testid`: `holdings-table`
-
-#### TradeHistoryTable.tsx (#121)
-- 列：代码、名称、买入日期、卖出日期、买入价、卖出价、股数、收益率、持仓天数、策略、退出原因
-- 排序：卖出日期(默认降序)、收益率、持仓天数
-- 筛选按钮组：全部/盈利/亏损/按策略
-- 底部统计行：总笔数、胜率、平均收益率、平均持仓天数
-- `data-testid`: `trade-history-table`, `trade-filter-all`, `trade-filter-profit`, `trade-filter-loss`, `trade-stats`
-
-#### PositionPieChart.tsx / IndustryPieChart.tsx (#122)
-- 使用 ECharts 饼图（与项目已有图表库一致）
-- 空数据占位：`<Empty description="暂无分布数据" />`
-- `data-testid`: `position-pie-chart`, `industry-pie-chart`
-
-#### PortfolioEquityCurve.tsx (#122)
-- ECharts 折线图，X 轴日期，Y 轴权益值
-- 空数据占位：`暂无权益曲线数据`
-- `data-testid`: `portfolio-equity-curve`
-
-#### PortfolioDrawdown.tsx (#122)
-- ECharts 面积图，X 轴日期，Y 轴回撤百分比（负值）
-- 红色填充区域表示回撤
-- `data-testid`: `portfolio-drawdown-chart`
-
-#### PortfolioMonthlyHeatmap.tsx (#122)
-- 类似现有 `MonthlyHeatmap` 组件的年份×月份矩阵
-- 绿色=盈利，红色=亏损，深浅=大小
-- `data-testid`: `portfolio-monthly-heatmap`
-
-#### BuyModal.tsx (#123)
-- Modal 表单字段：股票代码(必填)、名称、买入日期(默认今天)、买入价格(>0)、股数(>0)、策略名称、行业
-- 从选股结果加入时：自动填入 code/name/strategy_name，价格留空提示"请输入第二天开盘价"
-- `data-testid`: `buy-modal`, `buy-form-code`, `buy-form-price`, `buy-form-shares`, `buy-confirm-btn`
-
-#### SellModal.tsx (#123)
-- Modal 表单字段：股票代码(从持仓下拉选择)、卖出日期(默认今天)、卖出价格(>0)、卖出股数(≤持仓)、退出原因
-- 实时预览盈亏金额
-- `data-testid`: `sell-modal`, `sell-form-code`, `sell-form-price`, `sell-form-shares`, `sell-confirm-btn`, `sell-pnl-preview`
-
----
-
-## Step 10: 样式规范 (#124)
-
-| 样式项 | 规范 |
-|--------|------|
-| 汇总卡片 | `Card` + `Statistic`，3列 `Row gutter={16} / Col span={8}` |
-| 表格 | Ant Design `Table` bordered，斑马纹 |
-| 图表容器 | Card 包裹，固定高度 300-400px |
-| Tab 切换 | Ant Design `Tabs`，默认动画 |
-| 盈亏色彩 | 盈利 `#52c41a`、亏损 `#ff4d4f`、持平 `#999` |
-| 响应式 | 汇总卡片 xs=24 sm=12 md=8，图表 xs=24 md=12 |
-| `data-testid` | 所有关键元素添加 `data-testid` |
-
----
-
-## Step 11: E2E 测试 (#125)
-
-### 文件：`web/frontend/e2e/portfolio.spec.ts`（新建）
-
-测试用例（~15 个）：
-
-```typescript
-// --- 路由和导航 (#119) ---
-test('侧边栏包含持仓管理导航入口')              // 验证菜单项存在，点击跳转 /portfolio
-test('直接访问 /portfolio 页面正常加载')         // 页面加载无报错，Tab 可见
-
-// --- 实盘/模拟 Tab 切换 (#119) ---
-test('实盘/模拟模式切换')                        // 切换后数据独立加载
-test('概览/历史/分析 子Tab 切换')                // 3 个子 Tab 均可切换
-
-// --- 持仓 CRUD (#120, #123) ---
-test('空持仓显示占位提示')                       // "暂无持仓"文本可见
-test('买入操作：弹窗表单创建持仓')               // 点击买入 → 填表 → 提交 → 列表更新
-test('持仓列表显示正确计算字段')                  // 验证浮动盈亏/仓位比例
-test('删除持仓')                                 // 确认删除后列表更新
-test('卖出操作：计算盈亏并移入历史')             // 卖出 → 持仓减少 → 历史增加
-
-// --- 历史交易 (#121) ---
-test('历史交易表格排序')                         // 按收益率排序
-test('历史交易筛选：盈利/亏损')                  // 点击筛选按钮
-test('历史交易统计汇总')                         // 验证统计信息
-
-// --- 持仓分析 (#122) ---
-test('持仓分析图表渲染')                         // 饼图/曲线/热力图 canvas 可见
-test('空持仓分析显示占位')                       // 无数据提示
-
-// --- 样式 (#124) ---
-test('汇总卡片网格布局')                         // 3 列布局验证
-test('盈亏颜色编码')                             // 盈利绿/亏损红
-```
-
----
-
-## 需要修改/创建的文件列表
-
-### 新建文件（18 个）
-
-| # | 文件路径 | 功能 |
-|---|----------|------|
-| 1 | `web/backend/schemas/portfolio.py` | Pydantic 请求/响应模型 |
-| 2 | `web/backend/services/portfolio_service.py` | 持仓存储和业务逻辑 |
-| 3 | `web/backend/routers/portfolio.py` | FastAPI 路由 |
-| 4 | `web/backend/tests/test_portfolio.py` | 后端单元测试 |
-| 5 | `web/frontend/src/types/portfolio.ts` | TypeScript 类型定义 |
-| 6 | `web/frontend/src/api/portfolio.ts` | API 调用封装 |
-| 7 | `web/frontend/src/pages/PortfolioPage.tsx` | 主页面 |
-| 8 | `web/frontend/src/components/portfolio/PortfolioSummaryCards.tsx` | 汇总卡片 |
-| 9 | `web/frontend/src/components/portfolio/HoldingsTable.tsx` | 持仓表格 |
-| 10 | `web/frontend/src/components/portfolio/TradeHistoryTable.tsx` | 历史交易表格 |
-| 11 | `web/frontend/src/components/portfolio/PositionPieChart.tsx` | 仓位分布饼图 |
-| 12 | `web/frontend/src/components/portfolio/IndustryPieChart.tsx` | 行业分布饼图 |
-| 13 | `web/frontend/src/components/portfolio/PortfolioEquityCurve.tsx` | 权益曲线 |
-| 14 | `web/frontend/src/components/portfolio/PortfolioDrawdown.tsx` | 回撤曲线 |
-| 15 | `web/frontend/src/components/portfolio/PortfolioMonthlyHeatmap.tsx` | 月度热力图 |
-| 16 | `web/frontend/src/components/portfolio/BuyModal.tsx` | 买入弹窗 |
-| 17 | `web/frontend/src/components/portfolio/SellModal.tsx` | 卖出弹窗 |
-| 18 | `web/frontend/e2e/portfolio.spec.ts` | E2E 测试 |
-
-### 修改文件（3 个）
-
-| 文件路径 | 修改内容 |
-|----------|----------|
-| `web/backend/main.py` | 第 126 行后添加 portfolio 路由注册（3 行） |
-| `web/frontend/src/App.tsx` | 添加 import + Route（2 行） |
-| `web/frontend/src/components/AppLayout.tsx` | 添加 import + 导航项（2 行） |
-
----
-
-## TDD 测试策略
-
-1. **先写后端单元测试** → 红（失败）
-2. **实现后端 service + router + schema** → 绿（通过）
-3. **先写 E2E 测试框架** → 红
-4. **实现前端组件** → 绿
-5. **运行全量回归** → 确认无破坏
+## 特殊关注项
+
+### #114 — 旧格式 JSON 迁移
+- 测试需要在 `output/backtest/` 放置一个缺少 equity_curve、使用 period:{start,end}、无 result_id 的旧格式 JSON
+- `backtest-result-robust.spec.ts` 通过 API mock 方式测试（不依赖真实文件）
+- 需确认后端 `get_backtest_result()` 对旧格式的兜底逻辑：
+  - equity_curve 缺失 → 返回空数组
+  - period:{start,end} → 自动提取为 start_date/end_date
+  - result_id 缺失 → 从文件名生成
+
+### #115 — 被 #111/#112/#113 阻塞
+- #111, #112, #113 需要先标记通过，#115 才能解除阻塞
+- 实际测试都在同一个文件 backtest-result-robust.spec.ts 中
+- Verifier 应先验证 #108-#113，再验证 #114-#115
+
+### #140 — 文件操作目录限制
+- 当前代码可能缺少显式的路径校验
+- 需检查 `web/backend/services/` 中所有文件操作是否都限制在 `data/`、`configs/`、`output/` 内
+- 如果缺失，需要在后端添加路径验证工具函数
+- E2E 可能通过 web-server.spec.ts 中的 API 端点测试来验证
 
 ---
 
 ## 编码规范检查清单
 
-- [ ] `from __future__ import annotations` 在所有后端文件
-- [ ] 函数签名有完整类型注解
-- [ ] snake_case (Python) / camelCase (TypeScript)
-- [ ] data-testid 属性供 E2E 测试定位
-- [ ] 错误处理遵循 Feature #105/106 统一格式
-- [ ] 前端使用 Ant Design 组件保持一致性
-- [ ] 图表使用 ECharts（与 K 线图一致）
-- [ ] 所有界面文本使用中文
-- [ ] 大文件少量多次编辑
-- [ ] 修改交互后加 E2E 测试
+- [ ] Python 类型注解完整（from __future__ import annotations）
+- [ ] 函数签名均有类型标注
+- [ ] 中文交互文案和错误信息
+- [ ] E2E 测试覆盖所有交互变更
+- [ ] 文件行数合理（< 500 行）
+- [ ] snake_case（Python）/ camelCase（TypeScript）命名规范
+- [ ] 异常处理：try-except 不吞错误，记录日志
+- [ ] 无 CDN 外部依赖
 
 ---
 
 ## 回归风险评估
 
-### 可能受影响的已有功能
-1. 侧边栏导航（添加新菜单项）
-2. 路由配置（添加新路由）
-3. 前端构建（新增组件和 ECharts 引用）
+### 低风险
+- Batch A（#108-#115, #132）：主要是 API mock 测试，不涉及实际数据变更
+- NFR 测试（#136-#142）：只读验证，不修改代码
 
-### 需回归验证的 E2E 测试
-- `navigation.spec.ts` — 导航功能
-- `web-server.spec.ts` — 服务器基础
-- `dashboard-api.spec.ts` — 仪表板
-- `selection.spec.ts` — 选股
-- `backtest.spec.ts` — 回测
+### 中风险
+- #128/#129：可能涉及修改 backtest_service.py 的异常处理路径
+- #134：数据损坏容错可能影响 dashboard 数据显示
 
-### 风险等级：**低**
-- 新增模块完全独立，不修改已有服务核心逻辑
-- 仅在 3 个文件中追加代码（不修改已有代码）
+### 需要回归验证的已通过功能
+- #49 (POST /api/backtest/run)：被 #108-#110, #128 依赖
+- #50 (SSE 回测状态推送)：被 #129, #130 依赖
+- #56 (GET /api/backtest/history)：被 #114, #131 依赖
+- #62-#65 (回测结果展示)：被 #111-#113, #132, #137 依赖
+- #74 (GET /api/strategies)：被 #133 依赖
+- #82 (GET /api/data/status)：被 #134 依赖
 
 ---
 
-## i18n 清单（#141 要求）
+## 测试文件总览
 
-| 位置 | 中文文本 |
-|------|----------|
-| 导航 | "持仓管理" |
-| 模式 | "实盘" / "模拟" |
-| 子Tab | "持仓概览" / "历史交易" / "持仓分析" |
-| 卡片 | "总资产" / "总盈亏" / "可用资金" |
-| 持仓表列 | "代码" / "名称" / "买入价" / "现价" / "浮动盈亏" / "仓位比例" / "操作" |
-| 交易表列 | "买入日期" / "卖出日期" / "收益率" / "持仓天数" / "策略" / "退出原因" |
-| 筛选 | "全部" / "盈利" / "亏损" |
-| 统计 | "总交易笔数" / "胜率" / "平均收益" / "平均持仓天数" |
-| 按钮 | "买入" / "卖出" / "编辑" / "删除" / "确认" / "取消" |
-| 占位 | "暂无持仓" / "暂无交易记录" / "暂无分析数据" |
-| 提示 | "买入成功" / "卖出成功" / "删除成功" / "操作失败" |
-| 确认 | "确认删除该持仓？" |
+| 测试文件 | 覆盖功能 | 预计测试数 |
+|----------|---------|----------|
+| backtest-result-robust.spec.ts | #108-#113, #115, #132 | ~15 |
+| backtest-edge-cases.spec.ts | #128, #129, #130, #131 | ~10 |
+| backtest-persist.spec.ts | #130 | ~5 |
+| web-server.spec.ts | #126, #139 | ~7 |
+| dashboard-ui.spec.ts | #127 | ~5 |
+| strategy-refresh.spec.ts | #133 | ~3 |
+| data-corruption.spec.ts | #134 | ~3 |
+| selection-perf.spec.ts | #136 | ~3 |
+| backtest-perf.spec.ts | #137 | ~3 |
+| kline-perf.spec.ts | #138 | ~3 |
+| i18n-chinese.spec.ts | #141 | ~5 |
+| offline-build.spec.ts | #142 | ~3 |
+| **总计** | **25 功能** | **~65 测试** |
+
+---
+
+## 技术决策
+
+1. **不新建文件**：所有代码和测试已存在，本轮只做修复和验证
+2. **分批运行测试**：先通过依赖链底层（#108-#110 → #114 → #115），再并行验证其他
+3. **优先修复阻塞项**：#108-#113 是 #114, #115 的前置条件
+4. **#140 路径安全**：如果现有测试不足，可能需要在 `web/backend/` 添加简单的路径校验中间件
+5. **#135 CI 验证**：直接检查 `.github/workflows/test.yml` 文件内容即可，不需要运行 CI
