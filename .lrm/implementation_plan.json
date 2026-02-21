@@ -1,41 +1,51 @@
 {
-  "plan_name": "Iteration 25：最终 25 功能验证通过 (#108-#115, #126-#142)",
+  "plan_name": "Iteration 26: 最终 25 功能验证通过 (#108-#115, #126-#142)",
   "target_features": [108, 109, 110, 111, 112, 113, 114, 115, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142],
   "steps": [
     {
       "step": 0,
-      "description": "环境清理：终止旧服务器进程，释放 18066 端口",
+      "description": "环境清理：终止占用 18066 端口的旧进程",
       "files": []
     },
     {
       "step": 1,
-      "description": "前端构建：pnpm install + pnpm build，确认 dist/ 生成",
+      "description": "前端构建：pnpm install && pnpm build，验证 dist/ 生成",
       "files": ["web/frontend/dist/"]
     },
     {
       "step": 2,
-      "description": "后端单元测试全量运行（含 #114 迁移测试和 #140 路径安全测试）",
+      "description": "后端全量单元测试：pytest tests/ + web/backend/tests/（预期 377 passed，覆盖 #140 路径安全）",
       "files": [
-        "web/backend/tests/test_backtest_migration.py",
+        "tests/",
+        "web/backend/tests/",
         "web/backend/tests/test_path_security.py"
       ]
     },
     {
       "step": 3,
-      "description": "Batch A E2E：回测结果健壮性 (#108-#115, #132) — 12 个测试",
-      "files": ["web/frontend/e2e/backtest-result-robust.spec.ts"]
+      "description": "Batch A E2E：backtest-result-robust.spec.ts 验证 #108-#115, #132（12 个测试）",
+      "files": [
+        "web/frontend/e2e/backtest-result-robust.spec.ts",
+        "web/backend/services/backtest_service.py",
+        "web/frontend/src/components/backtest/EquityCurveChart.tsx",
+        "web/frontend/src/components/backtest/DrawdownChart.tsx",
+        "web/frontend/src/components/backtest/MonthlyHeatmap.tsx",
+        "web/frontend/src/pages/BacktestResultPage.tsx"
+      ]
     },
     {
       "step": 4,
-      "description": "Batch B E2E：回测边界 (#128-#131) — 7 个测试",
+      "description": "Batch B E2E：backtest-edge-cases + backtest-persist 验证 #128-#131",
       "files": [
         "web/frontend/e2e/backtest-edge-cases.spec.ts",
-        "web/frontend/e2e/backtest-persist.spec.ts"
+        "web/frontend/e2e/backtest-persist.spec.ts",
+        "web/frontend/src/pages/BacktestPage.tsx",
+        "web/frontend/src/components/backtest/BacktestHistoryList.tsx"
       ]
     },
     {
       "step": 5,
-      "description": "Batch C E2E：跨模块功能 (#126, #127, #133, #134, #135)",
+      "description": "Batch C E2E：web-server + dashboard-perf + strategy-refresh + data-corruption 验证 #126, #127, #133, #134；文件检查验证 #135",
       "files": [
         "web/frontend/e2e/web-server.spec.ts",
         "web/frontend/e2e/dashboard-perf.spec.ts",
@@ -46,7 +56,7 @@
     },
     {
       "step": 6,
-      "description": "Batch D+E+F E2E：性能/安全/可用性 NFR (#136-#142)",
+      "description": "Batch D+E+F E2E：性能/安全/可用性 NFR 验证 #136-#142",
       "files": [
         "web/frontend/e2e/selection-perf.spec.ts",
         "web/frontend/e2e/backtest-perf.spec.ts",
@@ -57,22 +67,22 @@
     },
     {
       "step": 7,
-      "description": "全量回归测试：运行所有 E2E 测试确认无回归",
+      "description": "全量回归测试：pnpm exec playwright test，确保已通过的 117 个功能无回归",
       "files": ["web/frontend/e2e/"]
     },
     {
       "step": 8,
-      "description": "标记功能通过：按依赖链顺序更新 feature_list.json",
+      "description": "更新 feature_list.json：按依赖链顺序标记 25 个功能 passes: true，验证 142/142 (100%)",
       "files": [".lrm/feature_list.json"]
     }
   ],
-  "test_strategy": "验证迭代，非 TDD 新开发。直接运行已有 E2E（12个测试文件）和单元测试（2个测试文件），按 Batch A→F 分批确认，最后全量回归。失败分类为：真实回归/环境问题/并发超时/Flaky，仅真实回归需修复代码。",
+  "test_strategy": "验证迭代：先运行已有 E2E/单元测试分批确认，再全量回归，最后标记。失败分类：真实回归修代码、环境问题清理重跑、并发超时单独重跑。Implementer 确认测试通过后直接更新 feature_list.json。",
   "tech_decisions": [
-    "不新建文件：所有 25 个功能的代码和测试均已在 Iteration 23-24 完成",
-    "最小化修改原则：优先验证现有代码，仅在测试失败时做最小修复",
-    "依赖链优先标记：先标记 #108-110, #111-113 基础功能，再标记 #114, #115 依赖功能",
-    "#135 验证方式：直接检查 YAML 文件内容，无需运行 CI pipeline",
-    "并发超时处理：单独重跑确认，不视为回归（已知非功能缺陷）",
-    "端口清理优先：每次运行 E2E 前确保 18066 端口无旧进程占用"
+    "不新建文件：所有 25 功能的代码和测试均已存在",
+    "最小化修改：仅在测试失败时做最小修复",
+    "Implementer 直接标记 feature_list.json：解决 Iteration 25 Verifier 标记缺失问题",
+    "依赖链顺序：先标记 #108-110/#111-113 解除 #114/#115 阻塞",
+    "#135 验证方式：检查 YAML 文件内容，无需运行 CI pipeline",
+    "#114 迁移逻辑：get_backtest_result() 读取时自动补全，无需迁移脚本"
   ]
 }
