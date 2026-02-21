@@ -61,6 +61,7 @@ function MetricsCards({ metrics }: MetricsCardsProps) {
   }
 
   return (
+    // 外层 wrapper 用于 E2E 测试定位整个指标卡片区域
     <div data-testid="metrics-cards">
     <div
       data-testid="metrics-grid"

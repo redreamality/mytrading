@@ -4,6 +4,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { fileURLToPath } from 'url'
 
+// ESM 模块中 __dirname 不可用，需通过 import.meta.url 手动构造
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
