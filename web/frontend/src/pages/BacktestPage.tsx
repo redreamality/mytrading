@@ -42,6 +42,13 @@ interface FormErrors {
   maxPositions: string | null
 }
 
+/**
+ * 回测页面组件。
+ *
+ * 提供完整的回测任务提交流程：策略选择、日期范围、参数配置、表单校验。
+ * 提交后通过 SSE 实时展示任务进度，并在 localStorage 持久化 task_id 以支持刷新恢复。
+ * 底部展示回测历史记录列表，支持点击跳转详情页。
+ */
 function BacktestPage() {
   // 策略列表
   const [strategies, setStrategies] = useState<StrategyConfigItem[]>([])

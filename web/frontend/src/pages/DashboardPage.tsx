@@ -1,3 +1,8 @@
+// ABOUTME: 仪表板首页，展示数据状态卡片、策略状态、最近选股/回测摘要，含数据过期警告和空数据引导。
+// Features: #14(数据过期警告), #15(无数据引导), #17(首页数据概览),
+//           #18(数据状态卡片), #127(首次加载 < 5 秒)
+
+/** Feature #17: 仪表板首页组件。路由: / */
 import { useEffect, useState } from 'react'
 import { Alert, Col, Row, Space, Spin, Typography } from 'antd'
 import { fetchDashboardOverview } from '../api/dashboard'
@@ -9,6 +14,15 @@ import StrategyStatusCard from '../components/dashboard/StrategyStatusCard'
 import LatestSelectionCard from '../components/dashboard/LatestSelectionCard'
 import LatestBacktestCard from '../components/dashboard/LatestBacktestCard'
 
+/**
+ * 仪表板首页组件。
+ *
+ * 加载 /api/dashboard/overview 后展示：
+ * - 数据状态卡片网格（Feature #18）
+ * - 数据过期警告横幅（Feature #14）
+ * - 无数据引导提示（Feature #15）
+ * - 策略状态概览和最近选股/回测摘要
+ */
 function DashboardPage() {
   const [data, setData] = useState<DashboardOverviewResponse | null>(null)
   const [loading, setLoading] = useState(true)
