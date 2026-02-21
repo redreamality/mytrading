@@ -1,6 +1,14 @@
+# ABOUTME: 仪表板数据聚合服务，收集数据状态、策略信息和最近结果摘要（Feature #14-#17, #127）
 """Dashboard 数据聚合服务。
 
 负责从文件系统收集数据状态、策略信息和最近结果摘要。
+提供以下核心功能：
+
+- 读取/扫描 data/ 目录下各类数据（kline、index、financial 等）的同步状态
+- 从 configs/strategies.json 加载策略配置信息
+- 从 output/ 目录获取最近的选股和回测结果摘要
+- 数据过期检查（超过 2 个交易日未更新）
+- 数据状态缓存（data/meta/data_status.json）管理
 """
 from __future__ import annotations
 
@@ -297,7 +305,19 @@ def _get_latest_backtest(project_root: Path) -> LatestBacktestSummary | None:
 
 
 def get_dashboard_overview() -> DashboardOverviewResponse:
-    """聚合所有仪表板数据并返回响应。"""
+    """聚合所有仪表板数据并返回响应。
+
+    从多个数据源汇总信息，构建完整的仪表板概览：
+    1. 数据同步状态（6 种数据类型）
+    2. 最近交易日期
+    3. 策略列表（启用/总数）
+    4. 最近选股结果摘要
+    5. 最近回测结果摘要
+    6. 数据过期提醒（Feature #14）
+
+    Returns:
+        DashboardOverviewResponse: 包含上述所有字段的响应对象。
+    """
     project_root = _get_project_root()
     data_root = project_root / "data"
 

@@ -1,3 +1,19 @@
+# ABOUTME: CLI 主入口模块，提供 web/select/backtest/data 等子命令（Feature #1-#5, #126, #139）
+"""mytrading 命令行主入口。
+
+提供以下子命令：
+- ``web``: 启动 FastAPI Web 服务（监听 127.0.0.1，可自动打开浏览器）
+- ``select``: 运行选股策略
+- ``backtest``: 运行策略回测
+- ``data``: 市场数据管理（导入、获取、同步）
+
+Usage::
+
+    uv run python -m mytrading web [--port 18066] [--no-open]
+    uv run python -m mytrading select --strategy bbi_kdj
+    uv run python -m mytrading backtest --strategy bbi_kdj --start 2024-01-01 --end 2024-06-30
+    uv run python -m mytrading data sync --all
+"""
 from __future__ import annotations
 
 import argparse
@@ -32,6 +48,14 @@ from mytrading.strategies import list_strategies
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """解析命令行参数，构建 web/select/backtest/data 子命令体系。
+
+    Args:
+        argv: 命令行参数列表。为 None 时读取 sys.argv。
+
+    Returns:
+        解析后的 argparse.Namespace 对象。
+    """
     parser = argparse.ArgumentParser(prog="mytrading", description="mytrading utilities.")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
@@ -197,7 +221,21 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def _run_web_server(args: argparse.Namespace) -> int:
-    """Start the FastAPI web server (Features 1-5)."""
+    """启动 FastAPI Web 服务器。
+
+    实现以下功能：
+    - Feature #1: 启动信息输出（地址、关闭方式）
+    - Feature #3/#126: 默认自动打开浏览器（--no-open 可禁用）
+    - Feature #4: 端口占用检测并提示
+    - Feature #5: Ctrl+C 优雅关闭（由 uvicorn 处理 SIGINT）
+    - Feature #139: 仅监听 127.0.0.1（安全限制）
+
+    Args:
+        args: 包含 port 和 no_open 选项的命令行参数。
+
+    Returns:
+        退出码，0 表示正常退出，1 表示端口被占用。
+    """
     import sys
     import webbrowser
 
@@ -231,6 +269,14 @@ def _run_web_server(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """CLI 主入口函数，根据子命令分发到对应处理逻辑。
+
+    Args:
+        argv: 命令行参数列表。为 None 时读取 sys.argv。
+
+    Returns:
+        退出码，0 表示成功，非 0 表示失败。
+    """
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     args = _parse_args(argv)
 
