@@ -12,9 +12,57 @@ uv run python -m mytrading <command> [options]
 
 | 命令 | 说明 |
 |------|------|
+| `web` | 启动 Web UI 服务器 |
 | `data` | 市场数据工具 |
 | `select` | 运行选股策略 |
 | `backtest` | 运行策略回测 |
+
+---
+
+## web - Web UI 服务器
+
+启动基于 FastAPI 的 Web 管理界面，提供仪表板、选股、回测、策略配置和数据管理等功能。
+
+### 用法
+
+```bash
+uv run python -m mytrading web [options]
+```
+
+### 参数
+
+| 参数 | 说明 | 默认值 |
+|------|------|--------|
+| `--port` | 监听端口 | 18066 |
+| `--no-open` | 不自动打开浏览器 | 关闭（默认自动打开） |
+
+### 特性
+
+- **安全限制**：仅监听 `127.0.0.1`，不对外暴露（Feature #139）
+- **自动打开浏览器**：启动后默认打开默认浏览器访问 Web UI（Feature #126）
+- **端口占用检测**：启动前���查端口是否已被占用，若占用则提示更换端口（Feature #4）
+- **优雅关闭**：支持 `Ctrl+C` 关闭服务器（Feature #5）
+
+### 前置条件
+
+Web 服务器依赖前端构建产物，首次启动前需先构建前端：
+
+```bash
+cd web/frontend && pnpm install && pnpm build
+```
+
+### 示例
+
+```bash
+# 默认启动（端口 18066，自动打开浏览器）
+uv run python -m mytrading web
+
+# 指定端口
+uv run python -m mytrading web --port 8080
+
+# 不自动打开浏览器
+uv run python -m mytrading web --no-open
+```
 
 ---
 
