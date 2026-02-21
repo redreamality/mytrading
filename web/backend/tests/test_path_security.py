@@ -64,14 +64,14 @@ class TestPathRestriction:
     """Feature #140: 服务层文件操作路径限制验证。"""
 
     def test_backtest_output_dir_is_within_project(self):
-        """回测结果目录在项目根目录下。"""
+        """回测输出目录 output/backtest 路径在项目根目录内，未逃逸到上级目录。"""
         project_root = backtest_service._get_project_root()
         output_dir = project_root / "output" / "backtest"
         # output_dir 应以 project_root 为前缀
         assert str(output_dir).startswith(str(project_root))
 
     def test_get_result_only_reads_from_output(self, tmp_path, monkeypatch):
-        """get_backtest_result 只从 output/backtest 读取。"""
+        """get_backtest_result 忽略 output/backtest 外的文件，即使 result_id 匹配文件名。"""
         monkeypatch.setattr(
             backtest_service, "_get_project_root", lambda: tmp_path,
         )
@@ -85,7 +85,7 @@ class TestPathRestriction:
             backtest_service.get_backtest_result("secret")
 
     def test_get_result_reads_from_correct_dir(self, tmp_path, monkeypatch):
-        """get_backtest_result 从正确的 output/backtest 目录读取。"""
+        """在 output/backtest 中放置合法 JSON 时，get_backtest_result 正确读取并返回数据。"""
         monkeypatch.setattr(
             backtest_service, "_get_project_root", lambda: tmp_path,
         )
@@ -102,7 +102,7 @@ class TestPathRestriction:
         assert result["result_id"] == "valid_result"
 
     def test_history_only_reads_from_output_backtest(self, tmp_path, monkeypatch):
-        """get_backtest_history 只扫描 output/backtest/ 目录。"""
+        """get_backtest_history 只扫描 output/backtest/ 目录，其他位置的 JSON 不会被列出。"""
         monkeypatch.setattr(
             backtest_service, "_get_project_root", lambda: tmp_path,
         )
@@ -115,7 +115,7 @@ class TestPathRestriction:
         assert records == []
 
     def test_delete_only_deletes_from_output_backtest(self, tmp_path, monkeypatch):
-        """delete_backtest_record 只删除 output/backtest/ 下的文件。"""
+        """delete_backtest_record 不会删除 output/backtest/ 以外的文件，即使 result_id 匹配。"""
         monkeypatch.setattr(
             backtest_service, "_get_project_root", lambda: tmp_path,
         )

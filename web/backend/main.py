@@ -1,3 +1,4 @@
+# ABOUTME: FastAPI 应用入口，提供应用工厂、GZip 压缩、请求日志中间件、全局错误处理和静态文件服务。
 """FastAPI application entry point.
 
 Features covered:
