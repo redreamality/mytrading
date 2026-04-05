@@ -26,7 +26,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Literal
@@ -140,6 +140,7 @@ def remove_successful_from_failed(paths: MarketDataPaths, successful: list[str])
 
 
 SyncTask = Literal["mktcap", "kline", "index", "weekly", "financial", "sector_list", "sector_constituents"]
+ProgressEvent = Literal["phase_started", "task_started", "task_finished"]
 
 
 @dataclass
@@ -176,6 +177,17 @@ class SyncConfig:
     auto_update_blacklist: bool = True  # Auto-detect and blacklist delisted stocks
 
 
+TASK_DISPLAY_NAMES: dict[SyncTask, str] = {
+    "mktcap": "市值快照",
+    "kline": "日K线",
+    "index": "指数数据",
+    "weekly": "周K线",
+    "financial": "财务数据",
+    "sector_list": "板块列表",
+    "sector_constituents": "板块成分",
+}
+
+
 @dataclass
 class SyncResult:
     """Result of a sync operation."""
@@ -185,6 +197,16 @@ class SyncResult:
     rows: int = 0
     source: str = ""
     duration_seconds: float = 0.0
+
+
+@dataclass(frozen=True)
+class SyncProgressUpdate:
+    """Progress update emitted during sync execution."""
+
+    event: ProgressEvent
+    stage: str | None = None
+    task: SyncTask | None = None
+    result: SyncResult | None = None
 
 
 @dataclass
@@ -211,6 +233,29 @@ class SyncReport:
             status = "OK" if r.success else "FAILED"
             lines.append(f"  [{status}] {r.task}: {r.message}")
         return "\n".join(lines)
+
+
+def _format_failure_samples(
+    failures: list[tuple[str, str]],
+    *,
+    max_samples: int = 3,
+) -> str:
+    """Format a small set of failed code/reason samples for user-facing summaries."""
+    if not failures:
+        return ""
+
+    samples = []
+    for code, reason in failures[:max_samples]:
+        samples.append(f"{code}({reason})")
+    suffix = f"; 其余 {len(failures) - max_samples} 只见日志" if len(failures) > max_samples else ""
+    return f"; 样例失败: {', '.join(samples)}{suffix}"
+
+
+def _format_phase_stage(phase_index: int, phase_tasks: list[SyncTask]) -> str:
+    """Build a user-friendly phase label."""
+    labels = [TASK_DISPLAY_NAMES.get(task, task) for task in phase_tasks]
+    joined = "、".join(labels)
+    return f"阶段 {phase_index}/3：{joined}"
 
 
 def _get_quarter_report_dates() -> list[str]:
@@ -389,9 +434,15 @@ def sync_kline(
         ok = sum(1 for r in all_results if r.ok)
         updated = sum(1 for r in all_results if r.ok and r.updated)
 
+        failed_details = [
+            (result.code, result.reason)
+            for result in all_results
+            if not result.ok
+        ]
         msg = f"total={len(codes)} ok={ok} updated={updated} failed={len(all_failed)}"
         if blacklist_count > 0:
             msg += f" blacklisted={blacklist_count}"
+        msg += _format_failure_samples(failed_details)
 
         return SyncResult(
             task="kline",
@@ -410,6 +461,31 @@ def sync_kline(
         )
 
 
+def _fetch_one_index(
+    code: str,
+    start_date: str,
+    end_date: str,
+    paths: MarketDataPaths,
+    prov: ProvenanceStore,
+    force_refresh: bool,
+) -> tuple[str, bool]:
+    """模块级函数，供 ProcessPoolExecutor 调用（Windows spawn 要求可 pickle）。"""
+    try:
+        from mytrading.market_data.index_fetch import fetch_index_daily
+
+        fetch_index_daily(
+            code=code,
+            start=start_date,
+            end=end_date,
+            paths=paths,
+            prov=prov,
+            force_refresh=force_refresh,
+        )
+        return code, True
+    except Exception:
+        return code, False
+
+
 def sync_index(
     paths: MarketDataPaths,
     prov: ProvenanceStore,
@@ -422,24 +498,21 @@ def sync_index(
     ok_count = 0
     failed_indices = []
 
-    def fetch_one_index(code: str) -> tuple[str, bool]:
-        try:
-            fetch_index_daily(
-                code=code,
-                start=config.start_date,
-                end=config.end_date,
-                paths=paths,
-                prov=prov,
-                force_refresh=config.force_refresh,
-            )
-            return code, True
-        except Exception:
-            return code, False
-
     # Parallel fetch indices
     indices = list(COMMON_INDICES.keys())
-    with ThreadPoolExecutor(max_workers=min(config.workers, len(indices))) as executor:
-        futures = {executor.submit(fetch_one_index, code): code for code in indices}
+    with ProcessPoolExecutor(max_workers=min(config.workers, len(indices))) as executor:
+        futures = {
+            executor.submit(
+                _fetch_one_index,
+                code,
+                config.start_date,
+                config.end_date,
+                paths,
+                prov,
+                config.force_refresh,
+            ): code
+            for code in indices
+        }
         for future in as_completed(futures):
             code, success = future.result()
             if success:
@@ -507,9 +580,15 @@ def sync_weekly(
         )
 
         ok = sum(1 for r in results if r.ok)
+        failed_details = [
+            (result.code, result.reason)
+            for result in results
+            if not result.ok
+        ]
         msg = f"total={len(results)} ok={ok} failed={len(failed)}"
         if blacklist_count > 0:
             msg += f" blacklisted={blacklist_count}"
+        msg += _format_failure_samples(failed_details)
 
         return SyncResult(
             task="weekly",
@@ -669,6 +748,22 @@ PHASE2_PARALLEL_TASKS: list[SyncTask] = ["kline", "index", "financial", "sector_
 PHASE3_TASKS: list[SyncTask] = ["weekly"]
 
 
+def _run_task_in_process(
+    task: SyncTask,
+    paths: MarketDataPaths,
+    prov: ProvenanceStore,
+    config: SyncConfig,
+) -> SyncResult:
+    """模块级函数，供 ProcessPoolExecutor 调用（Windows spawn 要求可 pickle）。"""
+    if config.dry_run:
+        return SyncResult(task=task, success=True, message="[DRY RUN] skipped")
+    try:
+        func = _get_task_func(task)
+        return func(paths, prov, config)
+    except Exception as e:
+        return SyncResult(task=task, success=False, message=f"Error: {e}")
+
+
 def _get_task_func(task: SyncTask) -> Callable[[MarketDataPaths, ProvenanceStore, SyncConfig], SyncResult]:
     """Get the sync function for a task."""
     task_funcs = {
@@ -688,6 +783,7 @@ def run_sync_parallel(
     config: SyncConfig,
     tasks: list[SyncTask] | None = None,
     max_workers: int = 4,
+    progress_callback: Callable[[SyncProgressUpdate], None] | None = None,
 ) -> SyncReport:
     """Run data sync with parallel execution for independent tasks.
 
@@ -716,17 +812,38 @@ def run_sync_parallel(
     phase2 = [t for t in PHASE2_PARALLEL_TASKS if t in tasks]
     phase3 = [t for t in PHASE3_TASKS if t in tasks]
 
+    def emit_progress(update: SyncProgressUpdate) -> None:
+        if progress_callback is None:
+            return
+        progress_callback(update)
+
     def run_task(task: SyncTask) -> SyncResult:
+        emit_progress(SyncProgressUpdate(event="task_started", task=task))
         if config.dry_run:
-            return SyncResult(task=task, success=True, message="[DRY RUN] skipped")
+            result = SyncResult(task=task, success=True, message="[DRY RUN] skipped")
+            emit_progress(
+                SyncProgressUpdate(event="task_finished", task=task, result=result),
+            )
+            return result
         try:
             func = _get_task_func(task)
-            return func(paths, prov, config)
+            result = func(paths, prov, config)
         except Exception as e:
-            return SyncResult(task=task, success=False, message=f"Error: {e}")
+            result = SyncResult(task=task, success=False, message=f"Error: {e}")
+        emit_progress(
+            SyncProgressUpdate(event="task_finished", task=task, result=result),
+        )
+        return result
 
     # Phase 1: Sequential (dependencies)
     print(f"[Phase 1] Running prerequisite tasks: {phase1}")
+    if phase1:
+        emit_progress(
+            SyncProgressUpdate(
+                event="phase_started",
+                stage=_format_phase_stage(1, phase1),
+            ),
+        )
     for task in phase1:
         result = run_task(task)
         report.add(result)
@@ -735,8 +852,17 @@ def run_sync_parallel(
     # Phase 2: Parallel execution
     if phase2:
         print(f"[Phase 2] Running parallel tasks: {phase2} (workers={max_workers})")
-        with ThreadPoolExecutor(max_workers=max_workers) as executor:
-            future_to_task = {executor.submit(run_task, task): task for task in phase2}
+        emit_progress(
+            SyncProgressUpdate(
+                event="phase_started",
+                stage=_format_phase_stage(2, phase2),
+            ),
+        )
+        with ProcessPoolExecutor(max_workers=max_workers) as executor:
+            future_to_task = {
+                executor.submit(_run_task_in_process, task, paths, prov, config): task
+                for task in phase2
+            }
             for future in as_completed(future_to_task):
                 task = future_to_task[future]
                 try:
@@ -749,6 +875,12 @@ def run_sync_parallel(
     # Phase 3: Sequential (depends on phase 2)
     if phase3:
         print(f"[Phase 3] Running dependent tasks: {phase3}")
+        emit_progress(
+            SyncProgressUpdate(
+                event="phase_started",
+                stage=_format_phase_stage(3, phase3),
+            ),
+        )
         for task in phase3:
             result = run_task(task)
             report.add(result)

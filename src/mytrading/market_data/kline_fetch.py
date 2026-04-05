@@ -2,8 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
-import threading
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Literal
@@ -353,17 +352,16 @@ def find_inconsistency_boundary(
 
 # --------------------------- data sources --------------------------- #
 
-_mootdx_thread_local = threading.local()
+_process_mootdx_client = None
 
 
 def _mootdx_client():
+    global _process_mootdx_client
     from mootdx.quotes import Quotes
 
-    client = getattr(_mootdx_thread_local, "client", None)
-    if client is None:
-        client = Quotes.factory(market="std")
-        _mootdx_thread_local.client = client
-    return client
+    if _process_mootdx_client is None:
+        _process_mootdx_client = Quotes.factory(market="std")
+    return _process_mootdx_client
 
 
 def _adjust_before_mootdx(bfq_data: pd.DataFrame, xdxr_data: pd.DataFrame) -> pd.DataFrame:
@@ -524,7 +522,7 @@ def fetch_kline_akshare(*, code: str, start: str, end: str, adjust: str) -> pd.D
 
 # --------------------------- single / batch fetch --------------------------- #
 
-_failed_list_lock = threading.Lock()
+from mytrading.market_data.provenance import _acquire_file_lock, _release_file_lock
 
 
 def _load_failed_list(path: Path) -> list[str]:
@@ -553,19 +551,27 @@ def _write_failed_list(path: Path, codes: Iterable[str]) -> None:
 
 
 def _add_failed(path: Path, codes: Iterable[str]) -> None:
-    with _failed_list_lock:
+    lock_path = path.with_suffix(".lock")
+    _acquire_file_lock(lock_path)
+    try:
         existing = set(_load_failed_list(path))
         for c in codes:
             existing.add(normalize_cn_equity_code(c))
         _write_failed_list(path, sorted(existing))
+    finally:
+        _release_file_lock(lock_path)
 
 
 def _remove_failed(path: Path, codes: Iterable[str]) -> None:
-    with _failed_list_lock:
+    lock_path = path.with_suffix(".lock")
+    _acquire_file_lock(lock_path)
+    try:
         existing = set(_load_failed_list(path))
         for c in codes:
             existing.discard(normalize_cn_equity_code(c))
         _write_failed_list(path, sorted(existing))
+    finally:
+        _release_file_lock(lock_path)
 
 
 @dataclass(frozen=True)
@@ -777,7 +783,7 @@ def fetch_kline_batch(
                 failed.append(code)
         return results, failed
 
-    with ThreadPoolExecutor(max_workers=workers) as ex:
+    with ProcessPoolExecutor(max_workers=workers) as ex:
         fut_to_code = {
             ex.submit(
                 fetch_one_kline,
