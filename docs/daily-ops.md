@@ -1,30 +1,25 @@
-# 每日数据更新
+# 每日运维
 
 ## 自动运行
 
-GitHub Actions 每个工作日收盘后（北京时间 18:00）自动执行数据同步和选股，无需手动操作。
+GitHub Actions 每个工作日收盘后自动执行数据同步和选股，无需手动操作。
 
 手动触发：GitHub → Actions → Daily Run → Run workflow。
 
 ## 本地手动运行
 
+### 第一步：同步数据
+
 ```bash
-# 日常同步（收盘后执行）
 uv run python -m mytrading data sync --daily
-
-# 同步后选股
-uv run python -m mytrading select --strategy bbi_kdj --date today
 ```
 
-如需包含周线、板块、财报等全量数据：
+**输出物：**
+- `data/kline/cn-equity/day/qfq/` 下约 3400+ 个 CSV 更新到最新交易日
+- `data/index/` 下 7 个指数 CSV 更新到最新交易日
+- `data/snapshots/cn-equity/mktcap/mktcap_{日期}.csv` 市值快照
 
-```bash
-uv run python -m mytrading data sync --all --workers 2
-```
-
-## 检查是否成功
-
-命令结束时会输出 Sync Report，所有任务显示 `[OK]` 即为成功：
+**检查项：** 命令结束时输出 Sync Report，全部 `[OK]` 即成功：
 
 ```
 Sync Report: 3/3 tasks succeeded, 0 failed
@@ -33,6 +28,41 @@ Sync Report: 3/3 tasks succeeded, 0 failed
   [OK] index: 7/7 indices
 ```
 
-如果出现 `[FAILED]`，重跑一次即可（失败的股票会自动优先重试）。
+出现 `[FAILED]` 重跑即可（失败股票自动优先重试）。
 
-详细的技术原理和故障排查见 [数据管线技术文档](dev/data-pipeline.md)。
+### 第二步：选股
+
+```bash
+uv run python -m mytrading select
+```
+
+**输出物：**
+- `output/selection/selection_result_{日期}.csv` — 汇总结果（按盈亏比降序）
+- 控制台打印选股表格（股票名称、代码、策略、盈亏比、市值）
+
+**检查项：**
+- 每个策略都有执行结果（0 只也正常，说明当日无信号）
+- CSV 中股票名称、市值列不为空
+- 盈亏比排序正确（高 → 低），顶部的股票值得优先关注
+
+CSV 示例：
+
+```
+股票名称,股票代码,选择器,盈亏比,市值(亿元)
+合康新能,300048,填坑战法,81.3333,72.66
+辽宁能源,600758,TePu战法,18.75,53.41
+```
+
+### 第三步：回测（按需）
+
+```bash
+uv run python -m mytrading backtest --strategy bbi_kdj --start 2024-01-01 --end 2024-12-31
+```
+
+输出收益率、夏普比率等指标，生成 JSON/HTML 报告到 `output/backtest/`。
+
+---
+
+全量同步（含周线、板块、财报）：`uv run python -m mytrading data sync --all`
+
+详细命令参数见 [CLI 参考](cli.md)，技术原理见 [数据管线文档](dev/data-pipeline.md)。
