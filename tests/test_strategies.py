@@ -16,6 +16,7 @@ from mytrading.strategies import (
     BreakoutVolumeStrategy,
     BigBullishStrategy,
     SuperB1Strategy,
+    InstAccumulationStrategy,
     get_strategy,
     list_strategies,
     register,
@@ -55,6 +56,7 @@ class TestStrategyRegistry:
         assert "breakout_volume" in strategies
         assert "big_bullish" in strategies
         assert "super_b1" in strategies
+        assert "inst_accumulation" in strategies
 
     def test_get_strategy_returns_instance(self):
         strategy = get_strategy("bbi_kdj")
@@ -165,6 +167,18 @@ class TestSuperB1Strategy:
     def test_instantiation_without_params_raises(self):
         with pytest.raises(ValueError, match="B1_params"):
             SuperB1Strategy()
+
+
+class TestInstAccumulationStrategy:
+    def test_instantiation(self):
+        strategy = InstAccumulationStrategy()
+        assert strategy.name == "inst_accumulation"
+
+    def test_select_single_returns_bool(self):
+        strategy = InstAccumulationStrategy()
+        df = make_kline_df(220, seed=11, trend="up")
+        result = strategy.select_single(df)
+        assert isinstance(result, bool)
 
 
 class TestPrecomputeSignals:

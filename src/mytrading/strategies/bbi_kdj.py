@@ -8,6 +8,7 @@ BBIKDJStrategy - 少妇战法
 from __future__ import annotations
 
 from datetime import date
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
@@ -21,6 +22,9 @@ from mytrading.indicators import (
     bbi_deriv_uptrend,
     validate_kdj_oversold,
 )
+
+if TYPE_CHECKING:
+    from mytrading.stoploss import PositionInfo
 
 
 @register("bbi_kdj")
@@ -297,3 +301,27 @@ class BBIKDJStrategy(StrategyBase):
             if np.quantile(diffs, self.bbi_q_threshold) >= 0:
                 return True
         return False
+
+    def get_sell_signal(
+        self,
+        position: PositionInfo,
+        current_bar: pd.Series,
+        history: pd.DataFrame,
+    ) -> tuple[bool, str]:
+        """
+        卖出策略：跌破 BBI 且 DIF 转弱时离场
+        """
+        if len(history) < 20:
+            return False, ""
+
+        hist = history.tail(self.max_window + 20).copy()
+        hist["BBI"] = compute_bbi(hist)
+        hist["DIF"] = compute_dif(hist)
+
+        close_price = float(current_bar["close"])
+        bbi_value = float(hist["BBI"].iloc[-1])
+        dif_value = float(hist["DIF"].iloc[-1])
+
+        if close_price < bbi_value and dif_value <= 0:
+            return True, f"策略卖出: 跌破BBI且DIF<=0 ({close_price:.2f} < {bbi_value:.2f})"
+        return False, ""

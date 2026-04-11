@@ -138,7 +138,7 @@ class SuperB1Strategy(StrategyBase):
 
     def get_stop_loss(self) -> StopLossCondition:
         """
-        少妇战法止损：价格止损 + 时间止损 + S1出货信号
+        SuperB1 止损：价格止损 + 时间止损 + S1 + 开盘价 + MA
 
         Returns
         -------
@@ -147,6 +147,8 @@ class SuperB1Strategy(StrategyBase):
         """
         from mytrading.stoploss import (
             CompositeStopLoss,
+            MAStopLoss,
+            OpenPriceStopLoss,
             PriceStopLoss,
             S1StopLoss,
             TimeStopLoss,
@@ -156,6 +158,8 @@ class SuperB1Strategy(StrategyBase):
             PriceStopLoss(buffer_pct=0.01, use_close=True),  # B1最低价-1%
             TimeStopLoss(max_days=3),  # 3天不涨
             S1StopLoss(),  # S1出货信号
+            OpenPriceStopLoss(use_close=True),  # 跌破买入日开盘价
+            MAStopLoss(ma_period=20, use_close=True),  # 跌破MA20
         ])
 
     def select(self, date: pd.Timestamp, data: dict[str, pd.DataFrame]) -> list[str]:

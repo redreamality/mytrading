@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 import pandas as pd
 
 if TYPE_CHECKING:
-    from mytrading.stoploss import StopLossCondition
+    from mytrading.stoploss import PositionInfo, StopLossCondition
 
 
 class StrategyBase(ABC):
@@ -144,7 +144,12 @@ class StrategyBase(ABC):
         for code, df in data.items():
             # 兼容 datetime.date 和 pd.Timestamp 两种日期格式
             if df["date"].dtype == "object":
-                hist = df[df["date"] <= date_cmp]
+                sample = df["date"].dropna().iloc[0] if df["date"].notna().any() else None
+                if isinstance(sample, str):
+                    converted = pd.to_datetime(df["date"], errors="coerce")
+                    hist = df[converted <= pd.Timestamp(date)]
+                else:
+                    hist = df[df["date"] <= date_cmp]
             else:
                 hist = df[df["date"] <= pd.Timestamp(date)]
             if hist.empty:
@@ -187,9 +192,41 @@ class StrategyBase(ABC):
         Returns
         -------
         StopLossCondition | None
-            止损条件，None 表示使用回测引擎默认配置
+            止损条件，默认启用全量止损组合
         """
-        return None
+        from mytrading.stoploss import build_all_stop_loss
+
+        return build_all_stop_loss()
+
+    def get_profit_runner(self) -> StopLossCondition | None:
+        """
+        返回策略的放飞（让利润奔跑）条件（可被子类覆盖）
+
+        Returns
+        -------
+        StopLossCondition | None
+            放飞条件，None 表示不启用
+        """
+        from mytrading.stoploss import TrailingStopLoss
+
+        return TrailingStopLoss(activate_profit=0.06, pullback_pct=0.03, use_close=True)
+
+    def get_sell_signal(
+        self,
+        position: PositionInfo,
+        current_bar: pd.Series,
+        history: pd.DataFrame,
+    ) -> tuple[bool, str] | tuple[bool, str, float]:
+        """
+        返回策略级卖出信号（可被子类覆盖）
+
+        Returns
+        -------
+        tuple[bool, str] | tuple[bool, str, float]
+            (是否卖出, 原因) 或 (是否卖出, 原因, 卖出比例)
+            卖出比例取值 (0, 1]，例如 0.5 表示减半仓。
+        """
+        return False, ""
 
     def get_entry_context(self, hist: pd.DataFrame) -> dict:
         """

@@ -21,6 +21,7 @@ from mytrading.strategies.bbi_short_long import BBIShortLongStrategy
 from mytrading.strategies.breakout_volume import BreakoutVolumeStrategy
 from mytrading.strategies.big_bullish import BigBullishStrategy
 from mytrading.strategies.super_b1 import SuperB1Strategy
+from mytrading.strategies.inst_accumulation import InstAccumulationStrategy
 
 __all__ = [
     # Base
@@ -38,4 +39,5 @@ __all__ = [
     "BreakoutVolumeStrategy",
     "BigBullishStrategy",
     "SuperB1Strategy",
+    "InstAccumulationStrategy",
 ]
