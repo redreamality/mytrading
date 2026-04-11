@@ -23,28 +23,7 @@ from mytrading.strategies import (
 )
 
 
-def make_kline_df(n: int = 150, seed: int = 42, trend: str = "up") -> pd.DataFrame:
-    """生成模拟 K 线数据"""
-    rng = np.random.default_rng(seed)
-    if trend == "up":
-        close = 100 + np.cumsum(np.abs(rng.normal(0.1, 0.5, n)))
-    elif trend == "down":
-        close = 100 - np.cumsum(np.abs(rng.normal(0.1, 0.5, n)))
-    else:
-        close = 100 + np.cumsum(rng.normal(0, 1, n))
-    high = close + rng.uniform(0.5, 2, n)
-    low = close - rng.uniform(0.5, 2, n)
-    open_ = close + rng.uniform(-1, 1, n)
-    volume = rng.integers(1000, 10000, n).astype(float)
-    dates = pd.date_range("2024-01-01", periods=n, freq="D")
-    return pd.DataFrame({
-        "date": dates,
-        "open": open_,
-        "high": high,
-        "low": low,
-        "close": close,
-        "volume": volume,
-    })
+from conftest import make_kline_df
 
 
 class TestStrategyRegistry:

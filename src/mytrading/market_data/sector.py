@@ -1,33 +1,16 @@
-"""Sector/board data fetching module.
-
-Fetches industry and concept board data:
-- Industry boards (行业板块): e.g., 银行, 房地产, 医药生物
-- Concept boards (概念板块): e.g., 人工智能, 新能源汽车
-
-Data source: akshare (东方财富)
-"""
+"""Sector/board data fetching — industry and concept boards from akshare."""
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import Callable, Literal
 
 import pandas as pd
 
-from mytrading.io_utils import ensure_dir
+from mytrading.market_data.csv_io import read_csv, write_csv
 from mytrading.market_data.paths import MarketDataPaths, normalize_cn_equity_code
 from mytrading.market_data.provenance import ProvenanceStore, utc_now_iso
 
-
 SectorSource = Literal["cache", "akshare"]
-
-
-def _read_csv(path) -> pd.DataFrame:
-    return pd.read_csv(path, encoding="utf-8-sig", dtype=str)
-
-
-def _write_csv(path, df: pd.DataFrame) -> None:
-    ensure_dir(path.parent)
-    df.to_csv(path, index=False, encoding="utf-8-sig")
 
 
 @dataclass(frozen=True)
@@ -52,297 +35,165 @@ class StockSectors:
     concepts: list[Concept]
 
 
-def fetch_industry_list(
+
+
+
+def _fetch_board_list_generic(
     *,
-    paths: MarketDataPaths,
+    cache_path,
+    ak_func: Callable[[], pd.DataFrame],
+    item_cls: type,
+    prov_key: str,
     prov: ProvenanceStore,
-    force_refresh: bool = False,
-) -> tuple[list[Industry], SectorSource]:
-    """Fetch list of industry boards.
-
-    Args:
-        paths: MarketDataPaths instance
-        prov: ProvenanceStore instance
-        force_refresh: If True, ignore cache
-
-    Returns:
-        Tuple of (list of Industry, source)
-    """
-    cache_path = paths.industry_list_path
-
-    # Check cache
+    force_refresh: bool,
+) -> tuple[list, SectorSource]:
+    """Generic fetch for board list (industry or concept)."""
     if cache_path.exists() and not force_refresh:
-        df = _read_csv(cache_path)
+        df = read_csv(cache_path, dtype=str)
         if {"code", "name"}.issubset(df.columns) and not df.empty:
-            items = [Industry(code=str(r["code"]), name=str(r["name"])) for _, r in df.iterrows()]
+            items = [item_cls(code=str(r["code"]), name=str(r["name"])) for _, r in df.iterrows()]
             return items, "cache"
 
-    # Fetch from akshare
-    import akshare as ak
-
-    raw = ak.stock_board_industry_name_em()
-
-    # Standardize columns
-    col_map = {
-        "板块代码": "code",
-        "板块名称": "name",
-    }
-    raw = raw.rename(columns=col_map)
-
+    raw = ak_func()
+    raw = raw.rename(columns={"板块代码": "code", "板块名称": "name"})
     df = raw[["code", "name"]].drop_duplicates().sort_values("code").reset_index(drop=True)
+    write_csv(cache_path, df)
 
-    # Save to cache
-    _write_csv(cache_path, df)
-
-    # Record provenance
-    prov.record(
-        "sector/industry/list",
-        {
-            "source": "akshare",
-            "fetched_at_utc": utc_now_iso(),
-            "rows": int(len(df)),
-        },
-    )
-
-    items = [Industry(code=str(r["code"]), name=str(r["name"])) for _, r in df.iterrows()]
+    prov.record(prov_key, {
+        "source": "akshare", "fetched_at_utc": utc_now_iso(), "rows": int(len(df)),
+    })
+    items = [item_cls(code=str(r["code"]), name=str(r["name"])) for _, r in df.iterrows()]
     return items, "akshare"
+
+
+def _fetch_board_constituents_generic(
+    *,
+    board_name: str,
+    board_code: str,
+    cache_path,
+    ak_func: Callable[[str], pd.DataFrame],
+    prov_key: str,
+    prov: ProvenanceStore,
+    force_refresh: bool,
+) -> tuple[list[str], SectorSource]:
+    """Generic fetch for board constituents (industry or concept)."""
+    if cache_path.exists() and not force_refresh:
+        df = read_csv(cache_path, dtype=str)
+        if "code" in df.columns and not df.empty:
+            return [normalize_cn_equity_code(str(c)) for c in df["code"].tolist()], "cache"
+
+    raw = ak_func(symbol=board_name)
+    if raw is None or raw.empty:
+        return [], "akshare"
+
+    code_col = "代码" if "代码" in raw.columns else raw.columns[0]
+    codes = [normalize_cn_equity_code(str(c)) for c in raw[code_col].tolist()]
+
+    df = pd.DataFrame({"code": codes})
+    if "名称" in raw.columns:
+        df["name"] = raw["名称"].tolist()
+    write_csv(cache_path, df)
+
+    prov.record(prov_key, {
+        "source": "akshare", "fetched_at_utc": utc_now_iso(),
+        "board_name": board_name, "count": len(codes),
+    })
+    return codes, "akshare"
+
+
+
+
+
+def fetch_industry_list(
+    *, paths: MarketDataPaths, prov: ProvenanceStore, force_refresh: bool = False,
+) -> tuple[list[Industry], SectorSource]:
+    """Fetch list of industry boards."""
+    import akshare as ak
+    return _fetch_board_list_generic(
+        cache_path=paths.industry_list_path, ak_func=ak.stock_board_industry_name_em,
+        item_cls=Industry, prov_key="sector/industry/list",
+        prov=prov, force_refresh=force_refresh,
+    )
 
 
 def fetch_concept_list(
-    *,
-    paths: MarketDataPaths,
-    prov: ProvenanceStore,
-    force_refresh: bool = False,
+    *, paths: MarketDataPaths, prov: ProvenanceStore, force_refresh: bool = False,
 ) -> tuple[list[Concept], SectorSource]:
-    """Fetch list of concept boards.
-
-    Args:
-        paths: MarketDataPaths instance
-        prov: ProvenanceStore instance
-        force_refresh: If True, ignore cache
-
-    Returns:
-        Tuple of (list of Concept, source)
-    """
-    cache_path = paths.concept_list_path
-
-    # Check cache
-    if cache_path.exists() and not force_refresh:
-        df = _read_csv(cache_path)
-        if {"code", "name"}.issubset(df.columns) and not df.empty:
-            items = [Concept(code=str(r["code"]), name=str(r["name"])) for _, r in df.iterrows()]
-            return items, "cache"
-
-    # Fetch from akshare
+    """Fetch list of concept boards."""
     import akshare as ak
-
-    raw = ak.stock_board_concept_name_em()
-
-    # Standardize columns
-    col_map = {
-        "板块代码": "code",
-        "板块名称": "name",
-    }
-    raw = raw.rename(columns=col_map)
-
-    df = raw[["code", "name"]].drop_duplicates().sort_values("code").reset_index(drop=True)
-
-    # Save to cache
-    _write_csv(cache_path, df)
-
-    # Record provenance
-    prov.record(
-        "sector/concept/list",
-        {
-            "source": "akshare",
-            "fetched_at_utc": utc_now_iso(),
-            "rows": int(len(df)),
-        },
+    return _fetch_board_list_generic(
+        cache_path=paths.concept_list_path, ak_func=ak.stock_board_concept_name_em,
+        item_cls=Concept, prov_key="sector/concept/list",
+        prov=prov, force_refresh=force_refresh,
     )
-
-    items = [Concept(code=str(r["code"]), name=str(r["name"])) for _, r in df.iterrows()]
-    return items, "akshare"
 
 
 def fetch_industry_constituents(
-    *,
-    industry: Industry | str,
-    paths: MarketDataPaths,
-    prov: ProvenanceStore,
-    force_refresh: bool = False,
+    *, industry: Industry | str, paths: MarketDataPaths,
+    prov: ProvenanceStore, force_refresh: bool = False,
 ) -> tuple[list[str], SectorSource]:
-    """Fetch constituent stocks of an industry board.
-
-    Args:
-        industry: Industry instance or industry name (e.g., "银行")
-        paths: MarketDataPaths instance
-        prov: ProvenanceStore instance
-        force_refresh: If True, ignore cache
-
-    Returns:
-        Tuple of (list of stock codes, source)
-    """
-    if isinstance(industry, Industry):
-        industry_name = industry.name
-        industry_code = industry.code
-    else:
-        industry_name = str(industry)
-        industry_code = industry_name  # Use name as code for path
-
-    cache_path = paths.industry_constituents_path(industry_code=industry_code)
-
-    # Check cache
-    if cache_path.exists() and not force_refresh:
-        df = _read_csv(cache_path)
-        if "code" in df.columns and not df.empty:
-            codes = [normalize_cn_equity_code(str(c)) for c in df["code"].tolist()]
-            return codes, "cache"
-
-    # Fetch from akshare
+    """Fetch constituent stocks of an industry board."""
     import akshare as ak
-
-    raw = ak.stock_board_industry_cons_em(symbol=industry_name)
-
-    if raw is None or raw.empty:
-        return [], "akshare"
-
-    # Extract stock codes
-    code_col = "代码" if "代码" in raw.columns else raw.columns[0]
-    codes = [normalize_cn_equity_code(str(c)) for c in raw[code_col].tolist()]
-
-    # Save to cache
-    df = pd.DataFrame({"code": codes})
-    if "名称" in raw.columns:
-        df["name"] = raw["名称"].tolist()
-    _write_csv(cache_path, df)
-
-    # Record provenance
-    prov.record(
-        f"sector/industry/constituents/{industry_code}",
-        {
-            "source": "akshare",
-            "fetched_at_utc": utc_now_iso(),
-            "industry_name": industry_name,
-            "count": len(codes),
-        },
+    if isinstance(industry, Industry):
+        name, code = industry.name, industry.code
+    else:
+        name = code = str(industry)
+    return _fetch_board_constituents_generic(
+        board_name=name, board_code=code,
+        cache_path=paths.industry_constituents_path(industry_code=code),
+        ak_func=ak.stock_board_industry_cons_em,
+        prov_key=f"sector/industry/constituents/{code}",
+        prov=prov, force_refresh=force_refresh,
     )
-
-    return codes, "akshare"
 
 
 def fetch_concept_constituents(
-    *,
-    concept: Concept | str,
-    paths: MarketDataPaths,
-    prov: ProvenanceStore,
-    force_refresh: bool = False,
+    *, concept: Concept | str, paths: MarketDataPaths,
+    prov: ProvenanceStore, force_refresh: bool = False,
 ) -> tuple[list[str], SectorSource]:
-    """Fetch constituent stocks of a concept board.
-
-    Args:
-        concept: Concept instance or concept name (e.g., "人工智能")
-        paths: MarketDataPaths instance
-        prov: ProvenanceStore instance
-        force_refresh: If True, ignore cache
-
-    Returns:
-        Tuple of (list of stock codes, source)
-    """
-    if isinstance(concept, Concept):
-        concept_name = concept.name
-        concept_code = concept.code
-    else:
-        concept_name = str(concept)
-        concept_code = concept_name
-
-    cache_path = paths.concept_constituents_path(concept_code=concept_code)
-
-    # Check cache
-    if cache_path.exists() and not force_refresh:
-        df = _read_csv(cache_path)
-        if "code" in df.columns and not df.empty:
-            codes = [normalize_cn_equity_code(str(c)) for c in df["code"].tolist()]
-            return codes, "cache"
-
-    # Fetch from akshare
+    """Fetch constituent stocks of a concept board."""
     import akshare as ak
-
-    raw = ak.stock_board_concept_cons_em(symbol=concept_name)
-
-    if raw is None or raw.empty:
-        return [], "akshare"
-
-    # Extract stock codes
-    code_col = "代码" if "代码" in raw.columns else raw.columns[0]
-    codes = [normalize_cn_equity_code(str(c)) for c in raw[code_col].tolist()]
-
-    # Save to cache
-    df = pd.DataFrame({"code": codes})
-    if "名称" in raw.columns:
-        df["name"] = raw["名称"].tolist()
-    _write_csv(cache_path, df)
-
-    # Record provenance
-    prov.record(
-        f"sector/concept/constituents/{concept_code}",
-        {
-            "source": "akshare",
-            "fetched_at_utc": utc_now_iso(),
-            "concept_name": concept_name,
-            "count": len(codes),
-        },
+    if isinstance(concept, Concept):
+        name, code = concept.name, concept.code
+    else:
+        name = code = str(concept)
+    return _fetch_board_constituents_generic(
+        board_name=name, board_code=code,
+        cache_path=paths.concept_constituents_path(concept_code=code),
+        ak_func=ak.stock_board_concept_cons_em,
+        prov_key=f"sector/concept/constituents/{code}",
+        prov=prov, force_refresh=force_refresh,
     )
-
-    return codes, "akshare"
 
 
 def fetch_stock_sectors(
-    *,
-    code: str,
-    paths: MarketDataPaths,
-    prov: ProvenanceStore,
-    force_refresh: bool = False,
+    *, code: str, paths: MarketDataPaths,
+    prov: ProvenanceStore, force_refresh: bool = False,
 ) -> StockSectors:
-    """Get all sectors (industries and concepts) that a stock belongs to.
-
-    Note: This requires iterating through all sector constituents,
-    which can be slow. Consider caching the reverse mapping.
-
-    Args:
-        code: Stock code (6 digits)
-        paths: MarketDataPaths instance
-        prov: ProvenanceStore instance
-        force_refresh: If True, ignore cache
-
-    Returns:
-        StockSectors instance with industries and concepts
-    """
+    """Get all sectors (industries and concepts) that a stock belongs to."""
     code = normalize_cn_equity_code(code)
-
     industries_found: list[Industry] = []
     concepts_found: list[Concept] = []
 
-    # Check industries
     industry_list, _ = fetch_industry_list(paths=paths, prov=prov, force_refresh=force_refresh)
-    for industry in industry_list:
+    for ind in industry_list:
         try:
             constituents, _ = fetch_industry_constituents(
-                industry=industry, paths=paths, prov=prov, force_refresh=force_refresh
+                industry=ind, paths=paths, prov=prov, force_refresh=force_refresh,
             )
             if code in constituents:
-                industries_found.append(industry)
+                industries_found.append(ind)
         except Exception:
             continue
 
-    # Check concepts
     concept_list, _ = fetch_concept_list(paths=paths, prov=prov, force_refresh=force_refresh)
-    for concept in concept_list:
+    for con in concept_list:
         try:
             constituents, _ = fetch_concept_constituents(
-                concept=concept, paths=paths, prov=prov, force_refresh=force_refresh
+                concept=con, paths=paths, prov=prov, force_refresh=force_refresh,
             )
             if code in constituents:
-                concepts_found.append(concept)
+                concepts_found.append(con)
         except Exception:
             continue
 

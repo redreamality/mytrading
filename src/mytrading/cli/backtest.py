@@ -6,10 +6,7 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import asdict
 from pathlib import Path
-
-import pandas as pd
 
 from mytrading.backtest import (
     BacktestEngine,
@@ -18,42 +15,12 @@ from mytrading.backtest import (
     generate_json_report,
     generate_html_report,
 )
+from mytrading.market_data.kline_loader import load_kline_data
 from mytrading.market_data.paths import MarketDataPaths
-from mytrading.market_data.schema import standardize_kline_df
 from mytrading.strategies import get_strategy
 
 
 logger = logging.getLogger(__name__)
-
-
-def _load_kline_data(
-    paths: MarketDataPaths,
-    adjust: str = "qfq",
-    limit: int | None = None,
-) -> dict[str, pd.DataFrame]:
-    """加载 K 线数据"""
-    kline_dir = paths.kline_day_dir / adjust
-    if not kline_dir.exists():
-        logger.warning(f"Kline directory not found: {kline_dir}")
-        return {}
-
-    data: dict[str, pd.DataFrame] = {}
-    csv_files = list(kline_dir.glob("*.csv"))
-
-    if limit and limit > 0:
-        csv_files = csv_files[:limit]
-
-    for csv_path in csv_files:
-        code = csv_path.stem
-        try:
-            df = pd.read_csv(csv_path)
-            df = standardize_kline_df(df)
-            data[code] = df
-        except Exception as e:
-            logger.debug(f"Failed to load {code}: {e}")
-            continue
-
-    return data
 
 
 def run_backtest(
@@ -114,7 +81,7 @@ def run_backtest(
     """
     # 加载数据
     logger.info(f"Loading kline data from {paths.kline_day_dir}...")
-    data = _load_kline_data(paths, adjust=adjust, limit=limit)
+    data = load_kline_data(paths, adjust=adjust, limit=limit)
     if not data:
         raise ValueError("No kline data loaded")
     logger.info(f"Loaded {len(data)} stocks")

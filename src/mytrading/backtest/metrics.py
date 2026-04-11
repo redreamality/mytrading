@@ -26,19 +26,7 @@ class BacktestMetrics:
 
 
 def calculate_total_return(returns: Sequence[float]) -> float:
-    """
-    计算总收益率
-
-    Parameters
-    ----------
-    returns : Sequence[float]
-        每笔交易的收益率序列
-
-    Returns
-    -------
-    float
-        总收益率（累乘）
-    """
+    """计算总收益率（累乘）。"""
     if not returns:
         return 0.0
     cumulative = 1.0
@@ -48,21 +36,7 @@ def calculate_total_return(returns: Sequence[float]) -> float:
 
 
 def calculate_annualized_return(total_return: float, days: int) -> float:
-    """
-    计算年化收益率
-
-    Parameters
-    ----------
-    total_return : float
-        总收益率
-    days : int
-        总交易天数
-
-    Returns
-    -------
-    float
-        年化收益率
-    """
+    """计算年化收益率，假设每年 252 个交易日。"""
     if days <= 0:
         return 0.0
     years = days / 252  # 假设每年 252 个交易日
@@ -72,19 +46,7 @@ def calculate_annualized_return(total_return: float, days: int) -> float:
 
 
 def calculate_win_rate(returns: Sequence[float]) -> float:
-    """
-    计算胜率
-
-    Parameters
-    ----------
-    returns : Sequence[float]
-        每笔交易的收益率序列
-
-    Returns
-    -------
-    float
-        胜率 (0-1)
-    """
+    """计算胜率 (0-1)。"""
     if not returns:
         return 0.0
     wins = sum(1 for r in returns if r > 0)
@@ -92,19 +54,7 @@ def calculate_win_rate(returns: Sequence[float]) -> float:
 
 
 def calculate_max_drawdown(equity_curve: Sequence[float]) -> float:
-    """
-    计算最大回撤
-
-    Parameters
-    ----------
-    equity_curve : Sequence[float]
-        权益曲线（净值序列）
-
-    Returns
-    -------
-    float
-        最大回撤（正数，如 0.2 表示 20% 回撤）
-    """
+    """计算最大回撤（正数，如 0.2 表示 20% 回撤）。"""
     if not equity_curve or len(equity_curve) < 2:
         return 0.0
 
@@ -119,23 +69,7 @@ def calculate_sharpe_ratio(
     risk_free_rate: float = 0.03,
     periods_per_year: int = 252,
 ) -> float:
-    """
-    计算夏普比率
-
-    Parameters
-    ----------
-    returns : Sequence[float]
-        每期收益率序列
-    risk_free_rate : float
-        年化无风险利率
-    periods_per_year : int
-        每年的周期数
-
-    Returns
-    -------
-    float
-        夏普比率
-    """
+    """计算夏普比率。"""
     if not returns or len(returns) < 2:
         return 0.0
 
@@ -156,19 +90,7 @@ def calculate_sharpe_ratio(
 
 
 def calculate_profit_factor(returns: Sequence[float]) -> float:
-    """
-    计算盈亏比
-
-    Parameters
-    ----------
-    returns : Sequence[float]
-        每笔交易的收益率序列
-
-    Returns
-    -------
-    float
-        盈亏比（总盈利 / 总亏损）
-    """
+    """计算盈亏比（总盈利 / 总亏损）。"""
     if not returns:
         return 0.0
 
@@ -187,25 +109,7 @@ def compute_metrics(
     equity_curve: Sequence[float],
     total_days: int,
 ) -> BacktestMetrics:
-    """
-    计算完整的回测指标
-
-    Parameters
-    ----------
-    trade_returns : Sequence[float]
-        每笔交易的收益率
-    holding_days : Sequence[int]
-        每笔交易的持仓天数
-    equity_curve : Sequence[float]
-        权益曲线
-    total_days : int
-        回测总天数
-
-    Returns
-    -------
-    BacktestMetrics
-        回测指标
-    """
+    """计算完整的回测指标。"""
     total_return = calculate_total_return(trade_returns)
     annualized_return = calculate_annualized_return(total_return, total_days)
     win_rate = calculate_win_rate(trade_returns)

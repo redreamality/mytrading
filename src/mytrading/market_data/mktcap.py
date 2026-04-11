@@ -50,7 +50,6 @@ def _standardize_mktcap_df(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def _fetch_mktcap_akshare() -> tuple[pd.DataFrame | None, MktcapSource]:
-    """通过 akshare (push2.eastmoney.com) 获取全 A 股市值快照。"""
     import akshare as ak
 
     for attempt in range(1, 4):
@@ -67,11 +66,7 @@ def _fetch_mktcap_akshare() -> tuple[pd.DataFrame | None, MktcapSource]:
 
 
 def _fetch_mktcap_datacenter() -> tuple[pd.DataFrame | None, MktcapSource]:
-    """通过 datacenter-web.eastmoney.com 获取全 A 股市值快照（备用源）。
-
-    该接口不走 push2 域名，可绕过 TLS 指纹检测导致的连接失败。
-    按最近交易日过滤，约 5000+ 条，分页约 11 页即可拉完。
-    """
+    """datacenter-web fallback — 绕过 push2 TLS 指纹检测。"""
     import requests
 
     url = "https://datacenter-web.eastmoney.com/api/data/v1/get"
@@ -144,11 +139,6 @@ def fetch_mktcap_snapshot(
     max_age_days: int,
     force_refresh: bool,
 ) -> tuple[pd.DataFrame, str, MktcapSource]:
-    """
-    Fetch CN equity market cap snapshot and persist to data_root.
-
-    Note: mktcap snapshot currently uses akshare only (cache-first).
-    """
     yyyymmdd = snapshot_date.strip() if snapshot_date else _today_yyyymmdd()
     if yyyymmdd.lower() == "today":
         yyyymmdd = _today_yyyymmdd()
@@ -203,10 +193,5 @@ def build_universe_from_mktcap(
     df = df[(df["mktcap"] >= float(min_mktcap)) & (df["mktcap"] <= float(max_mktcap))].copy()
 
     if exclude_gem_star_bj:
-        def _is_excluded(code: str) -> bool:
-            return code.startswith(("30", "68", "8", "4"))
-
-        df = df[~df["code"].map(_is_excluded)]
-
+        df = df[~df["code"].str.startswith(("30", "68", "8", "4"))]
     return sorted(df["code"].astype(str).tolist())
-

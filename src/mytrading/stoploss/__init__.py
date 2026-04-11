@@ -17,6 +17,8 @@ from mytrading.stoploss.conditions import (
     TimeStopLoss,
     S1StopLoss,
     OpenPriceStopLoss,
+)
+from mytrading.stoploss.trailing import (
     MAStopLoss,
     TrailingStopLoss,
 )

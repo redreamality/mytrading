@@ -1,14 +1,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 from tqdm import tqdm
 
-from rq1.cache import CachePaths, ProvenanceStore
+from rq1.cache import CachePaths, ProvenanceStore, utc_now_iso
 from rq1.data_sources import fetch_sh000001_daily, fetch_sw1_daily, fetch_sw1_industries
 from rq1.dates import parse_date
 from rq1.io_utils import ensure_dir, write_json
@@ -33,11 +32,7 @@ class RQ1Config:
     industries: list[str]
 
 
-def _utc_iso() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def _wide_close_df(
+def _build_industry_close_wide(
     *,
     index_dates: list,
     industry_frames: dict[str, pd.DataFrame],
@@ -104,7 +99,7 @@ def run_rq1(cfg: RQ1Config) -> None:
     # 4) Align closes to index calendar and persist wide close file for reporting
     output_dir = ensure_dir(cfg.output_dir)
     data_dir = ensure_dir(output_dir / "data")
-    wide_close = _wide_close_df(index_dates=index_dates, industry_frames=industry_frames)
+    wide_close = _build_industry_close_wide(index_dates=index_dates, industry_frames=industry_frames)
     wide_close_path = data_dir / "industry_close_wide.csv"
     wide_close.to_csv(wide_close_path, index=False, encoding="utf-8-sig")
 
@@ -141,7 +136,7 @@ def run_rq1(cfg: RQ1Config) -> None:
         row["name"] = industry_name.get(row["code"], row["code"])
 
     meta: dict[str, Any] = {
-        "generated_at_utc": _utc_iso(),
+        "generated_at_utc": utc_now_iso(),
         "start_date": str(start_d),
         "end_date": str(end_d),
         "index": "sh000001",

@@ -21,54 +21,7 @@ from mytrading.stoploss import (
 )
 
 
-def make_position(
-    code: str = "000001",
-    buy_date: date = date(2024, 1, 10),
-    buy_price: float = 10.0,
-    shares: int = 1000,
-    entry_low: float = 9.5,
-    entry_open: float = 9.8,
-) -> PositionInfo:
-    """创建测试用持仓"""
-    return PositionInfo(
-        code=code,
-        buy_date=buy_date,
-        buy_price=buy_price,
-        shares=shares,
-        entry_context={"entry_low": entry_low, "entry_open": entry_open},
-    )
-
-
-def make_bar(
-    date_val: date = date(2024, 1, 15),
-    open_: float = 10.0,
-    high: float = 10.5,
-    low: float = 9.8,
-    close: float = 10.2,
-    volume: float = 10000,
-) -> pd.Series:
-    """创建测试用 K 线"""
-    return pd.Series({
-        "date": date_val,
-        "open": open_,
-        "high": high,
-        "low": low,
-        "close": close,
-        "volume": volume,
-    })
-
-
-def make_history(n: int = 20, base_price: float = 10.0) -> pd.DataFrame:
-    """创建测试用历史数据"""
-    dates = pd.date_range("2024-01-01", periods=n, freq="D")
-    return pd.DataFrame({
-        "date": dates,
-        "open": [base_price] * n,
-        "high": [base_price + 0.5] * n,
-        "low": [base_price - 0.5] * n,
-        "close": [base_price] * n,
-        "volume": [10000.0] * n,
-    })
+from conftest import make_position, make_bar, make_history
 
 
 class TestPriceStopLoss:

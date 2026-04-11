@@ -70,25 +70,7 @@ class RiskManager:
         price: float,
         shares: int,
     ) -> RiskCheckResult:
-        """
-        检查是否可以开仓
-
-        Parameters
-        ----------
-        portfolio : Portfolio
-            投资组合
-        code : str
-            股票代码
-        price : float
-            买入价格
-        shares : int
-            买入股数
-
-        Returns
-        -------
-        RiskCheckResult
-            检查结果
-        """
+        """检查是否可以开仓，返回检查结果（可能调整股数）。"""
         # 已持有该股票
         if portfolio.has_position(code):
             return RiskCheckResult(
@@ -182,25 +164,7 @@ class RiskManager:
         win_rate: float = 0.0,
         pl_ratio: float = 0.0,
     ) -> int:
-        """
-        计算建议的仓位大小
-
-        Parameters
-        ----------
-        portfolio : Portfolio
-            投资组合
-        price : float
-            买入价格
-        win_rate : float
-            历史胜率
-        pl_ratio : float
-            盈亏比
-
-        Returns
-        -------
-        int
-            建议买入股数（100的整数倍）
-        """
+        """计算建议买入股数（100的整数倍），优先使用凯利公式。"""
         equity = portfolio.total_equity
 
         # 使用凯利公式计算仓位比例
@@ -224,19 +188,7 @@ class RiskManager:
         self,
         portfolio: Portfolio,
     ) -> tuple[bool, str]:
-        """
-        检查组合是否触发止损
-
-        Parameters
-        ----------
-        portfolio : Portfolio
-            投资组合
-
-        Returns
-        -------
-        tuple[bool, str]
-            (是否触发止损, 原因)
-        """
+        """检查组合是否触发止损，返回 (是否触发, 原因)。"""
         drawdown = portfolio.current_drawdown
         if drawdown >= self.config.portfolio_stop_loss:
             return True, f"组合回撤 {drawdown:.1%} 超过止损线 {self.config.portfolio_stop_loss:.0%}"

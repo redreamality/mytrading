@@ -19,23 +19,7 @@ from mytrading.indicators import (
 )
 
 
-def make_kline_df(n: int = 100, seed: int = 42) -> pd.DataFrame:
-    """生成模拟 K 线数据"""
-    rng = np.random.default_rng(seed)
-    close = 100 + np.cumsum(rng.normal(0, 1, n))
-    high = close + rng.uniform(0.5, 2, n)
-    low = close - rng.uniform(0.5, 2, n)
-    open_ = close + rng.uniform(-1, 1, n)
-    volume = rng.integers(1000, 10000, n)
-    dates = pd.date_range("2024-01-01", periods=n, freq="D")
-    return pd.DataFrame({
-        "date": dates,
-        "open": open_,
-        "high": high,
-        "low": low,
-        "close": close,
-        "volume": volume,
-    })
+from conftest import make_kline_df
 
 
 class TestKDJ:

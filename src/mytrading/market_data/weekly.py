@@ -1,19 +1,14 @@
-"""Weekly kline data fetching module.
-
-Fetches weekly OHLCV data for CN equities.
-Primary source: mootdx bars(frequency=5)
-Fallback: Aggregate from daily data
-"""
+"""Weekly kline fetching: mootdx bars(frequency=5) → daily aggregation fallback."""
 from __future__ import annotations
 
 import datetime as dt
 import threading
-from dataclasses import dataclass
 from typing import Literal
 
 import pandas as pd
 
-from mytrading.io_utils import ensure_dir
+from mytrading.market_data.csv_io import read_csv, write_csv
+from mytrading.market_data.date_utils import parse_date, to_yyyymmdd
 from mytrading.market_data.paths import MarketDataPaths, normalize_adjust, normalize_cn_equity_code
 from mytrading.market_data.provenance import ProvenanceStore, utc_now_iso
 from mytrading.market_data.schema import KLINE_COLUMNS, standardize_kline_df
@@ -22,32 +17,12 @@ from mytrading.market_data.schema import KLINE_COLUMNS, standardize_kline_df
 WeeklySource = Literal["cache", "mootdx", "daily_agg"]
 
 
-def parse_date(value: str) -> dt.date:
-    """Parse date string to date object."""
-    s = str(value).strip()
-    if not s:
-        raise ValueError("date is empty")
-    if s.lower() == "today":
-        return dt.date.today()
-    for fmt in ("%Y-%m-%d", "%Y%m%d"):
-        try:
-            return dt.datetime.strptime(s, fmt).date()
-        except ValueError:
-            continue
-    raise ValueError("date must be YYYY-MM-DD, YYYYMMDD, or 'today'")
-
-
-def to_yyyymmdd(d: dt.date) -> str:
-    return d.strftime("%Y%m%d")
-
-
 def _read_weekly_csv(path) -> pd.DataFrame:
-    return standardize_kline_df(pd.read_csv(path, encoding="utf-8-sig"))
+    return standardize_kline_df(read_csv(path))
 
 
 def _write_weekly_csv(path, df: pd.DataFrame) -> None:
-    ensure_dir(path.parent)
-    df.to_csv(path, index=False, encoding="utf-8-sig")
+    write_csv(path, df)
 
 
 _mootdx_thread_local = threading.local()
@@ -67,17 +42,7 @@ def _mootdx_client():
 def _fetch_weekly_mootdx(
     *, code: str, start: str, end: str, adjust: str
 ) -> pd.DataFrame:
-    """Fetch weekly kline from mootdx.
-
-    Args:
-        code: Stock code (6 digits)
-        start: Start date (YYYYMMDD)
-        end: End date (YYYYMMDD)
-        adjust: Adjustment type (qfq, hfq, none)
-
-    Returns:
-        DataFrame with weekly OHLCV data
-    """
+    """Fetch weekly kline from mootdx."""
     code = normalize_cn_equity_code(code)
     adjust = normalize_adjust(adjust)
 
@@ -108,22 +73,7 @@ def _fetch_weekly_mootdx(
 
 
 def aggregate_daily_to_weekly(daily_df: pd.DataFrame) -> pd.DataFrame:
-    """Aggregate daily kline data to weekly.
-
-    Weekly bars use Friday as the week-end date.
-    OHLCV aggregation:
-    - Open: first open of the week
-    - High: max high of the week
-    - Low: min low of the week
-    - Close: last close of the week
-    - Volume: sum of volumes
-
-    Args:
-        daily_df: DataFrame with daily OHLCV data (must have 'date' column)
-
-    Returns:
-        DataFrame with weekly OHLCV data
-    """
+    """Aggregate daily OHLCV to weekly bars (week ending Friday)."""
     if daily_df.empty:
         return pd.DataFrame(columns=KLINE_COLUMNS)
 
@@ -163,23 +113,7 @@ def fetch_weekly_kline(
     force_refresh: bool = False,
     use_daily_fallback: bool = True,
 ) -> tuple[pd.DataFrame, WeeklySource]:
-    """Fetch weekly kline data for a stock.
-
-    Priority: cache > mootdx > daily aggregation
-
-    Args:
-        code: Stock code (6 digits)
-        start: Start date (YYYY-MM-DD, YYYYMMDD, or "today")
-        end: End date (YYYY-MM-DD, YYYYMMDD, or "today")
-        adjust: Adjustment type (qfq, hfq, none)
-        paths: MarketDataPaths instance
-        prov: ProvenanceStore instance
-        force_refresh: If True, ignore cache
-        use_daily_fallback: If True, aggregate from daily data if mootdx fails
-
-    Returns:
-        Tuple of (DataFrame with weekly OHLCV, source)
-    """
+    """Fetch weekly kline. Priority: cache > mootdx > daily aggregation."""
     code = normalize_cn_equity_code(code)
     adjust = normalize_adjust(adjust)
 
@@ -247,62 +181,3 @@ def fetch_weekly_kline(
     )
 
     return df, src
-
-
-@dataclass(frozen=True)
-class FetchWeeklyResult:
-    """Result of fetching weekly kline for one stock."""
-    code: str
-    ok: bool
-    source: WeeklySource | None
-    reason: str
-
-
-def fetch_weekly_batch(
-    *,
-    codes: list[str],
-    start: str,
-    end: str,
-    adjust: str,
-    paths: MarketDataPaths,
-    prov: ProvenanceStore,
-    force_refresh: bool = False,
-    use_daily_fallback: bool = True,
-) -> tuple[list[FetchWeeklyResult], list[str]]:
-    """Fetch weekly kline for multiple stocks.
-
-    Args:
-        codes: List of stock codes
-        start: Start date
-        end: End date
-        adjust: Adjustment type
-        paths: MarketDataPaths instance
-        prov: ProvenanceStore instance
-        force_refresh: If True, ignore cache
-        use_daily_fallback: If True, aggregate from daily if mootdx fails
-
-    Returns:
-        Tuple of (list of results, list of failed codes)
-    """
-    codes = [normalize_cn_equity_code(c) for c in codes]
-    results: list[FetchWeeklyResult] = []
-    failed: list[str] = []
-
-    for code in codes:
-        try:
-            df, src = fetch_weekly_kline(
-                code=code,
-                start=start,
-                end=end,
-                adjust=adjust,
-                paths=paths,
-                prov=prov,
-                force_refresh=force_refresh,
-                use_daily_fallback=use_daily_fallback,
-            )
-            results.append(FetchWeeklyResult(code=code, ok=True, source=src, reason="ok"))
-        except Exception as e:
-            results.append(FetchWeeklyResult(code=code, ok=False, source=None, reason=str(e)))
-            failed.append(code)
-
-    return results, failed
