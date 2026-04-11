@@ -36,10 +36,16 @@ class Position:
     shares: int
     strategy_name: str = ""  # 策略名称
     stop_loss: StopLossCondition | None = None  # 止损条件
+    profit_runner: StopLossCondition | None = None  # 放飞条件
     entry_context: dict = field(default_factory=dict)  # 买入上下文
 
     @classmethod
-    def from_holding(cls, holding: Holding, stop_loss: StopLossCondition | None = None) -> Position:
+    def from_holding(
+        cls,
+        holding: Holding,
+        stop_loss: StopLossCondition | None = None,
+        profit_runner: StopLossCondition | None = None,
+    ) -> Position:
         """从 Holding 创建 Position"""
         return cls(
             code=holding.code,
@@ -48,6 +54,7 @@ class Position:
             shares=holding.shares,
             strategy_name=holding.strategy_name,
             stop_loss=stop_loss,
+            profit_runner=profit_runner,
             entry_context=holding.entry_context,
         )
 
@@ -283,6 +290,7 @@ class BacktestEngine:
 
         # 获取止损条件和买入上下文
         stop_loss = strategy.get_stop_loss() or self.config.default_stop_loss
+        profit_runner = strategy.get_profit_runner()
         entry_context = strategy.get_entry_context(hist)
 
         self.capital -= total_cost
@@ -293,6 +301,7 @@ class BacktestEngine:
             shares=shares,
             strategy_name=strategy.name,
             stop_loss=stop_loss,
+            profit_runner=profit_runner,
             entry_context=entry_context,
         ))
 
@@ -317,18 +326,36 @@ class BacktestEngine:
         price: float,
         current_date: date,
         exit_reason: str = "",
-    ) -> Trade:
+        sell_ratio: float = 1.0,
+    ) -> tuple[Trade, bool]:
         """卖出股票"""
+        sell_ratio = float(sell_ratio)
+        if sell_ratio <= 0:
+            sell_ratio = 1.0
+        if sell_ratio > 1:
+            sell_ratio = 1.0
+
+        if sell_ratio >= 1.0:
+            sell_shares = position.shares
+        else:
+            # A 股按整手卖出，减仓默认近似一半（向下取整）
+            if position.shares >= 200:
+                sell_shares = (position.shares // 200) * 100
+            else:
+                sell_shares = position.shares
+        sell_shares = max(1, min(sell_shares, position.shares))
+        is_full_exit = sell_shares >= position.shares
+
         sell_price = self._get_price_with_slippage(price, is_buy=False)
-        sell_amount = position.shares * sell_price
+        sell_amount = sell_shares * sell_price
         commission = self.cost_calculator.calculate_sell_cost(sell_amount)
         net_amount = sell_amount - commission
 
         self.capital += net_amount
 
         # 计算收益率时考虑买入费用
-        buy_cost = self.cost_calculator.calculate_buy_cost(position.shares * position.buy_price)
-        total_buy_cost = position.shares * position.buy_price + buy_cost
+        buy_cost = self.cost_calculator.calculate_buy_cost(sell_shares * position.buy_price)
+        total_buy_cost = sell_shares * position.buy_price + buy_cost
         return_pct = (net_amount - total_buy_cost) / total_buy_cost
 
         holding_days = (current_date - position.buy_date).days
@@ -339,7 +366,7 @@ class BacktestEngine:
             buy_price=position.buy_price,
             sell_date=current_date,
             sell_price=sell_price,
-            shares=position.shares,
+            shares=sell_shares,
             return_pct=return_pct,
             holding_days=holding_days,
             exit_reason=exit_reason,
@@ -353,8 +380,10 @@ class BacktestEngine:
             sell_date=current_date,
             sell_price=sell_price,
             exit_reason=exit_reason,
+            shares=sell_shares,
         )
-        self._stop_loss_map.pop(position.code, None)
+        if is_full_exit:
+            self._stop_loss_map.pop(position.code, None)
 
         # 记录策略交易历史（用于凯利计算）
         if position.strategy_name:
@@ -362,8 +391,18 @@ class BacktestEngine:
                 self.strategy_trades[position.strategy_name] = []
             self.strategy_trades[position.strategy_name].append(return_pct)
 
-        logger.debug(f"SELL {position.code} @ {sell_price:.2f} return={return_pct:.2%} reason={exit_reason} on {current_date}")
-        return trade
+        if is_full_exit:
+            logger.debug(
+                f"SELL {position.code} @ {sell_price:.2f} x {sell_shares} "
+                f"return={return_pct:.2%} reason={exit_reason} on {current_date}"
+            )
+        else:
+            position.shares -= sell_shares
+            logger.debug(
+                f"REDUCE {position.code} @ {sell_price:.2f} x {sell_shares} "
+                f"remain={position.shares} reason={exit_reason} on {current_date}"
+            )
+        return trade, is_full_exit
 
     def _filter_by_date(
         self, df: pd.DataFrame, target_date: date, op: str = "le"
@@ -380,19 +419,44 @@ class BacktestEngine:
         op : str
             比较操作符: "le" (<=), "eq" (==)
         """
-        if df["date"].dtype == "object":
-            # datetime.date 类型
+        if df.empty:
+            return df
+
+        date_col = df["date"]
+        ts = pd.Timestamp(target_date)
+
+        if pd.api.types.is_datetime64_any_dtype(date_col):
             if op == "le":
-                return df[df["date"] <= target_date]
-            else:
-                return df[df["date"] == target_date]
-        else:
-            # datetime64 类型
-            ts = pd.Timestamp(target_date)
+                return df[date_col <= ts]
+            return df[date_col == ts]
+
+        # object dtype：兼容 datetime.date 与 str
+        sample = date_col.dropna().iloc[0] if date_col.notna().any() else None
+        if isinstance(sample, str):
+            converted = pd.to_datetime(date_col, errors="coerce").dt.normalize()
             if op == "le":
-                return df[df["date"] <= ts]
-            else:
-                return df[df["date"] == ts]
+                return df[converted <= ts]
+            return df[converted == ts]
+
+        if op == "le":
+            return df[date_col <= target_date]
+        return df[date_col == target_date]
+
+    @staticmethod
+    def _normalize_input_dates(data: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
+        """
+        将输入数据中的 date 列统一为 datetime64[ns]（午夜），提升比较稳定性。
+        """
+        normalized: dict[str, pd.DataFrame] = {}
+        for code, df in data.items():
+            if "date" not in df.columns:
+                normalized[code] = df
+                continue
+            out = df.copy()
+            out["date"] = pd.to_datetime(out["date"], errors="coerce").dt.normalize()
+            out = out.dropna(subset=["date"]).sort_values("date").reset_index(drop=True)
+            normalized[code] = out
+        return normalized
 
     def _get_portfolio_value(self, data: dict[str, pd.DataFrame], current_date: date) -> float:
         """计算当前组合价值"""
@@ -410,11 +474,12 @@ class BacktestEngine:
 
     def _should_sell(
         self,
+        strategy: StrategyBase,
         position: Position,
         current_bar: pd.Series,
         history: pd.DataFrame,
         current_date: date,
-    ) -> tuple[bool, str]:
+    ) -> tuple[bool, str, float]:
         """
         判断是否应该卖出
 
@@ -426,35 +491,58 @@ class BacktestEngine:
         current_price = current_bar["close"]
         holding_days = (current_date - position.buy_date).days
         return_pct = (current_price - position.buy_price) / position.buy_price
+        position_info = PositionInfo(
+            code=position.code,
+            buy_date=position.buy_date,
+            buy_price=position.buy_price,
+            shares=position.shares,
+            entry_context=position.entry_context,
+        )
 
         # 1. 策略级止损条件
         if position.stop_loss:
-            position_info = PositionInfo(
-                code=position.code,
-                buy_date=position.buy_date,
-                buy_price=position.buy_price,
-                shares=position.shares,
-                entry_context=position.entry_context,
-            )
             should_exit, reason = position.stop_loss.should_exit(
                 position_info, current_bar, history
             )
             if should_exit:
-                return True, reason
+                return True, reason, 1.0
 
         # 2. 配置级止损（兜底）
         if self.config.stop_loss and return_pct <= -self.config.stop_loss:
-            return True, f"配置止损: {return_pct:.2%}"
+            return True, f"配置止损: {return_pct:.2%}", 1.0
 
-        # 3. 止盈
+        # 3. 策略主动卖出信号
+        signal = strategy.get_sell_signal(position_info, current_bar, history)
+        sell_ratio = 1.0
+        if isinstance(signal, tuple) and len(signal) == 3:
+            should_exit, reason, sell_ratio = signal
+        else:
+            should_exit, reason = signal
+        if should_exit:
+            sell_ratio = float(sell_ratio)
+            if sell_ratio <= 0:
+                return False, "", 0.0
+            if sell_ratio > 1:
+                sell_ratio = 1.0
+            return True, reason, sell_ratio
+
+        # 4. 放飞止盈（利润奔跑后按回撤退出）
+        if position.profit_runner:
+            should_exit, reason = position.profit_runner.should_exit(
+                position_info, current_bar, history
+            )
+            if should_exit:
+                return True, reason, 1.0
+
+        # 5. 固定比例止盈
         if self.config.take_profit and return_pct >= self.config.take_profit:
-            return True, f"止盈: {return_pct:.2%}"
+            return True, f"止盈: {return_pct:.2%}", 1.0
 
-        # 4. 持仓天数到期（仅当无策略止损时使用）
-        if not position.stop_loss and holding_days >= self.config.holding_days:
-            return True, f"持仓到期: {holding_days}天"
+        # 6. 持仓天数到期（仅当无策略止损和无放飞条件时使用）
+        if (not position.stop_loss and not position.profit_runner) and holding_days >= self.config.holding_days:
+            return True, f"持仓到期: {holding_days}天", 1.0
 
-        return False, ""
+        return False, "", 0.0
 
     def run(
         self,
@@ -489,6 +577,7 @@ class BacktestEngine:
         # 解析日期
         start = self._parse_date(start_date)
         end = self._parse_date(end_date)
+        data = self._normalize_input_dates(data)
 
         # 获取所有交易日（统一转换为 datetime.date）
         all_dates: set[date] = set()
@@ -548,21 +637,28 @@ class BacktestEngine:
 
             # 1. 检查是否需要卖出
             positions_to_sell = []
+            positions_to_sell = []
             for pos in self.positions:
                 if pos.code in data:
                     df = data[pos.code]
-                    # 获取历史数据用于止损判断
                     hist = self._filter_by_date(df, current_date, "le")
                     if hist.empty:
                         continue
                     current_bar = hist.iloc[-1]
-                    should_sell, reason = self._should_sell(pos, current_bar, hist, current_date)
+                    should_sell, reason, ratio = self._should_sell(
+                        strategy,
+                        pos,
+                        current_bar,
+                        hist,
+                        current_date,
+                    )
                     if should_sell:
-                        positions_to_sell.append((pos, float(current_bar["close"]), reason))
+                        positions_to_sell.append((pos, float(current_bar["close"]), reason, ratio))
 
-            for pos, price, reason in positions_to_sell:
-                self._sell(pos, price, current_date, reason)
-                self.positions.remove(pos)
+            for pos, price, reason, ratio in positions_to_sell:
+                _, is_full_exit = self._sell(pos, price, current_date, reason, sell_ratio=ratio)
+                if is_full_exit and pos in self.positions:
+                    self.positions.remove(pos)
 
             # 2. 选股并买入
             if len(self.positions) < self.config.max_positions:
@@ -636,8 +732,11 @@ class BacktestEngine:
                 row = self._filter_by_date(df, final_date, "eq")
                 if not row.empty:
                     price = float(row.iloc[0]["close"])
-                    self._sell(pos, price, final_date, "回测结束清仓")
-            self.positions.remove(pos)
+                    _, is_full_exit = self._sell(pos, price, final_date, "回测结束清仓", sell_ratio=1.0)
+                    if is_full_exit and pos in self.positions:
+                        self.positions.remove(pos)
+            elif pos in self.positions:
+                self.positions.remove(pos)
 
         # 计算指标
         trade_returns = [t.return_pct for t in self.trades]

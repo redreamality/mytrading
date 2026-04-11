@@ -254,6 +254,7 @@ class Portfolio:
         sell_date: date,
         sell_price: float,
         exit_reason: str = "",
+        shares: int | None = None,
     ) -> CloseResult:
         """
         平仓
@@ -268,6 +269,8 @@ class Portfolio:
             卖出价格
         exit_reason : str, optional
             退出原因
+        shares : int | None, optional
+            卖出股数。None 表示全平；指定时执行部分平仓。
 
         Returns
         -------
@@ -281,7 +284,14 @@ class Portfolio:
             )
 
         holding = self._holdings[code]
-        trade_amount = sell_price * holding.shares
+        sell_shares = holding.shares if shares is None else int(shares)
+        if sell_shares <= 0 or sell_shares > holding.shares:
+            return CloseResult(
+                status=TradeStatus.FAILED,
+                message=f"无效卖出股数: {sell_shares}, 持仓: {holding.shares}",
+            )
+
+        trade_amount = sell_price * sell_shares
 
         # 计算交易费用
         sell_cost = 0.0
@@ -289,7 +299,7 @@ class Portfolio:
         if self.cost_calculator:
             sell_cost = self.cost_calculator.calculate_sell_cost(trade_amount)
             buy_cost = self.cost_calculator.calculate_buy_cost(
-                holding.buy_price * holding.shares
+                holding.buy_price * sell_shares
             )
 
         # 计算收益
@@ -303,7 +313,7 @@ class Portfolio:
             sell_date=sell_date,
             buy_price=holding.buy_price,
             sell_price=sell_price,
-            shares=holding.shares,
+            shares=sell_shares,
             return_pct=gross_return,
             holding_days=holding_days,
             exit_reason=exit_reason,
@@ -314,7 +324,10 @@ class Portfolio:
 
         # 更新状态
         self._cash += trade_amount - sell_cost
-        del self._holdings[code]
+        if sell_shares >= holding.shares:
+            del self._holdings[code]
+        else:
+            holding.shares -= sell_shares
         self._trades.append(trade)
 
         return CloseResult(
