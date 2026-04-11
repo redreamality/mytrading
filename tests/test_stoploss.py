@@ -15,7 +15,9 @@ from mytrading.stoploss import (
     PositionInfo,
     PriceStopLoss,
     S1StopLoss,
+    TrailingStopLoss,
     TimeStopLoss,
+    build_all_stop_loss,
 )
 
 
@@ -292,3 +294,45 @@ class TestCompositeStopLoss:
         assert "CompositeStopLoss" in repr_str
         assert "PriceStopLoss" in repr_str
         assert "TimeStopLoss" in repr_str
+
+
+class TestTrailingStopLoss:
+    def test_no_trigger_before_activation(self):
+        stop = TrailingStopLoss(activate_profit=0.05, pullback_pct=0.03, use_close=True)
+        position = make_position(buy_date=date(2024, 1, 10), buy_price=10.0)
+        bar = make_bar(date_val=date(2024, 1, 12), close=10.1)
+        history = make_history(n=13, base_price=9.8)
+        history["date"] = pd.date_range("2024-01-01", periods=13, freq="D")
+        history["high"] = 10.3
+        history.loc[12, "high"] = 10.3
+
+        should_exit, reason = stop.should_exit(position, bar, history)
+        assert should_exit is False
+        assert reason == ""
+
+    def test_trigger_on_pullback(self):
+        stop = TrailingStopLoss(activate_profit=0.05, pullback_pct=0.03, use_close=True)
+        position = make_position(buy_date=date(2024, 1, 10), buy_price=10.0)
+        # 峰值 11.0，回撤线 10.67，当前 10.6 应触发
+        bar = make_bar(date_val=date(2024, 1, 15), close=10.6, low=10.5)
+        history = make_history(n=16, base_price=10.4)
+        history["date"] = pd.date_range("2024-01-01", periods=16, freq="D")
+        history.loc[12, "high"] = 11.0
+        history.loc[15, "close"] = 10.6
+        history.loc[15, "low"] = 10.5
+
+        should_exit, reason = stop.should_exit(position, bar, history)
+        assert should_exit is True
+        assert "放飞止盈" in reason
+
+
+class TestBuildAllStopLoss:
+    def test_builder_returns_composite(self):
+        stop = build_all_stop_loss()
+        assert isinstance(stop, CompositeStopLoss)
+        assert len(stop.conditions) == 5
+        assert any(isinstance(c, PriceStopLoss) for c in stop.conditions)
+        assert any(isinstance(c, TimeStopLoss) for c in stop.conditions)
+        assert any(isinstance(c, S1StopLoss) for c in stop.conditions)
+        assert any(isinstance(c, OpenPriceStopLoss) for c in stop.conditions)
+        assert any(isinstance(c, MAStopLoss) for c in stop.conditions)

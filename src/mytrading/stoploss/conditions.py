@@ -204,3 +204,67 @@ class MAStopLoss(StopLossCondition):
 
     def __repr__(self) -> str:
         return f"MAStopLoss(ma_period={self.ma_period}, use_close={self.use_close})"
+
+
+class TrailingStopLoss(StopLossCondition):
+    """
+    放飞止盈：达到最小盈利后，按峰值回撤比例退出
+    """
+
+    def __init__(
+        self,
+        activate_profit: float = 0.05,
+        pullback_pct: float = 0.03,
+        use_close: bool = True,
+    ) -> None:
+        """
+        Parameters
+        ----------
+        activate_profit : float
+            激活放飞止盈所需的最小盈利比例（相对买入价）
+        pullback_pct : float
+            从持仓期间峰值回撤的触发比例
+        use_close : bool
+            True=收盘确认, False=盘中触发（使用最低价）
+        """
+        self.activate_profit = activate_profit
+        self.pullback_pct = pullback_pct
+        self.use_close = use_close
+
+    def should_exit(
+        self, position: PositionInfo, current_bar: pd.Series, history: pd.DataFrame
+    ) -> tuple[bool, str]:
+        if history.empty:
+            return False, ""
+
+        # 仅用开仓以来的数据计算峰值，避免历史高点干扰放飞触发
+        if history["date"].dtype == "object":
+            held_history = history[history["date"] >= position.buy_date]
+        else:
+            held_history = history[history["date"] >= pd.Timestamp(position.buy_date)]
+
+        if held_history.empty:
+            return False, ""
+
+        peak_price = float(held_history["high"].max())
+        activation_price = position.buy_price * (1 + self.activate_profit)
+        if peak_price < activation_price:
+            return False, ""
+
+        check_price = float(current_bar["close"] if self.use_close else current_bar["low"])
+        trail_price = peak_price * (1 - self.pullback_pct)
+        if check_price < trail_price:
+            return True, (
+                f"放飞止盈: {check_price:.2f} < {trail_price:.2f} "
+                f"(峰值{peak_price:.2f}, 回撤{self.pullback_pct:.1%})"
+            )
+        return False, ""
+
+    def __repr__(self) -> str:
+        return (
+            "TrailingStopLoss("
+            f"activate_profit={self.activate_profit}, "
+            f"pullback_pct={self.pullback_pct}, "
+            f"use_close={self.use_close}"
+            ")"
+        )

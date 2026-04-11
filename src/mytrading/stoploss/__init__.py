@@ -6,6 +6,7 @@
 - 时间止损：N天不涨
 - S1出货信号止损
 - 均线止损
+- 放飞止盈：盈利后按回撤退出
 - 组合止损
 """
 from __future__ import annotations
@@ -17,8 +18,28 @@ from mytrading.stoploss.conditions import (
     S1StopLoss,
     OpenPriceStopLoss,
     MAStopLoss,
+    TrailingStopLoss,
 )
 from mytrading.stoploss.composite import CompositeStopLoss
+
+
+def build_all_stop_loss() -> StopLossCondition:
+    """
+    构建全量止损组合（价格/时间/S1/开盘价/均线）
+
+    Returns
+    -------
+    StopLossCondition
+        组合止损条件
+    """
+    return CompositeStopLoss([
+        PriceStopLoss(buffer_pct=0.01, use_close=True),
+        TimeStopLoss(max_days=3, min_profit=0.0),
+        S1StopLoss(volume_ratio=2.0, drop_pct=0.03),
+        OpenPriceStopLoss(use_close=True),
+        MAStopLoss(ma_period=20, use_close=True),
+    ])
+
 
 __all__ = [
     "PositionInfo",
@@ -28,5 +49,7 @@ __all__ = [
     "S1StopLoss",
     "OpenPriceStopLoss",
     "MAStopLoss",
+    "TrailingStopLoss",
     "CompositeStopLoss",
+    "build_all_stop_loss",
 ]
