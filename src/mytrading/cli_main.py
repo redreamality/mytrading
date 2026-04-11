@@ -293,7 +293,7 @@ def main(argv: list[str] | None = None) -> int:
 
         output_dir = Path(args.output) if args.output else (data_root.parent / "output" / "selection")
 
-        results = run_selection(
+        results, consolidated = run_selection(
             paths=paths,
             strategies=strategies,
             select_date=args.date,
@@ -303,10 +303,32 @@ def main(argv: list[str] | None = None) -> int:
             limit=(int(args.limit) if args.limit and int(args.limit) > 0 else None),
         )
 
-        print(f"\nSelection complete: {len(results)} strategies executed")
+        print(f"\n选股完成: {args.date}, {len(results)} 个策略")
         for r in results:
-            print(f"  {r.strategy}: {len(r.picks)} picks")
-        print(f"data_root={data_root}")
+            print(f"  {r.strategy_alias} ({r.strategy}): {len(r.picks)} 只")
+
+        if consolidated:
+            import unicodedata
+
+            def _display_width(s: str) -> int:
+                return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in s)
+
+            def _pad(s: str, width: int) -> str:
+                return s + " " * max(0, width - _display_width(s))
+
+            print(f"\n共选出 {len(consolidated)} 只股票（按盈亏比降序）:")
+            print(f"  {'#':>3}  {_pad('名称', 10)}  {'代码':<8}  {_pad('选择器', 16)}  {'盈亏比':>8}  {'市值(亿)':>10}")
+            print(f"  {'---':>3}  {'-'*10}  {'-'*8}  {'-'*16}  {'-'*8}  {'-'*10}")
+            for i, row in enumerate(consolidated[:30], 1):
+                name = row["股票名称"][:5]
+                selector = row["选择器"][:8]
+                print(
+                    f"  {i:>3}  {_pad(name, 10)}  {row['股票代码']:<8}  {_pad(selector, 16)}  "
+                    f"{row['盈亏比']:>8.3f}  {row['市值(亿元)']:>10.2f}"
+                )
+            if len(consolidated) > 30:
+                print(f"  ... 还有 {len(consolidated) - 30} 只，详见 CSV 文件")
+        print(f"\ndata_root={data_root}")
         return 0
 
     if args.cmd == "backtest":

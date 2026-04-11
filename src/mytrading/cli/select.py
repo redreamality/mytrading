@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 
@@ -28,6 +29,7 @@ logger = logging.getLogger(__name__)
 class SelectionResult:
     """选股结果"""
     strategy: str
+    strategy_alias: str
     date: str
     picks: list[str]
     total_stocks: int
@@ -44,6 +46,54 @@ def _parse_date(date_str: str) -> date:
         except ValueError:
             continue
     raise ValueError(f"Invalid date format: {date_str}")
+
+
+def _get_strategy_alias(strategy: StrategyBase) -> str:
+    """Extract Chinese alias from strategy description (e.g. '少妇战法' from '少妇战法：...')."""
+    return re.split(r"[：（]", strategy.description, maxsplit=1)[0]
+
+
+def calculate_profit_loss_ratio(df: pd.DataFrame, trade_date: pd.Timestamp) -> float:
+    """计算盈亏比: (90天最高价 - 当前收盘) / (当前收盘 - 30天最低价)"""
+    try:
+        # 统一日期列为 pd.Timestamp 方便比较
+        dates = pd.to_datetime(df["date"])
+        ts = pd.Timestamp(trade_date)
+
+        current_mask = dates <= ts
+        current_data = df[current_mask]
+        if current_data.empty:
+            return 0.0
+        current_price = float(current_data.iloc[-1]["close"])
+
+        current_dates = dates[current_mask]
+        recent_90 = current_data[current_dates >= ts - pd.Timedelta(days=90)]
+        if recent_90.empty:
+            return 0.0
+        max_price_90 = float(recent_90["high"].max())
+
+        recent_30 = current_data[current_dates >= ts - pd.Timedelta(days=30)]
+        if recent_30.empty:
+            return 0.0
+        min_price_30 = float(recent_30["low"].min())
+
+        if current_price <= min_price_30:
+            return 0.0
+        return (max_price_90 - current_price) / (current_price - min_price_30)
+    except Exception:
+        return 0.0
+
+
+def _load_mktcap_map(paths: MarketDataPaths) -> tuple[dict[str, str], dict[str, float]]:
+    """Load latest mktcap snapshot → (code→name, code→mktcap_亿元)."""
+    files = sorted(paths.mktcap_dir.glob("mktcap_*.csv"))
+    if not files:
+        return {}, {}
+    df = pd.read_csv(files[-1])
+    df["code"] = df["code"].astype(str).str.zfill(6)
+    names = dict(zip(df["code"], df["name"]))
+    caps = {str(c).zfill(6): m / 1e8 for c, m in zip(df["code"], df["mktcap"])}
+    return names, caps
 
 
 def _load_kline_data(
@@ -121,11 +171,61 @@ def _run_strategy(
 
     return SelectionResult(
         strategy=strategy.name,
+        strategy_alias=_get_strategy_alias(strategy),
         date=str(select_date.date()),
         picks=picks,
         total_stocks=len(data),
         elapsed_seconds=round(elapsed, 2),
     )
+
+
+def _consolidate_picks(
+    results: list[SelectionResult],
+    data: dict[str, pd.DataFrame],
+    select_date: pd.Timestamp,
+    paths: MarketDataPaths,
+) -> list[dict]:
+    """Merge picks across strategies; attach name, 盈亏比, market cap; sort descending."""
+    stock_strategies: dict[str, list[str]] = {}
+    for r in results:
+        for code in r.picks:
+            stock_strategies.setdefault(code, []).append(r.strategy_alias)
+    if not stock_strategies:
+        return []
+
+    names, caps = _load_mktcap_map(paths)
+
+    rows: list[dict] = []
+    for code, aliases in stock_strategies.items():
+        if code not in data:
+            continue
+        plr = calculate_profit_loss_ratio(data[code], select_date)
+        rows.append(
+            {
+                "股票名称": names.get(code, code),
+                "股票代码": code,
+                "选择器": "|".join(dict.fromkeys(aliases)),
+                "盈亏比": round(plr, 4),
+                "市值(亿元)": round(caps.get(code, 0.0), 2),
+            }
+        )
+    rows.sort(key=lambda x: x["盈亏比"], reverse=True)
+    return rows
+
+
+def _save_selection_csv(
+    rows: list[dict],
+    select_date: pd.Timestamp,
+    output_dir: Path,
+) -> Path:
+    """Save consolidated picks to CSV (utf-8-sig for Excel compatibility)."""
+    ensure_dir(output_dir)
+    date_str = select_date.strftime("%Y%m%d")
+    csv_path = output_dir / f"selection_result_{date_str}.csv"
+    df = pd.DataFrame(rows)
+    df["股票代码"] = df["股票代码"].astype(str)
+    df.to_csv(csv_path, index=False, encoding="utf-8-sig")
+    return csv_path
 
 
 def run_selection(
@@ -140,7 +240,7 @@ def run_selection(
     strategy_params: dict[str, dict] | None = None,
     config_path: Path | None = None,
     use_config: bool = True,
-) -> list[SelectionResult]:
+) -> tuple[list[SelectionResult], list[dict]]:
     """
     运行选股
 
@@ -169,8 +269,8 @@ def run_selection(
 
     Returns
     -------
-    list[SelectionResult]
-        选股结果列表
+    tuple[list[SelectionResult], list[dict]]
+        (策略结果列表, 合并后的选股汇总行列表)
     """
     # 解析日期
     parsed_date = _parse_date(select_date)
@@ -181,7 +281,7 @@ def run_selection(
     data = _load_kline_data(paths, adjust=adjust, limit=limit)
     if not data:
         logger.warning("No kline data loaded")
-        return []
+        return [], []
     logger.info(f"Loaded {len(data)} stocks")
 
     # 加载配置
@@ -193,7 +293,7 @@ def run_selection(
         to_run = [s for s in strategies if s in available]
         if not to_run:
             logger.warning(f"No valid strategies specified. Available: {available}")
-            return []
+            return [], []
     else:
         # 使用配置文件中启用的策略，或所有可用策略
         if use_config and config:
@@ -215,7 +315,7 @@ def run_selection(
 
     if not strategy_instances:
         logger.warning("No strategies to run")
-        return []
+        return [], []
 
     # 并行运行策略
     results: list[SelectionResult] = []
@@ -278,4 +378,10 @@ def run_selection(
         )
         logger.info(f"Saved summary to {summary_file}")
 
-    return results
+    # 合并结果 + 生成 CSV
+    consolidated = _consolidate_picks(results, data, ts_date, paths)
+    if output_dir and consolidated:
+        csv_path = _save_selection_csv(consolidated, ts_date, output_dir)
+        logger.info(f"Saved consolidated CSV to {csv_path}")
+
+    return results, consolidated
