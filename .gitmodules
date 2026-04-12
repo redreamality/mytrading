@@ -1,6 +1,0 @@
-[submodule "third_party/mootdx"]
-	path = third_party/mootdx
-	url = git@github.com:mootdx/mootdx.git
-[submodule "third_party/akshare"]
-	path = third_party/akshare
-	url = git@github.com:akfamily/akshare.git
