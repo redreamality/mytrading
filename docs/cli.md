@@ -12,57 +12,9 @@ uv run python -m mytrading <command> [options]
 
 | 命令 | 说明 |
 |------|------|
-| `web` | 启动 Web UI 服务器 |
 | `data` | 市场数据工具 |
 | `select` | 运行选股策略 |
 | `backtest` | 运行策略回测 |
-
----
-
-## web - Web UI 服务器
-
-启动基于 FastAPI 的 Web 管理界面，提供仪表板、选股、回测、策略配置和数据管理等功能。
-
-### 用法
-
-```bash
-uv run python -m mytrading web [options]
-```
-
-### 参数
-
-| 参数 | 说明 | 默认值 |
-|------|------|--------|
-| `--port` | 监听端口 | 18066 |
-| `--no-open` | 不自动打开浏览器 | 关闭（默认自动打开） |
-
-### 特性
-
-- **安全限制**：仅监听 `127.0.0.1`，不对外暴露（Feature #139）
-- **自动打开浏览器**：启动后默认打开默认浏览器访问 Web UI（Feature #126）
-- **端口占用检测**：启动前���查端口是否已被占用，若占用则提示更换端口（Feature #4）
-- **优雅关闭**：支持 `Ctrl+C` 关闭服务器（Feature #5）
-
-### 前置条件
-
-Web 服务器依赖前端构建产物，首次启动前需先构建前端：
-
-```bash
-cd web/frontend && pnpm install && pnpm build
-```
-
-### 示例
-
-```bash
-# 默认启动（端口 18066，自动打开浏览器）
-uv run python -m mytrading web
-
-# 指定端口
-uv run python -m mytrading web --port 8080
-
-# 不自动打开浏览器
-uv run python -m mytrading web --no-open
-```
 
 ---
 
@@ -246,7 +198,7 @@ uv run python -m mytrading select [options]
 | `--strategy` | 策略名称（逗号分隔多个） | 所有启用的策略 |
 | `--date` | 选股日期 | today |
 | `--adjust` | 复权方式：qfq/hfq/none | qfq |
-| `--output` | 输出目录 | output/selection |
+| `--output` | 输出目录 | artifacts/selection |
 | `--workers` | 并行工作线程数 | 4 |
 | `--limit` | 限制股票数量（调试用） | 0 (不限制) |
 | `--data-root` | 数据根目录 | ./data |
@@ -286,14 +238,15 @@ uv run python -m mytrading select --limit 100
 
 ### 输出
 
-选股结果保存到 `output/selection/{date}/` 目录：
+选股结果默认写入 `artifacts/selection/`，其中策略结果按交易日分目录保存，汇总 CSV 直接写在根目录：
 
 ```
-output/selection/2024-06-15/
-├── bbi_kdj.json       # 各策略选中的股票
-├── peak_kdj.json
-├── summary.json       # 汇总信息
-└── all_picks.csv      # 所有选中股票
+artifacts/selection/
+├── 20240615/
+│   ├── bbi_kdj.json              # 各策略选中的股票
+│   ├── peak_kdj.json
+│   └── summary.json              # 当日汇总信息
+└── selection_result_20240615.csv # 合并后的总表
 ```
 
 ---
@@ -316,7 +269,7 @@ uv run python -m mytrading backtest [options]
 | `--start` | 开始日期（必需） | - |
 | `--end` | 结束日期（必需） | - |
 | `--adjust` | 复权方式：qfq/hfq/none | qfq |
-| `--output` | 输出目录 | output/backtest |
+| `--output` | 输出目录 | artifacts/backtest |
 | `--limit` | 限制股票数量（调试用） | 0 |
 | `--initial-capital` | 初始资金 | 100000 |
 | `--max-positions` | 最大持仓数 | 5 |
@@ -362,42 +315,26 @@ uv run python -m mytrading backtest \
 
 ### 输出
 
-回测结果保存到 `output/backtest/{strategy}_{start}_{end}/` 目录：
+回测结果默认直接写入 `artifacts/backtest/`：
 
 ```
-output/backtest/bbi_kdj_20240101_20240630/
-├── report.json        # JSON 格式报告
-├── report.html        # HTML 格式报告
-├── trades.csv         # 交易明细
-└── equity_curve.csv   # 权益曲线
+artifacts/backtest/
+├── bbi_kdj_2024-01-01_2024-06-30.json
+└── bbi_kdj_2024-01-01_2024-06-30.html
 ```
 
 ### 输出示例
 
 ```
-========================================
-回测结果: bbi_kdj
-========================================
-回测区间: 2024-01-01 ~ 2024-06-30
-初始资金: ¥100,000.00
-最终资金: ¥115,230.50
-
-【收益指标】
-总收益率:     15.23%
-年化收益率:   32.45%
-最大回撤:     8.12%
-夏普比率:     1.35
-
-【交易统计】
-总交易次数:   45
-盈利次数:     28 (62.2%)
-亏损次数:     17 (37.8%)
-盈亏比:       1.85
-平均收益:     0.34%
-平均持仓:     4.8 天
-
-报告已保存至: output/backtest/bbi_kdj_20240101_20240630/
-========================================
+Backtest complete: bbi_kdj
+  Period: 2024-01-01 ~ 2024-06-30
+  Total Return: 15.23%
+  Annualized Return: 32.45%
+  Win Rate: 62.22%
+  Max Drawdown: 8.12%
+  Sharpe Ratio: 1.35
+  Total Trades: 45
+data_root=data
 ```
 
 ---

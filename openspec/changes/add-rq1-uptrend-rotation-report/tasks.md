@@ -21,6 +21,6 @@
 - [x] 4.3 smoke test：在小日期范围内一键生成完整报告与数据文件
 
 ## 5. Tooling / Docs
-- [x] 5.1 增加命令入口（例如 `python -m rq1 ...` 或 `scripts/run_rq1.ps1`）并写明用法
-- [x] 5.2 在 `RQ1/` 下补充 README（研究口径、数据来源、限制、如何复现）
+- [x] 5.1 增加命令入口（例如 `python -m rq1 ...` 或 `scripts/research/run_rq1.ps1`）并写明用法
+- [x] 5.2 在 `research/rq1/` 下补充 README（研究口径、数据来源、限制、如何复现）
 - [x] 5.3 为后续集成到 GitHub Pages 预留输出格式（不在本次强制集成）

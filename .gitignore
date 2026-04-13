@@ -4,16 +4,13 @@ __pycache__/
 .pytest_cache/
 
 # RQ1 generated artifacts (reproducible)
-RQ1/cache/
-RQ1/output/
+research/rq1/cache/
+research/rq1/output/
+research/rq1/output-smoke/
 
 # Market data cache (reproducible, large)
 data/
-RQ/
-output/
-
-# Generated reports
-reports/
+artifacts/
 
 # Windows artifacts
 nul

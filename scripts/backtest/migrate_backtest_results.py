@@ -7,9 +7,9 @@ Feature #114: 为已有的回测结果 JSON 文件补充缺失字段：
 - equity_curve（默认空数组 []）
 
 用法:
-    python scripts/migrate_backtest_results.py [--dir PATH]
+    python scripts/backtest/migrate_backtest_results.py [--dir PATH]
 
-默认扫描 output/backtest/ 目录。
+默认扫描 artifacts/backtest/ 目录。
 """
 from __future__ import annotations
 
@@ -103,9 +103,9 @@ def main() -> None:
             backtest_dir = Path(args[idx + 1])
 
     if backtest_dir is None:
-        # 默认: 项目根目录下的 output/backtest/
-        project_root = Path(__file__).resolve().parents[1]
-        backtest_dir = project_root / "output" / "backtest"
+        # 默认: 项目根目录下的 artifacts/backtest/
+        project_root = Path(__file__).resolve().parents[2]
+        backtest_dir = project_root / "artifacts" / "backtest"
 
     logger.info("扫描目录: %s", backtest_dir)
     total, migrated = migrate_all(backtest_dir)

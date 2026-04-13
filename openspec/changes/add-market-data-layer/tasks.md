@@ -23,5 +23,5 @@
 - [x] 5.2 smoke test：用少量股票 + 短日期范围跑通抓取 → 落盘 → 再次运行验证“命中缓存不重复抓取”
 
 ## 6. Docs
-- [x] 6.1 更新 `README.md`/`交易系统规划.md`：数据目录规范、如何复用 `StockTradebyZ/data`
+- [x] 6.1 更新 `README.md`/`docs/domain/交易系统规划.md`：数据目录规范、如何复用 `StockTradebyZ/data`
 - [x] 6.2 补充运行示例与常见故障排查（数据源不可用、缺失日期、失败列表处理）

@@ -3,8 +3,8 @@ param(
   [string]$End = "2020-06-30",
   [string]$Industries = "801010,801030,801080",
   [int]$MaxSegments = 3,
-  [string]$CacheDir = "RQ1/cache",
-  [string]$OutputDir = "RQ1/output-smoke",
+  [string]$CacheDir = "research/rq1/cache",
+  [string]$OutputDir = "research/rq1/output-smoke",
   [switch]$ForceRefresh
 )
 

@@ -9,33 +9,33 @@ Optimized with strategies from StockTradebyZ/fetch_kline.py:
 
 Usage:
     # Run all tasks with parallel execution (default)
-    uv run python main.py
+    uv run python scripts/ops/run_data_sync.py
 
     # Run specific task groups
-    uv run python main.py --tasks daily      # mktcap, kline, index
-    uv run python main.py --tasks weekly     # weekly kline, sector lists
-    uv run python main.py --tasks quarterly  # financial reports
+    uv run python scripts/ops/run_data_sync.py --tasks daily      # mktcap, kline, index
+    uv run python scripts/ops/run_data_sync.py --tasks weekly     # weekly kline, sector lists
+    uv run python scripts/ops/run_data_sync.py --tasks quarterly  # financial reports
 
     # Customize parallel workers
-    uv run python main.py --workers 6
+    uv run python scripts/ops/run_data_sync.py --workers 6
 
     # Force refresh all data (ignore cache)
-    uv run python main.py --force-refresh
+    uv run python scripts/ops/run_data_sync.py --force-refresh
 
     # Dry run to see what would be done
-    uv run python main.py --dry-run
+    uv run python scripts/ops/run_data_sync.py --dry-run
 
     # Use sequential execution (slower but safer)
-    uv run python main.py --sequential
+    uv run python scripts/ops/run_data_sync.py --sequential
 
     # Retry only previously failed stocks
-    uv run python main.py --retry-failed-only
+    uv run python scripts/ops/run_data_sync.py --retry-failed-only
 
     # Disable blacklist (include delisted stocks)
-    uv run python main.py --no-blacklist
+    uv run python scripts/ops/run_data_sync.py --no-blacklist
 
     # Set max retry rounds
-    uv run python main.py --max-retry-rounds 5
+    uv run python scripts/ops/run_data_sync.py --max-retry-rounds 5
 
 Alternative:
     uv run python -m mytrading.market_data.scheduler

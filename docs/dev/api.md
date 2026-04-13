@@ -139,38 +139,6 @@ KDJ 实现说明：使用 `scipy.signal.lfilter` IIR 滤波器向量化 EMA 递�
 
 ---
 
-## Web API
+## 运维脚本
 
-| 端点 | 方法 | 说明 |
-|------|------|------|
-| `/api/backtest/run` | POST | 提交回测任务，返回 task_id |
-| `/api/backtest/status/{task_id}` | GET | SSE 实时推送任务状态 |
-| `/api/backtest/history` | GET | 回测历史记录列表 |
-| `/api/backtest/{result_id}/result` | GET | 回测结果详情 |
-| `/api/backtest/{result_id}` | DELETE | 删除回测记录 |
-| `/api/backtest/compare` | POST | 多结果对比 |
-| `/api/strategies/{name}/schema` | GET | 策略参数 schema |
-| `PUT /api/strategies/{name}` | PUT | 更新策略配置 |
-
-### 策略参数 Schema
-
-`GET /api/strategies/{name}/schema` 返回参数定义，类型从 `configs/strategies.json` 自动推断：
-
-```json
-{
-  "name": "bbi_kdj",
-  "params": [
-    {"name": "j_threshold", "type": "float", "default": -5, "step": 0.1},
-    {"name": "max_window", "type": "int", "default": 60, "step": 1}
-  ]
-}
-```
-
-### 容错
-
-- 权益曲线/回撤图在数据缺失时显示占位提示
-- 日期格式兼容新旧两种：`start_date`/`end_date` 和 `period.start`/`period.end`
-- 回测前检查数据目录，无数据返回 HTTP 422
-- SSE 推送中文错误信息
-- task_id 持久化到 localStorage，页面刷新后恢复
-- 历史文件迁移：`python scripts/migrate_backtest_results.py`
+- 历史文件迁移：`python scripts/backtest/migrate_backtest_results.py`

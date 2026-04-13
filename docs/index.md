@@ -17,6 +17,18 @@ uv run python -m mytrading backtest --strategy bbi_kdj --start 2024-01-01 --end 
 - [回测系统](backtest.md) - 回测配置、运行和报告
 - [技术指标](indicators.md) - RSV、KDJ、BBI、MACD 等指标概念
 
+## 领域文档
+
+- [交易策略](domain/交易策略.md) - 市场范围、信号定义、风控原则
+- [交易系统规划](domain/交易系统规划.md) - 仓库结构、自动化与演进方向
+- [网页展示原则](domain/网页展示原则.md) - 静态展示约束与展示深度
+- [战法笔记](domain/战法笔记/) - 各策略来源与原始笔记
+
+## 研究文档
+
+- [RQ1 研究工作区](../research/rq1/README.md) - 上涨区间内行业轮动分析
+- [研究问题](research/研究问题.txt) - 当前研究主题摘要
+
 ## 开发文档
 
 - [项目架构](dev/architecture.md) - 目录结构、模块职责、依赖关系

@@ -22,15 +22,15 @@ uv run python -m mytrading backtest \
 | `--holding-days` | 默认持仓天数 | 5 |
 | `--stop-loss` | 止损比例，如 0.05 表示 5% | 不止损 |
 | `--take-profit` | 止盈比例，如 0.10 表示 10% | 不止盈 |
-| `--output` | 输出目录 | output/backtest |
+| `--output` | 输出目录 | artifacts/backtest |
 | `--limit` | 限制股票数量（调试用） | 不限 |
 
 ## 回测报告
 
 运行完成后自动生成：
 
-- **JSON 报告**：`output/backtest/{strategy}_{start}_{end}.json`
-- **HTML 报告**：`output/backtest/{strategy}_{start}_{end}.html`，包含权益曲线图、交易明细表
+- **JSON 报告**：`artifacts/backtest/{strategy}_{start}_{end}.json`
+- **HTML 报告**：`artifacts/backtest/{strategy}_{start}_{end}.html`，包含权益曲线图、交易明细表
 
 ## 回测指标
 
@@ -51,9 +51,5 @@ uv run python -m mytrading backtest \
 - **卖出**：止损/止盈/策略信号/持仓天数到期（满足其一），以收盘价 - 滑点成交
 - **仓位**：单只股票买入金额 = 当前资金 × position_size
 - **费用**：佣金（默认万三）+ 滑点（默认 0.1%）
-
-## Web 界面
-
-Web 界面提供回测的可视化操作，包括参数配置、结果详情（权益曲线、回撤曲线、月度热力图、交易明细）和多结果对比。
 
 Python API 和技术实现见 [开发文档](dev/api.md)。

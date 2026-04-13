@@ -45,10 +45,10 @@ def load_kline_data(paths: MarketDataPaths, adjust: str = "qfq") -> dict[str, pd
 
 def main():
     # 设置路径
-    project_root = Path(__file__).parent
+    project_root = Path(__file__).resolve().parents[2]
     data_root = project_root / "data"
     paths = MarketDataPaths(data_root=data_root)
-    output_dir = project_root / "reports" / "backtest_2025"
+    output_dir = project_root / "artifacts" / "backtest" / "backtest_2025"
     output_dir.mkdir(parents=True, exist_ok=True)
 
     # 加载数据

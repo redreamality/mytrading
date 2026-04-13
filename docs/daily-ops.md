@@ -37,7 +37,7 @@ uv run python -m mytrading select
 ```
 
 **输出物：**
-- `output/selection/selection_result_{日期}.csv` — 汇总结果（按盈亏比降序）
+- `artifacts/selection/selection_result_{日期}.csv` — 汇总结果（按盈亏比降序）
 - 控制台打印选股表格（股票名称、代码、策略、盈亏比、市值）
 
 **检查项：**
@@ -59,7 +59,7 @@ CSV 示例：
 uv run python -m mytrading backtest --strategy bbi_kdj --start 2024-01-01 --end 2024-12-31
 ```
 
-输出收益率、夏普比率等指标，生成 JSON/HTML 报告到 `output/backtest/`。
+输出收益率、夏普比率等指标，生成 JSON/HTML 报告到 `artifacts/backtest/`。
 
 ---
 

@@ -1,15 +1,13 @@
-# ABOUTME: CLI 主入口模块，参数解析与子命令分发（Feature #1-#5, #126, #139）
+# ABOUTME: CLI 主入口模块，负责数据、选股和回测命令分发。
 """mytrading 命令行主入口。
 
 提供以下子命令：
-- ``web``: 启动 FastAPI Web 服务（监听 127.0.0.1，可自动打开浏览器）
 - ``select``: 运行选股策略
 - ``backtest``: 运行策略回测
 - ``data``: 市场数据管理（导入、获取、同步）
 
 Usage::
 
-    uv run python -m mytrading web [--port 18066] [--no-open]
     uv run python -m mytrading select --strategy bbi_kdj
     uv run python -m mytrading backtest --strategy bbi_kdj --start 2024-01-01 --end 2024-06-30
     uv run python -m mytrading data sync --all
@@ -24,7 +22,6 @@ from pathlib import Path
 from mytrading.market_data.paths import DATA_ROOT_ENV, MarketDataPaths, default_data_root
 from mytrading.strategies import list_strategies
 
-from mytrading.cli.web import add_web_args, run_web_server
 from mytrading.cli.data_import import add_import_args, run_import_stocktradebyz, run_fetch_mktcap
 from mytrading.cli.data_fetch_kline import add_fetch_kline_args, run_fetch_kline
 from mytrading.cli.data_fetch import add_fetch_args, run_fetch_financial, run_fetch_index, run_fetch_weekly, run_fetch_sector
@@ -37,8 +34,6 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """解析命令行参数。"""
     parser = argparse.ArgumentParser(prog="mytrading", description="mytrading utilities.")
     sub = parser.add_subparsers(dest="cmd", required=True)
-
-    add_web_args(sub)
 
     # ---- select ---- #
     sel = sub.add_parser("select", help="Run stock selection strategies.")
@@ -97,7 +92,7 @@ def _run_select(args: argparse.Namespace) -> int:
     strategies = None
     if args.strategy and args.strategy.strip():
         strategies = [s.strip() for s in args.strategy.split(",") if s.strip()]
-    output_dir = Path(args.output) if args.output else (data_root.parent / "output" / "selection")
+    output_dir = Path(args.output) if args.output else (data_root.parent / "artifacts" / "selection")
 
     results, consolidated = run_selection(
         paths=paths, strategies=strategies, select_date=args.date,
@@ -137,7 +132,7 @@ def _print_consolidated(consolidated: list[dict]) -> None:
 def _run_backtest(args: argparse.Namespace) -> int:
     data_root = Path(args.data_root) if args.data_root else default_data_root()
     paths = MarketDataPaths(data_root)
-    output_dir = Path(args.output) if args.output else (data_root.parent / "output" / "backtest")
+    output_dir = Path(args.output) if args.output else (data_root.parent / "artifacts" / "backtest")
 
     result = run_backtest(
         paths=paths, strategy_name=args.strategy, start_date=args.start,
@@ -168,8 +163,6 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
     args = _parse_args(argv)
 
-    if args.cmd == "web":
-        return run_web_server(args)
     if args.cmd == "select":
         return _run_select(args)
     if args.cmd == "backtest":

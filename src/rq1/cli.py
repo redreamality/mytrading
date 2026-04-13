@@ -21,8 +21,8 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     run.add_argument("--max-segments", type=int, default=0, help="Limit number of segments (0 = no limit).")
     run.add_argument("--force-refresh", action="store_true", help="Ignore cache and refetch data.")
 
-    run.add_argument("--cache-dir", default="RQ1/cache", help="Cache directory.")
-    run.add_argument("--output-dir", default="RQ1/output", help="Output directory.")
+    run.add_argument("--cache-dir", default="research/rq1/cache", help="Cache directory.")
+    run.add_argument("--output-dir", default="research/rq1/output", help="Output directory.")
 
     run.add_argument(
         "--industries",
@@ -55,4 +55,3 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     raise ValueError(f"Unknown command: {args.cmd}")
-

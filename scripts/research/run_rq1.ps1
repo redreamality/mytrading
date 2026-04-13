@@ -8,12 +8,13 @@ param(
   [int]$TopN = 10,
   [int]$MaxSegments = 0,
   [switch]$ForceRefresh,
-  [string]$CacheDir = "RQ1/cache",
-  [string]$OutputDir = "RQ1/output",
+  [string]$CacheDir = "research/rq1/cache",
+  [string]$OutputDir = "research/rq1/output",
   [string]$Industries = ""
 )
 
 $ErrorActionPreference = "Stop"
+Set-Location (Resolve-Path "$PSScriptRoot\..\..")
 
 $argsList = @(
   "-p", "3.12",
@@ -34,4 +35,3 @@ if ($ForceRefresh) { $argsList += "--force-refresh" }
 if ($Industries -and $Industries.Trim().Length -gt 0) { $argsList += @("--industries", $Industries) }
 
 uv run @argsList
-
