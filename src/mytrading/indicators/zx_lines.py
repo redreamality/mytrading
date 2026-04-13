@@ -1,5 +1,7 @@
 """
 知行线（ZX Lines）指标计算模块
+
+双线：短期线（白线 ZXDQ）、长期线（黄线 ZXDKX）
 """
 from __future__ import annotations
 
