@@ -7,6 +7,7 @@
 ├── src/
 │   ├── mytrading/
 │   │   ├── market_data/      # 市场数据获取与同步
+│   │   ├── close_decision/   # 日终决策候选、模型组合与决策包
 │   │   ├── indicators/       # 技术指标库
 │   │   ├── strategies/       # 选股策略
 │   │   ├── backtest/         # 回测系统

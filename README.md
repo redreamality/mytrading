@@ -16,6 +16,9 @@ uv run python -m mytrading select --strategy bbi_kdj
 
 # 回测
 uv run python -m mytrading backtest --strategy bbi_kdj --start 2024-01-01 --end 2024-06-30
+
+# 日终决策
+uv run python -m mytrading decision --date today
 ```
 
 ## 文档
@@ -25,6 +28,7 @@ uv run python -m mytrading backtest --strategy bbi_kdj --start 2024-01-01 --end 
 - [技术指标库](docs/indicators.md) - RSV、KDJ、BBI、MACD 等
 - [选股策略](docs/strategies.md) - 6 种选股策略详解
 - [回测系统](docs/backtest.md) - 策略回测与绩效评估
+- [日终决策底座](openspec/changes/add-close-decision-foundation/proposal.md) - 收盘后生成次日计划的能力边界
 - [CLI 命令](docs/cli.md) - 命令行接口参考
 - [交易策略原则](docs/domain/交易策略.md) - 交易范围、信号与风控约束
 - [系统规划](docs/domain/交易系统规划.md) - 仓库与自动化演进规划

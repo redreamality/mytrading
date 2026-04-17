@@ -85,3 +85,28 @@ class StrategyBase(ABC):
 
     def get_entry_context(self, hist: pd.DataFrame) -> dict:
         return base_get_entry_context(hist)
+
+    def supports_structured_signals(self) -> bool:
+        return False
+
+    def get_signal_rationale(self, hist: pd.DataFrame) -> list[str]:
+        return [self.description]
+
+    def get_signal_score(self, hist: pd.DataFrame) -> float:
+        return 0.0
+
+    def get_trade_profile(self) -> dict[str, Any]:
+        return {
+            "universe": "由策略自身过滤定义股票池",
+            "holding_profile": "由策略自身定义持有节奏",
+            "target_weight": 0.2,
+        }
+
+    def get_initial_stop_price(self, hist: pd.DataFrame) -> float | None:
+        context = self.get_entry_context(hist)
+        if "entry_low" in context:
+            return float(context["entry_low"])
+        return None
+
+    def get_exit_plan(self) -> list[str]:
+        return ["沿用策略卖出信号与默认止损/放飞规则。"]

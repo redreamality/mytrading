@@ -1,10 +1,6 @@
 # ABOUTME: BBI-KDJ（少妇战法）选股策略实现。条件：BBI 导数上升 + KDJ 超卖 + DIF>0。
 # 预计算逻辑已提取到 bbi_kdj_precompute.py。
-"""
-BBIKDJStrategy - 少妇战法
-
-自适应 BBI(导数) + KDJ 选股策略
-"""
+"""BBIKDJStrategy - 少妇战法。"""
 from __future__ import annotations
 
 from datetime import date
@@ -156,3 +152,47 @@ class BBIKDJStrategy(StrategyBase):
         if close_price < bbi_value and dif_value <= 0:
             return True, f"策略卖出: 跌破BBI且DIF<=0 ({close_price:.2f} < {bbi_value:.2f})"
         return False, ""
+
+    def supports_structured_signals(self) -> bool:
+        return True
+
+    def get_signal_rationale(self, hist: pd.DataFrame) -> list[str]:
+        snapshot = hist.tail(self.max_window + 20).copy()
+        snapshot["BBI"] = compute_bbi(snapshot)
+        snapshot["DIF"] = compute_dif(snapshot)
+        kdj = compute_kdj(snapshot)
+        close_price = float(snapshot["close"].iloc[-1])
+        bbi_value = float(snapshot["BBI"].iloc[-1])
+        j_value = float(kdj["J"].iloc[-1])
+        dif_value = float(snapshot["DIF"].iloc[-1])
+        return [
+            f"BBI导数维持上升，收盘价 {close_price:.2f} 围绕 BBI {bbi_value:.2f} 运行。",
+            f"KDJ 的 J 值为 {j_value:.2f}，仍处于策略关注的超卖区域。",
+            f"DIF 为 {dif_value:.3f}，保持在零轴上方支持趋势延续。",
+        ]
+
+    def get_signal_score(self, hist: pd.DataFrame) -> float:
+        snapshot = hist.tail(self.max_window + 20).copy()
+        snapshot["BBI"] = compute_bbi(snapshot)
+        snapshot["DIF"] = compute_dif(snapshot)
+        kdj = compute_kdj(snapshot)
+        close_price = float(snapshot["close"].iloc[-1])
+        bbi_value = max(float(snapshot["BBI"].iloc[-1]), 1e-6)
+        j_value = float(kdj["J"].iloc[-1])
+        dif_value = float(snapshot["DIF"].iloc[-1])
+        pullback_score = max(0.0, 1 - abs(close_price - bbi_value) / bbi_value) * 10
+        return max(0.0, -j_value) * 0.5 + max(dif_value, 0.0) * 20 + pullback_score
+
+    def get_trade_profile(self) -> dict[str, object]:
+        return {
+            "universe": "A股日线股票池，由少妇战法过滤器定义。",
+            "holding_profile": "偏波段持有，直到趋势破坏或风控退出。",
+            "target_weight": 0.2,
+        }
+
+    def get_exit_plan(self) -> list[str]:
+        return [
+            "策略卖出：跌破 BBI 且 DIF<=0。",
+            "初始止损：买入信号当日最低价。",
+            "默认放飞：收益达到 6% 后按 3% 回撤退出。",
+        ]

@@ -1,6 +1,6 @@
 # CLI 命令参考
 
-mytrading 提供命令行接口用于数据获取、选股和回测。
+mytrading 提供命令行接口用于数据获取、选股、日终决策和回测。
 
 ## 基本用法
 
@@ -14,6 +14,7 @@ uv run python -m mytrading <command> [options]
 |------|------|
 | `data` | 市场数据工具 |
 | `select` | 运行选股策略 |
+| `decision` | 生成收盘后的次日交易计划 |
 | `backtest` | 运行策略回测 |
 
 ---
@@ -251,6 +252,62 @@ artifacts/selection/
 
 ---
 
+## decision - 日终决策
+
+基于当日收盘数据、策略候选和模型组合状态，生成次日交易计划。
+
+### 用法
+
+```bash
+uv run python -m mytrading decision [options]
+```
+
+### 参数
+
+| 参数 | 说明 | 默认值 |
+|------|------|--------|
+| `--strategy` | 策略名称（逗号分隔多个） | 所有启用的策略 |
+| `--date` | 决策日期 | today |
+| `--adjust` | 复权方式：qfq/hfq/none | qfq |
+| `--output` | 决策输出目录 | artifacts/decision |
+| `--portfolio-root` | 模型组合状态目录 | artifacts/portfolio |
+| `--limit` | 限制股票数量（调试用） | 0 |
+| `--initial-capital` | 初始模型资金 | 100000 |
+| `--max-positions` | 最大持仓数 | 5 |
+| `--position-size` | 默认单笔仓位 | 0.2 |
+| `--data-root` | 数据根目录 | ./data |
+
+### 示例
+
+```bash
+# 使用所有启用策略生成今日收盘后的次日计划
+uv run python -m mytrading decision --date today
+
+# 只跑指定策略
+uv run python -m mytrading decision --strategy bbi_kdj
+
+# 调试模式：限制股票数量并指定输出目录
+uv run python -m mytrading decision --strategy bbi_kdj --limit 100 --output ./artifacts/debug-decision
+```
+
+### 输出
+
+日终决策会同时写入决策包和模型组合状态：
+
+```
+artifacts/
+├── decision/
+│   └── 20240615/
+│       ├── decision.json      # 机器可读决策包
+│       └── review.md          # 人工复盘报告
+└── portfolio/
+    ├── model_state_latest.json
+    └── history/
+        └── state_2024-06-15.json
+```
+
+---
+
 ## backtest - 回测
 
 运行策略回测，评估策略历史表现。
@@ -361,6 +418,7 @@ uv run python -m mytrading --help
 
 # 查看子命令帮助
 uv run python -m mytrading select --help
+uv run python -m mytrading decision --help
 uv run python -m mytrading backtest --help
 uv run python -m mytrading data --help
 ```

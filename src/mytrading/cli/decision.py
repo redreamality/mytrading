@@ -1,0 +1,88 @@
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+
+from mytrading.close_decision import (
+    build_candidates_for_strategies,
+    build_close_decision,
+    load_state_before,
+    render_review_markdown,
+    save_state,
+)
+from mytrading.config import load_strategies_config
+from mytrading.io_utils import ensure_dir, write_json
+from mytrading.market_data.kline_loader import load_kline_data
+from mytrading.market_data.paths import DATA_ROOT_ENV, MarketDataPaths, default_data_root
+from mytrading.strategies import get_strategy, list_strategies
+
+from mytrading.cli.select import _parse_date
+
+
+logger = logging.getLogger(__name__)
+
+
+def add_decision_args(subparsers) -> None:
+    parser = subparsers.add_parser("decision", help="Run close decision workflow.")
+    parser.add_argument("--strategy", default="", help="Strategy names, comma-separated.")
+    parser.add_argument("--date", default="today", help="Decision date (YYYY-MM-DD, YYYYMMDD, or today).")
+    parser.add_argument("--adjust", default="qfq", choices=["qfq", "hfq", "none"])
+    parser.add_argument("--output", default="", help="Decision artifact root.")
+    parser.add_argument("--portfolio-root", default="", help="Model portfolio state root.")
+    parser.add_argument("--limit", type=int, default=0, help="Limit stocks (0 = no limit).")
+    parser.add_argument("--initial-capital", type=float, default=100000.0)
+    parser.add_argument("--max-positions", type=int, default=5)
+    parser.add_argument("--position-size", type=float, default=0.2)
+    parser.add_argument("--data-root", default="", help=f"Market data root (default: env {DATA_ROOT_ENV} or ./data).")
+
+
+def run_decision(args) -> int:
+    data_root = Path(args.data_root) if args.data_root else default_data_root()
+    paths = MarketDataPaths(data_root)
+    decision_root = Path(args.output) if args.output else (data_root.parent / "artifacts" / "decision")
+    portfolio_root = Path(args.portfolio_root) if args.portfolio_root else (data_root.parent / "artifacts" / "portfolio")
+    decision_date = _parse_date(args.date)
+
+    logger.info(f"Loading kline data from {paths.kline_day_dir}...")
+    data = load_kline_data(paths, adjust=args.adjust, limit=(args.limit if args.limit > 0 else None))
+    if not data:
+        raise ValueError("No kline data loaded")
+
+    strategies = _build_strategy_instances(args.strategy)
+    candidates = build_candidates_for_strategies(strategies=strategies, decision_date=decision_date, data=data)
+    prior_state = load_state_before(portfolio_root, decision_date, float(args.initial_capital))
+    bundle, next_state = build_close_decision(
+        decision_date=decision_date,
+        candidates=candidates,
+        state_before=prior_state,
+        data=data,
+        max_positions=int(args.max_positions),
+        default_position_size=float(args.position_size),
+    )
+
+    out_dir = ensure_dir(decision_root / decision_date.strftime("%Y%m%d"))
+    write_json(out_dir / "decision.json", bundle.to_dict())
+    (out_dir / "review.md").write_text(render_review_markdown(bundle), encoding="utf-8")
+    save_state(portfolio_root, next_state)
+
+    print(f"\n日终决策完成: {decision_date.isoformat()}")
+    print(f"  候选数: {len(candidates)}")
+    print(f"  动作数: {len(bundle.actions)}")
+    print(f"  决策输出: {out_dir}")
+    print(f"  模型组合: {portfolio_root}")
+    return 0
+
+
+def _build_strategy_instances(strategy_arg: str) -> list:
+    config = load_strategies_config()
+    available = list_strategies()
+    if strategy_arg and strategy_arg.strip():
+        requested = [item.strip() for item in strategy_arg.split(",") if item.strip()]
+        to_run = [name for name in requested if name in available]
+    else:
+        to_run = [name for name in available if config.get(name, {}).get("enabled", True)]
+    strategies = []
+    for name in to_run:
+        params = config.get(name, {}).get("params", {})
+        strategies.append(get_strategy(name, **params))
+    return strategies

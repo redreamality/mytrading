@@ -26,6 +26,7 @@ from mytrading.cli.data_import import add_import_args, run_import_stocktradebyz,
 from mytrading.cli.data_fetch_kline import add_fetch_kline_args, run_fetch_kline
 from mytrading.cli.data_fetch import add_fetch_args, run_fetch_financial, run_fetch_index, run_fetch_weekly, run_fetch_sector
 from mytrading.cli.data_sync import add_sync_args, run_sync
+from mytrading.cli.decision import add_decision_args, run_decision
 from mytrading.cli.select import run_selection
 from mytrading.cli.backtest import run_backtest
 
@@ -45,6 +46,9 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     sel.add_argument("--limit", type=int, default=0, help="Limit stocks (0 = no limit).")
     sel.add_argument("--data-root", default="",
                      help=f"Market data root (default: env {DATA_ROOT_ENV} or ./data).")
+
+    # ---- decision ---- #
+    add_decision_args(sub)
 
     # ---- backtest ---- #
     bt = sub.add_parser("backtest", help="Run strategy backtest.")
@@ -165,6 +169,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd == "select":
         return _run_select(args)
+    if args.cmd == "decision":
+        return run_decision(args)
     if args.cmd == "backtest":
         return _run_backtest(args)
     if args.cmd == "data":
