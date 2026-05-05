@@ -172,7 +172,67 @@ class TestBacktestEngine:
         assert len(result.trades) == 2
         assert "减半测试" in result.trades[0].exit_reason
         assert "全平测试" in result.trades[1].exit_reason
+        assert result.trades[0].reason_key == "strategy_trim_signal"
+        assert result.trades[0].decision_layer == "strategy"
+        assert result.trades[1].reason_key == "strategy_sell_signal"
         assert result.trades[0].shares < result.trades[1].shares
+
+    def test_engine_persists_factor_hits_and_lifecycle_state(self):
+        class LifecycleStrategy(StrategyBase):
+            name = "lifecycle_backtest"
+
+            def _validate_params(self) -> None:
+                return None
+
+            def _passes_filters(self, hist: pd.DataFrame) -> bool:
+                return False
+
+            def select(self, date: pd.Timestamp, data: dict[str, pd.DataFrame]) -> list[str]:
+                return ["000001"] if str(pd.Timestamp(date).date()) == "2024-01-01" else []
+
+            def get_stop_loss(self):
+                return None
+
+            def get_profit_runner(self):
+                return None
+
+            def get_factor_hits(self, hist: pd.DataFrame) -> list[str]:
+                return ["B2_CONFIRMATION", "VOLUME_CONFIRM"]
+
+            def get_factor_snapshots(self, hist: pd.DataFrame) -> dict:
+                return {"mock": {"passed": True}}
+
+            def get_entry_context(self, hist: pd.DataFrame) -> dict:
+                return {
+                    "entry_low": float(hist["low"].iloc[-1]),
+                    "signal_family": "B2",
+                    "use_zhixing_lifecycle": True,
+                    "patience_days": 2,
+                    "no_rise_action": "trim",
+                    "no_rise_trim_ratio": 0.5,
+                }
+
+        dates = pd.date_range("2024-01-01", periods=4, freq="D")
+        df = pd.DataFrame({
+            "date": dates,
+            "open": [10.0, 10.0, 10.0, 10.0],
+            "high": [10.05, 10.05, 10.04, 10.05],
+            "low": [9.96, 9.96, 9.97, 9.96],
+            "close": [10.0, 10.03, 9.99, 10.02],
+            "volume": [1000.0] * 4,
+        })
+        data = {"000001": df}
+
+        engine = BacktestEngine(
+            BacktestConfig(initial_capital=100_000, max_positions=1, position_size=1.0, holding_days=30)
+        )
+        result = engine.run(LifecycleStrategy(), data, "2024-01-01", "2024-01-04")
+
+        assert result.trades[0].reason_key == "no_rise_trim"
+        assert result.trades[0].decision_layer == "yellow"
+        assert result.trades[0].signal_family == "B2"
+        assert result.trades[0].factor_hits == ["B2_CONFIRMATION", "VOLUME_CONFIRM"]
+        assert result.trades[0].lifecycle_state["signal_family"] == "B2"
 
     def test_engine_supports_string_date_column(self):
         class OneShotStrategy(StrategyBase):

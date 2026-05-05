@@ -10,6 +10,7 @@ from mytrading.indicators.kdj import compute_kdj, validate_kdj_oversold
 from mytrading.indicators.bbi import compute_bbi, bbi_deriv_uptrend
 from mytrading.indicators.macd import compute_dif, compute_macd
 from mytrading.indicators.peaks import find_peaks_in_df
+from mytrading.indicators.rsi import compute_rsi
 from mytrading.indicators.zx_lines import (
     compute_zx_lines,
     last_valid_ma_cross_up,
@@ -26,6 +27,8 @@ __all__ = [
     # BBI
     "compute_bbi",
     "bbi_deriv_uptrend",
+    # RSI
+    "compute_rsi",
     # MACD
     "compute_dif",
     "compute_macd",

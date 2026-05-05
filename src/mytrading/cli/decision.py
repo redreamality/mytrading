@@ -11,7 +11,8 @@ from mytrading.close_decision import (
     save_state,
 )
 from mytrading.config import load_strategies_config
-from mytrading.io_utils import ensure_dir, write_json
+from mytrading.factors import build_market_regime_input, market_regime_from_payload
+from mytrading.io_utils import ensure_dir, read_json, write_json
 from mytrading.market_data.kline_loader import load_kline_data
 from mytrading.market_data.paths import DATA_ROOT_ENV, MarketDataPaths, default_data_root
 from mytrading.strategies import get_strategy, list_strategies
@@ -33,6 +34,11 @@ def add_decision_args(subparsers) -> None:
     parser.add_argument("--initial-capital", type=float, default=100000.0)
     parser.add_argument("--max-positions", type=int, default=5)
     parser.add_argument("--position-size", type=float, default=0.2)
+    parser.add_argument("--market-regime-file", default="", help="External red-layer JSON payload.")
+    parser.add_argument("--market-regime-label", default="neutral", choices=["bull", "neutral", "bear"])
+    parser.add_argument("--market-regime-score", type=float, default=None)
+    parser.add_argument("--market-regime-source", default="manual")
+    parser.add_argument("--market-max-exposure", type=float, default=None)
     parser.add_argument("--data-root", default="", help=f"Market data root (default: env {DATA_ROOT_ENV} or ./data).")
 
 
@@ -51,6 +57,7 @@ def run_decision(args) -> int:
     strategies = _build_strategy_instances(args.strategy)
     candidates = build_candidates_for_strategies(strategies=strategies, decision_date=decision_date, data=data)
     prior_state = load_state_before(portfolio_root, decision_date, float(args.initial_capital))
+    market_regime = _resolve_market_regime(args, decision_date)
     bundle, next_state = build_close_decision(
         decision_date=decision_date,
         candidates=candidates,
@@ -58,6 +65,7 @@ def run_decision(args) -> int:
         data=data,
         max_positions=int(args.max_positions),
         default_position_size=float(args.position_size),
+        market_regime=market_regime,
     )
 
     out_dir = ensure_dir(decision_root / decision_date.strftime("%Y%m%d"))
@@ -68,6 +76,7 @@ def run_decision(args) -> int:
     print(f"\n日终决策完成: {decision_date.isoformat()}")
     print(f"  候选数: {len(candidates)}")
     print(f"  动作数: {len(bundle.actions)}")
+    print(f"  红层状态: {market_regime.label} / allow_new_entries={market_regime.allow_new_entries}")
     print(f"  决策输出: {out_dir}")
     print(f"  模型组合: {portfolio_root}")
     return 0
@@ -86,3 +95,18 @@ def _build_strategy_instances(strategy_arg: str) -> list:
         params = config.get(name, {}).get("params", {})
         strategies.append(get_strategy(name, **params))
     return strategies
+
+
+def _resolve_market_regime(args, decision_date) -> object:
+    if args.market_regime_file:
+        payload = read_json(Path(args.market_regime_file))
+        if "as_of_date" not in payload:
+            payload["as_of_date"] = decision_date.isoformat()
+        return market_regime_from_payload(payload)
+    return build_market_regime_input(
+        label=args.market_regime_label,
+        source=args.market_regime_source,
+        as_of_date=decision_date.isoformat(),
+        score=args.market_regime_score,
+        max_exposure=args.market_max_exposure,
+    )

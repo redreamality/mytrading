@@ -19,6 +19,9 @@ class TradeCandidate:
     initial_stop_source: str
     exit_plan: list[str]
     profile: dict[str, Any]
+    signal_family: str | None = None
+    factor_hits: list[str] | None = None
+    factor_snapshots: dict[str, Any] | None = None
     legacy_adapter: bool = False
 
     def to_dict(self) -> dict[str, Any]:

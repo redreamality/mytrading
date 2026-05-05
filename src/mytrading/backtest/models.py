@@ -60,6 +60,12 @@ class Trade:
     holding_days: int
     exit_reason: str = ""
     strategy_name: str = ""
+    signal_family: str | None = None
+    factor_hits: list[str] = field(default_factory=list)
+    reason_key: str | None = None
+    decision_layer: str | None = None
+    reason_context: dict[str, Any] = field(default_factory=dict)
+    lifecycle_state: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -68,6 +74,9 @@ class Trade:
             "sell_price": self.sell_price, "shares": self.shares,
             "return": self.return_pct, "holding_days": self.holding_days,
             "exit_reason": self.exit_reason, "strategy_name": self.strategy_name,
+            "signal_family": self.signal_family, "factor_hits": self.factor_hits,
+            "reason_key": self.reason_key, "decision_layer": self.decision_layer,
+            "reason_context": self.reason_context, "lifecycle_state": self.lifecycle_state,
         }
 
     @classmethod

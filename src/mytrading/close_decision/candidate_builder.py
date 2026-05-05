@@ -34,6 +34,9 @@ def _build_candidate(
     hist: pd.DataFrame,
 ) -> TradeCandidate:
     entry_context = dict(strategy.get_entry_context(hist))
+    profile = dict(strategy.get_trade_profile())
+    factor_hits = list(strategy.get_factor_hits(hist))
+    factor_snapshots = dict(strategy.get_factor_snapshots(hist))
     stop_price = strategy.get_initial_stop_price(hist)
     if stop_price is None and "entry_low" in entry_context:
         stop_price = float(entry_context["entry_low"])
@@ -42,6 +45,7 @@ def _build_candidate(
         signal_date=decision_date.isoformat(),
         strategy_name=strategy.name,
         strategy_alias=_strategy_alias(strategy.description),
+        signal_family=entry_context.get("signal_family") or profile.get("signal_family"),
         strategy_params=dict(strategy.params),
         close_price=float(hist["close"].iloc[-1]),
         score=float(strategy.get_signal_score(hist)),
@@ -50,7 +54,9 @@ def _build_candidate(
         initial_stop_price=stop_price,
         initial_stop_source="entry_context_low" if stop_price is not None else "unresolved",
         exit_plan=list(strategy.get_exit_plan()),
-        profile=dict(strategy.get_trade_profile()),
+        profile=profile,
+        factor_hits=factor_hits,
+        factor_snapshots=factor_snapshots,
         legacy_adapter=not strategy.supports_structured_signals(),
     )
 

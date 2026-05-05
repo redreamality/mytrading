@@ -26,6 +26,9 @@ class ModelPosition:
     exit_plan: list[str]
     profile: dict[str, Any]
     rationale: list[str]
+    signal_family: str | None = None
+    factor_hits: list[str] | None = None
+    factor_snapshots: dict[str, Any] | None = None
     legacy_adapter: bool = False
 
     @property
@@ -50,6 +53,7 @@ class ModelPosition:
             code=candidate.code,
             strategy_name=candidate.strategy_name,
             strategy_alias=candidate.strategy_alias,
+            signal_family=candidate.signal_family,
             strategy_params=dict(candidate.strategy_params),
             entry_date=entry_date.isoformat(),
             entry_price=candidate.close_price,
@@ -61,6 +65,8 @@ class ModelPosition:
             exit_plan=list(candidate.exit_plan),
             profile=dict(candidate.profile),
             rationale=list(candidate.rationale),
+            factor_hits=list(candidate.factor_hits or []),
+            factor_snapshots=dict(candidate.factor_snapshots or {}),
             legacy_adapter=candidate.legacy_adapter,
         )
 
@@ -69,6 +75,7 @@ class ModelPosition:
             "code": self.code,
             "strategy_name": self.strategy_name,
             "strategy_alias": self.strategy_alias,
+            "signal_family": self.signal_family,
             "strategy_params": self.strategy_params,
             "entry_date": self.entry_date,
             "entry_price": round(self.entry_price, 4),
@@ -80,12 +87,17 @@ class ModelPosition:
             "exit_plan": self.exit_plan,
             "profile": self.profile,
             "rationale": self.rationale,
+            "factor_hits": self.factor_hits or [],
+            "factor_snapshots": self.factor_snapshots or {},
+            "lifecycle_state": _lifecycle_state_from_context(self.entry_context),
             "legacy_adapter": self.legacy_adapter,
         }
 
     @classmethod
     def from_dict(cls, payload: dict[str, Any]) -> ModelPosition:
-        return cls(**payload)
+        cleaned = dict(payload)
+        cleaned.pop("lifecycle_state", None)
+        return cls(**cleaned)
 
     def to_position_info(self):
         from mytrading.stoploss import PositionInfo
@@ -160,3 +172,15 @@ def save_state(portfolio_root: Path, state: ModelPortfolioState) -> None:
     payload = state.to_dict()
     write_json(history_path, payload)
     write_json(portfolio_root / "model_state_latest.json", payload)
+
+
+def _lifecycle_state_from_context(entry_context: dict[str, Any]) -> dict[str, Any]:
+    keys = (
+        "signal_family",
+        "patience_days",
+        "release_profit_done",
+        "drip_done",
+        "yellow_punch_through_threshold",
+        "use_zhixing_lifecycle",
+    )
+    return {key: entry_context[key] for key in keys if key in entry_context}

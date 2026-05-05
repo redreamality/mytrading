@@ -6,10 +6,10 @@ import logging
 from datetime import date, datetime
 
 import pandas as pd
-
 from mytrading.backtest.costs import CostCalculator
 from mytrading.backtest.daily_recorder import build_daily_record, get_portfolio_value, liquidate_positions
-from mytrading.backtest.engine_trading import check_should_sell, execute_buy, execute_sell
+from mytrading.backtest.engine_trading import execute_buy, execute_sell
+from mytrading.backtest.exit_rules import check_should_sell
 from mytrading.backtest.metrics import BacktestMetrics, compute_metrics
 from mytrading.backtest.models import (  # noqa: F401 — re-export
     BacktestConfig, BacktestResult, DailyRecord, Position, Trade,
@@ -20,8 +20,6 @@ from mytrading.position import KellyPositionSizer
 from mytrading.strategies import StrategyBase
 
 logger = logging.getLogger(__name__)
-
-
 class BacktestEngine:
     """回测引擎 — 编排器"""
 
@@ -127,15 +125,19 @@ class BacktestEngine:
                 hist = filter_by_date(data[pos.code], current_date, "le")
                 if hist.empty:
                     continue
-                should, reason, ratio = check_should_sell(
+                decision = check_should_sell(
                     strategy, pos, hist.iloc[-1], hist, current_date, self.config,
                 )
-                if should:
-                    to_sell.append((pos, float(hist.iloc[-1]["close"]), reason, ratio))
+                if decision.should_exit:
+                    to_sell.append((pos, float(hist.iloc[-1]["close"]), decision))
 
-            for pos, price, reason, ratio in to_sell:
+            for pos, price, decision in to_sell:
                 _, is_full, self.capital = execute_sell(
-                    pos, price, current_date, reason, ratio, **self._sell_ctx(),
+                    pos, price, current_date, decision.reason, decision.sell_ratio,
+                    reason_key=decision.reason_key,
+                    decision_layer=decision.decision_layer,
+                    reason_context=decision.reason_context,
+                    **self._sell_ctx(),
                 )
                 if is_full and pos in self.positions:
                     self.positions.remove(pos)

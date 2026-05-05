@@ -2,6 +2,8 @@
 
 可用策略：`bbi_kdj`, `peak_kdj`, `bbi_short_long`, `breakout_volume`, `big_bullish`, `super_b1`
 
+另有一组默认关闭的知行蓝色层因子驱动策略：`zhixing_b2`, `zhixing_b3_basic`, `zhixing_pull_ticket`, `zhixing_brick_turn`。
+
 ## 策略一览
 
 ### 1. BBI-KDJ (少妇战法)
@@ -72,6 +74,15 @@ BBI 上升趋势 + 短期/长期 RSV 满足特定条件 + DIF > 0。
 盘整突破形态，结合 BBI-KDJ 策略条件，价格在一定范围内波动后突破。
 
 `B1_params` 为必需参数，包含内部 BBI-KDJ 策略的配置。
+
+### 7. Zhixing Blue Factors（实验）
+
+这组策略不是新的“单一知行模块策略”，而是基于因子库拼装出来的蓝色层入口，默认关闭：
+
+- `zhixing_b2`：B2 确认阳线
+- `zhixing_b3_basic`：B3 基础版
+- `zhixing_pull_ticket`：补票 / 单针下30
+- `zhixing_brick_turn`：砖型图绿转红近似
 
 ## 策略配置
 

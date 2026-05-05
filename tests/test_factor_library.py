@@ -1,0 +1,178 @@
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from conftest import make_kline_df
+from mytrading.factors import (
+    build_b2_confirmation_snapshot,
+    build_b3_basic_snapshot,
+    build_brick_turn_snapshot,
+    build_b1_setup_snapshot,
+    build_bullish_breakout_snapshot,
+    build_pull_ticket_snapshot,
+    build_zhixing_line_snapshot,
+)
+from mytrading.indicators import compute_zx_lines
+from mytrading.strategies import BBIKDJStrategy, BigBullishStrategy
+
+
+def test_zhixing_line_snapshot_matches_indicator_values() -> None:
+    df = make_kline_df(160, seed=7, trend="up")
+    snapshot = build_zhixing_line_snapshot(df)
+    white_line, yellow_line = compute_zx_lines(df)
+
+    assert snapshot is not None
+    assert np.isclose(snapshot.white_line, white_line.iloc[-1])
+    assert np.isclose(snapshot.yellow_line, yellow_line.iloc[-1])
+    assert snapshot.price_above_white == (snapshot.close_price > snapshot.white_line)
+    assert snapshot.white_above_yellow == (snapshot.white_line > snapshot.yellow_line)
+
+
+def test_b1_setup_snapshot_reuses_bbi_kdj_strategy_logic() -> None:
+    strategy = BBIKDJStrategy()
+    df = make_kline_df(180, seed=11, trend="up")
+
+    snapshot = build_b1_setup_snapshot(
+        df,
+        bbi_min_window=strategy.bbi_min_window,
+        max_window=strategy.max_window,
+        price_range_pct=strategy.price_range_pct,
+        bbi_q_threshold=strategy.bbi_q_threshold,
+        j_threshold=strategy.j_threshold,
+        j_q_threshold=strategy.j_q_threshold,
+    )
+
+    assert snapshot.passed == strategy.select_single(df)
+    assert np.isfinite(snapshot.close_price)
+    assert np.isfinite(snapshot.dif_value)
+
+
+def test_bullish_breakout_snapshot_matches_strategy_filter() -> None:
+    df = _make_breakout_frame()
+    strategy = BigBullishStrategy(close_lt_zxdq_mult=1.2)
+
+    snapshot = build_bullish_breakout_snapshot(
+        df,
+        up_pct_threshold=strategy.up_pct_threshold,
+        upper_wick_pct_max=strategy.upper_wick_pct_max,
+        vol_lookback_n=strategy.vol_lookback_n,
+        vol_multiple=strategy.vol_multiple,
+        require_bullish_close=strategy.require_bullish_close,
+        ignore_zero_volume=strategy.ignore_zero_volume,
+        close_lt_zxdq_mult=strategy.close_lt_zxdq_mult,
+    )
+
+    assert snapshot.passed is True
+    assert strategy.select_single(df) is True
+    assert snapshot.volume_ratio >= strategy.vol_multiple
+    assert snapshot.pct_change > strategy.up_pct_threshold
+
+
+def test_b2_confirmation_factor_detects_public_rules() -> None:
+    df = _make_b2_frame()
+    snapshot = build_b2_confirmation_snapshot(df)
+
+    assert snapshot.passed is True
+    assert snapshot.pct_change >= 0.04
+    assert snapshot.j_value < 55
+
+
+def test_b3_basic_factor_detects_volume_contraction() -> None:
+    df = _make_b3_frame()
+    snapshot = build_b3_basic_snapshot(df)
+
+    assert snapshot.passed is True
+    assert snapshot.follow_volume_ratio < 1.0
+    assert snapshot.hold_above_midpoint is True
+
+
+def test_pull_ticket_factor_uses_rsi_and_k_cross() -> None:
+    df = _make_pull_ticket_frame()
+    snapshot = build_pull_ticket_snapshot(df)
+
+    assert snapshot.passed is True
+    assert snapshot.rsi_value > 80
+    assert snapshot.k_prev >= 30 > snapshot.k_value
+
+
+def test_brick_turn_factor_detects_green_to_red_proxy() -> None:
+    df = _make_brick_turn_frame()
+    snapshot = build_brick_turn_snapshot(df)
+
+    assert snapshot.passed is True
+    assert snapshot.color_flip is True
+    assert snapshot.white_above_yellow is True
+
+
+def _make_breakout_frame() -> pd.DataFrame:
+    dates = pd.date_range("2024-01-01", periods=30, freq="D")
+    closes = [10.0 + index * 0.05 for index in range(29)] + [11.90]
+    opens = [close - 0.05 for close in closes]
+    highs = [close + 0.08 for close in closes]
+    lows = [close - 0.10 for close in closes]
+    volumes = [10_000.0] * 29 + [35_000.0]
+    opens[-1] = 11.20
+    highs[-1] = 11.95
+    lows[-1] = 11.15
+    return pd.DataFrame(
+        {
+            "date": dates,
+            "open": opens,
+            "high": highs,
+            "low": lows,
+            "close": closes,
+            "volume": volumes,
+        }
+    )
+
+
+def _make_b2_frame() -> pd.DataFrame:
+    dates = pd.date_range("2024-01-01", periods=40, freq="D")
+    closes = [10.0 - index * 0.06 for index in range(38)] + [7.5, 7.8]
+    opens = closes.copy()
+    highs = [value + 0.08 for value in closes]
+    lows = [value - 0.08 for value in closes]
+    volumes = [10_000.0] * 38 + [11_000.0, 18_000.0]
+    opens[-1] = 7.52
+    highs[-1] = 7.82
+    lows[-1] = 7.49
+    return pd.DataFrame({"date": dates, "open": opens, "high": highs, "low": lows, "close": closes, "volume": volumes})
+
+
+def _make_b3_frame() -> pd.DataFrame:
+    dates = pd.date_range("2024-01-01", periods=20, freq="D")
+    closes = [10.0 + index * 0.03 for index in range(18)] + [11.02, 11.03]
+    opens = closes.copy()
+    highs = [value + 0.1 for value in closes]
+    lows = [value - 0.1 for value in closes]
+    volumes = [10_000.0] * 18 + [24_000.0, 16_000.0]
+    opens[-2] = 10.48
+    opens[-1] = 10.99
+    lows[-1] = 10.97
+    return pd.DataFrame({"date": dates, "open": opens, "high": highs, "low": lows, "close": closes, "volume": volumes})
+
+
+def _make_pull_ticket_frame() -> pd.DataFrame:
+    dates = pd.date_range("2024-01-01", periods=40, freq="D")
+    closes = [10.0 + index * 0.35 for index in range(30)] + [20.8, 21.2, 21.6, 22.0, 22.4, 22.7, 22.9, 22.8, 22.7, 22.6]
+    opens = [value - 0.05 for value in closes]
+    highs = [value + 0.12 for value in closes]
+    lows = [value - 0.12 for value in closes]
+    for index in range(len(closes) - 4, len(closes)):
+        highs[index] = 40.0
+    for index in range(len(closes) - 3, len(closes)):
+        lows[index] = 22.4
+    return pd.DataFrame({"date": dates, "open": opens, "high": highs, "low": lows, "close": closes, "volume": [12_000.0] * 40})
+
+
+def _make_brick_turn_frame() -> pd.DataFrame:
+    dates = pd.date_range("2024-01-01", periods=130, freq="D")
+    closes = [10.0 + index * 0.04 for index in range(126)] + [14.7, 14.5, 14.3, 14.8]
+    opens = closes.copy()
+    highs = [value + 0.12 for value in closes]
+    lows = [value - 0.12 for value in closes]
+    opens[-1] = 14.35
+    highs[-1] = 14.95
+    lows[-1] = 14.32
+    return pd.DataFrame({"date": dates, "open": opens, "high": highs, "low": lows, "close": closes, "volume": [10_000.0] * 130})

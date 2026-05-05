@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import logging
 from datetime import date
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pandas as pd
+from mytrading.portfolio.lot_size import resolve_sell_shares
 
 if TYPE_CHECKING:
     from mytrading.backtest.costs import CostCalculator
@@ -67,6 +68,8 @@ def execute_buy(
     stop_loss = strategy.get_stop_loss() or config.default_stop_loss
     profit_runner = strategy.get_profit_runner()
     entry_context = strategy.get_entry_context(hist)
+    entry_context["_factor_hits"] = list(strategy.get_factor_hits(hist))
+    entry_context["_factor_snapshots"] = dict(strategy.get_factor_snapshots(hist))
 
     capital -= total_cost
     positions.append(PositionCls(
@@ -87,6 +90,9 @@ def execute_buy(
 def execute_sell(
     position: Position, price: float, current_date: date,
     exit_reason: str, sell_ratio: float, *,
+    reason_key: str | None = None,
+    decision_layer: str | None = None,
+    reason_context: dict[str, Any] | None = None,
     config: BacktestConfig, capital: float, trades: list[Trade],
     cost_calculator: CostCalculator, portfolio: Portfolio,
     stop_loss_map: dict[str, StopLossCondition | None],
@@ -99,12 +105,7 @@ def execute_sell(
     if sell_ratio <= 0 or sell_ratio > 1:
         sell_ratio = 1.0
 
-    if sell_ratio >= 1.0:
-        sell_shares = position.shares
-    elif position.shares >= 200:
-        sell_shares = (position.shares // 200) * 100
-    else:
-        sell_shares = position.shares
+    sell_shares = resolve_sell_shares(position.shares, sell_ratio)
     sell_shares = max(1, min(sell_shares, position.shares))
     is_full_exit = sell_shares >= position.shares
 
@@ -125,6 +126,12 @@ def execute_sell(
         sell_price=sell_price, shares=sell_shares,
         return_pct=return_pct, holding_days=holding_days,
         exit_reason=exit_reason, strategy_name=position.strategy_name,
+        signal_family=position.entry_context.get("signal_family"),
+        factor_hits=list(position.entry_context.get("_factor_hits", [])),
+        reason_key=reason_key,
+        decision_layer=decision_layer,
+        reason_context=reason_context or {},
+        lifecycle_state=_lifecycle_state(position.entry_context),
     )
     trades.append(trade)
     portfolio.close_position(
@@ -146,53 +153,13 @@ def execute_sell(
     return trade, is_full_exit, capital
 
 
-def check_should_sell(
-    strategy: StrategyBase, position: Position,
-    current_bar: pd.Series, history: pd.DataFrame,
-    current_date: date, config: BacktestConfig,
-) -> tuple[bool, str, float]:
-    """判断是否应该卖出，返回 (是否卖出, 退出原因, 卖出比例)"""
-    from mytrading.stoploss import PositionInfo
-
-    current_price = current_bar["close"]
-    holding_days = (current_date - position.buy_date).days
-    return_pct = (current_price - position.buy_price) / position.buy_price
-    position_info = PositionInfo(
-        code=position.code, buy_date=position.buy_date,
-        buy_price=position.buy_price, shares=position.shares,
-        entry_context=position.entry_context,
+def _lifecycle_state(entry_context: dict) -> dict[str, Any]:
+    keys = (
+        "signal_family",
+        "patience_days",
+        "release_profit_done",
+        "drip_done",
+        "yellow_punch_through_threshold",
+        "use_zhixing_lifecycle",
     )
-
-    # 1. 策略级止损
-    if position.stop_loss:
-        should_exit, reason = position.stop_loss.should_exit(position_info, current_bar, history)
-        if should_exit:
-            return True, reason, 1.0
-    # 2. 配置级止损
-    if config.stop_loss and return_pct <= -config.stop_loss:
-        return True, f"配置止损: {return_pct:.2%}", 1.0
-    # 3. 策略主动卖出
-    signal = strategy.get_sell_signal(position_info, current_bar, history)
-    sell_ratio = 1.0
-    if isinstance(signal, tuple) and len(signal) == 3:
-        should_exit, reason, sell_ratio = signal
-    else:
-        should_exit, reason = signal
-    if should_exit:
-        sell_ratio = float(sell_ratio)
-        if sell_ratio <= 0:
-            return False, "", 0.0
-        return True, reason, min(sell_ratio, 1.0)
-    # 4. 放飞止盈
-    if position.profit_runner:
-        should_exit, reason = position.profit_runner.should_exit(position_info, current_bar, history)
-        if should_exit:
-            return True, reason, 1.0
-    # 5. 固定比例止盈
-    if config.take_profit and return_pct >= config.take_profit:
-        return True, f"止盈: {return_pct:.2%}", 1.0
-    # 6. 持仓天数到期
-    if (not position.stop_loss and not position.profit_runner) and holding_days >= config.holding_days:
-        return True, f"持仓到期: {holding_days}天", 1.0
-
-    return False, "", 0.0
+    return {key: entry_context[key] for key in keys if key in entry_context}

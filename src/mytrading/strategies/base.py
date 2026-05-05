@@ -95,6 +95,12 @@ class StrategyBase(ABC):
     def get_signal_score(self, hist: pd.DataFrame) -> float:
         return 0.0
 
+    def get_factor_hits(self, hist: pd.DataFrame) -> list[str]:
+        return []
+
+    def get_factor_snapshots(self, hist: pd.DataFrame) -> dict[str, Any]:
+        return {}
+
     def get_trade_profile(self) -> dict[str, Any]:
         return {
             "universe": "由策略自身过滤定义股票池",

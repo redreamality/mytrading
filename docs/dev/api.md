@@ -128,12 +128,35 @@ from mytrading.indicators import (
     validate_kdj_oversold, # 超卖判断
     compute_bbi,           # BBI: compute_bbi(df) → Series
     bbi_deriv_uptrend,     # BBI 上升趋势判断
+    compute_rsi,           # RSI: compute_rsi(df, n=14) → Series
     compute_dif,           # DIF: compute_dif(df) → Series
     compute_macd,          # MACD: compute_macd(df) → DataFrame (DIF, DEA, MACD)
     find_peaks_in_df,      # 峰值检测
-    compute_zx_lines,      # 知行线: → DataFrame (ZXDQ, ZXCQ)
+    compute_zx_lines,      # 知行线: -> tuple[Series, Series] (ZXDQ, ZXDKX)
 )
 ```
+
+`compute_zx_lines(df)` 当前仓内口径：
+- `ZXDQ`（白线）= `EMA(EMA(Close, 10), 10)`
+- `ZXDKX`（黄线）= `(MA14 + MA28 + MA57 + MA114) / 4`
+
+## 因子 API
+
+```python
+from mytrading.factors import (
+    build_market_regime_input,
+    build_zhixing_line_snapshot,
+    build_b1_setup_snapshot,
+    build_b2_confirmation_snapshot,
+    build_b3_basic_snapshot,
+    build_pull_ticket_snapshot,
+    build_brick_turn_snapshot,
+    evaluate_no_rise,
+    evaluate_profit_turn_loss,
+)
+```
+
+这些因子用于给后续策略组合、日终决策与回测复用知行模块的红/蓝/黄三层能力。
 
 KDJ 实现说明：使用 `scipy.signal.lfilter` IIR 滤波器向量化 EMA 递推，初始值设为 150 使首项输出 50，避免 Python 循环。
 

@@ -17,6 +17,10 @@ from mytrading.strategies import (
     BigBullishStrategy,
     SuperB1Strategy,
     InstAccumulationStrategy,
+    ZhixingB2Strategy,
+    ZhixingB3BasicStrategy,
+    ZhixingPullTicketStrategy,
+    ZhixingBrickTurnStrategy,
     get_strategy,
     list_strategies,
     register,
@@ -36,6 +40,10 @@ class TestStrategyRegistry:
         assert "big_bullish" in strategies
         assert "super_b1" in strategies
         assert "inst_accumulation" in strategies
+        assert "zhixing_b2" in strategies
+        assert "zhixing_b3_basic" in strategies
+        assert "zhixing_pull_ticket" in strategies
+        assert "zhixing_brick_turn" in strategies
 
     def test_get_strategy_returns_instance(self):
         strategy = get_strategy("bbi_kdj")
@@ -158,6 +166,24 @@ class TestInstAccumulationStrategy:
         df = make_kline_df(220, seed=11, trend="up")
         result = strategy.select_single(df)
         assert isinstance(result, bool)
+
+
+class TestZhixingBlueFactorStrategies:
+    def test_instantiation(self):
+        assert ZhixingB2Strategy().name == "zhixing_b2"
+        assert ZhixingB3BasicStrategy().name == "zhixing_b3_basic"
+        assert ZhixingPullTicketStrategy().name == "zhixing_pull_ticket"
+        assert ZhixingBrickTurnStrategy().name == "zhixing_brick_turn"
+
+    def test_select_single_returns_bool(self):
+        df = make_kline_df(180, seed=21, trend="up")
+        for strategy in [
+            ZhixingB2Strategy(),
+            ZhixingB3BasicStrategy(),
+            ZhixingPullTicketStrategy(),
+            ZhixingBrickTurnStrategy(),
+        ]:
+            assert isinstance(strategy.select_single(df), bool)
 
 
 class TestPrecomputeSignals:

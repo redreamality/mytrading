@@ -46,6 +46,8 @@ def test_legacy_strategy_is_wrapped_into_structured_candidate() -> None:
     assert candidate.legacy_adapter is True
     assert candidate.initial_stop_price == 10.1
     assert candidate.profile["target_weight"] == 0.2
+    assert candidate.factor_hits == []
+    assert candidate.factor_snapshots == {}
     assert candidate.rationale == [strategy.description]
 
 
@@ -66,5 +68,8 @@ def test_bbi_kdj_exposes_native_signal_metadata() -> None:
     assert strategy.supports_structured_signals() is True
     assert len(strategy.get_signal_rationale(frame)) == 3
     assert isinstance(strategy.get_signal_score(frame), float)
+    assert strategy.get_factor_hits(frame) == ["B1_SETUP", "BBI_UPTREND", "KDJ_OVERSOLD", "DIF_POSITIVE"]
+    assert "b1_setup" in strategy.get_factor_snapshots(frame)
     assert strategy.get_trade_profile()["target_weight"] == 0.2
+    assert strategy.get_trade_profile()["signal_family"] == "B1"
     assert len(strategy.get_exit_plan()) == 3

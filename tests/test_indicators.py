@@ -14,6 +14,7 @@ from mytrading.indicators import (
     compute_rsv,
     compute_dif,
     compute_macd,
+    compute_rsi,
     validate_kdj_oversold,
     bbi_deriv_uptrend,
 )
@@ -159,3 +160,17 @@ class TestMACD:
         assert "DIF" in result.columns
         assert "DEA" in result.columns
         assert "MACD" in result.columns
+
+
+class TestRSI:
+    def test_compute_rsi_returns_series(self):
+        df = make_kline_df(60, seed=3, trend="up")
+        rsi = compute_rsi(df)
+        assert isinstance(rsi, pd.Series)
+        assert len(rsi) == 60
+
+    def test_compute_rsi_is_bounded(self):
+        df = make_kline_df(80, seed=4, trend="random")
+        rsi = compute_rsi(df).dropna()
+        assert float(rsi.min()) >= 0
+        assert float(rsi.max()) <= 100

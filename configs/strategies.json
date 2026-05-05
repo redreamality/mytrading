@@ -82,5 +82,25 @@
         "j_q_threshold": 0.10
       }
     }
+  },
+  "zhixing_b2": {
+    "enabled": false,
+    "description": "知行B2：确认阳线 + 放量 + J<55",
+    "params": {}
+  },
+  "zhixing_b3_basic": {
+    "enabled": false,
+    "description": "知行B3基础版：大阳到场 + 缩量承接",
+    "params": {}
+  },
+  "zhixing_pull_ticket": {
+    "enabled": false,
+    "description": "知行补票：RSI>80 + K跌破30",
+    "params": {}
+  },
+  "zhixing_brick_turn": {
+    "enabled": false,
+    "description": "知行砖型图：绿转红 + 白线在黄线上",
+    "params": {}
   }
 }
