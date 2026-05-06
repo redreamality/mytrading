@@ -51,7 +51,9 @@ from mytrading.factors.yellow_layer import (
 from mytrading.factors.pull_ticket import PullTicketSnapshot, build_pull_ticket_snapshot
 from mytrading.factors.zhixing_lines import (
     ZhixingLineSnapshot,
+    ZhixingUptrendSnapshot,
     build_zhixing_line_snapshot,
+    build_zhixing_uptrend_snapshot,
     is_white_above_yellow,
     is_price_above_white,
     is_price_above_yellow,
@@ -75,6 +77,7 @@ __all__ = [
     "ReleaseProfitSnapshot",
     "S1ExitSnapshot",
     "ZhixingLineSnapshot",
+    "ZhixingUptrendSnapshot",
     "build_b1_setup_snapshot",
     "build_b2_confirmation_snapshot",
     "build_b2_parallel_snapshot",
@@ -85,6 +88,7 @@ __all__ = [
     "build_market_regime_input",
     "build_pull_ticket_snapshot",
     "build_zhixing_line_snapshot",
+    "build_zhixing_uptrend_snapshot",
     "evaluate_drip_exit",
     "evaluate_line_defense",
     "evaluate_no_rise",

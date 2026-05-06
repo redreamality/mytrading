@@ -11,6 +11,7 @@ from mytrading.factors import (
     build_b3_basic_snapshot,
     build_brick_turn_snapshot,
     build_pull_ticket_snapshot,
+    build_zhixing_uptrend_snapshot,
 )
 from mytrading.strategies.base import StrategyBase
 from mytrading.strategies.base_methods import base_get_entry_context
@@ -23,11 +24,14 @@ class BlueFactorStrategyBase(StrategyBase):
     patience_days = 2
     no_rise_action = "trim"
     no_rise_trim_ratio = 0.5
+    require_red_layer_uptrend: bool = True
 
     def _validate_params(self) -> None:
         return None
 
     def _passes_filters(self, hist: pd.DataFrame) -> bool:
+        if self.require_red_layer_uptrend and not build_zhixing_uptrend_snapshot(hist).passed:
+            return False
         return bool(self._build_snapshot(hist).passed)
 
     @abstractmethod

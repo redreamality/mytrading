@@ -13,6 +13,7 @@ from mytrading.factors import (
     build_bullish_breakout_snapshot,
     build_pull_ticket_snapshot,
     build_zhixing_line_snapshot,
+    build_zhixing_uptrend_snapshot,
 )
 from mytrading.indicators import compute_zx_lines
 from mytrading.strategies import BBIKDJStrategy, BigBullishStrategy
@@ -28,6 +29,33 @@ def test_zhixing_line_snapshot_matches_indicator_values() -> None:
     assert np.isclose(snapshot.yellow_line, yellow_line.iloc[-1])
     assert snapshot.price_above_white == (snapshot.close_price > snapshot.white_line)
     assert snapshot.white_above_yellow == (snapshot.white_line > snapshot.yellow_line)
+
+
+def test_zhixing_uptrend_passes_for_long_uptrend() -> None:
+    """红层因子：长上行环境下 white > yellow 且 close > yellow。"""
+    df = _make_b2_frame()
+    snapshot = build_zhixing_uptrend_snapshot(df)
+
+    assert snapshot.passed
+    assert snapshot.white_above_yellow
+    assert snapshot.close_above_yellow
+
+
+def test_zhixing_uptrend_rejects_downtrend_bounce() -> None:
+    """红层因子：长下跌后 4% 反弹，趋势仍是下行 → passed=False。"""
+    df = _make_b2_downtrend_bounce_frame()
+    snapshot = build_zhixing_uptrend_snapshot(df)
+
+    assert not snapshot.passed
+    assert not snapshot.white_above_yellow
+
+
+def test_zhixing_uptrend_returns_failed_when_data_insufficient() -> None:
+    """数据不足以计算 ZX 黄线（需要 ≥114 期）时返回 passed=False。"""
+    df = make_kline_df(20, seed=4, trend="up")
+    snapshot = build_zhixing_uptrend_snapshot(df)
+
+    assert not snapshot.passed
 
 
 def test_b1_setup_snapshot_reuses_bbi_kdj_strategy_logic() -> None:
@@ -71,33 +99,22 @@ def test_bullish_breakout_snapshot_matches_strategy_filter() -> None:
 
 
 def test_b2_confirmation_factor_detects_public_rules() -> None:
+    """B2 确认是纯单 K 线判定，不再内嵌 ZX 趋势过滤。"""
     df = _make_b2_frame()
     snapshot = build_b2_confirmation_snapshot(df)
 
     assert snapshot.passed is True
     assert snapshot.pct_change >= 0.04
     assert snapshot.j_value < 55
-    assert snapshot.white_above_yellow is True
-    assert snapshot.close_above_yellow is True
 
 
-def test_b2_confirmation_factor_blocks_downtrend_bounce() -> None:
-    """长下跌后的 4% 反弹不应通过：白线不在黄线之上。"""
+def test_b2_confirmation_factor_passes_downtrend_bounce_alone() -> None:
+    """因子层只看单 K 线：4% 反弹满足条件即通过。趋势过滤交给红层。"""
     df = _make_b2_downtrend_bounce_frame()
     snapshot = build_b2_confirmation_snapshot(df)
 
-    assert snapshot.passed is False
-    assert snapshot.white_above_yellow is False
-
-
-def test_b2_confirmation_factor_can_disable_zx_filter() -> None:
-    """关闭白黄线过滤后，下跌反弹场景恢复旧版判定。"""
-    df = _make_b2_downtrend_bounce_frame()
-    snapshot = build_b2_confirmation_snapshot(df, require_zx_uptrend=False)
-
     assert snapshot.passed is True
     assert snapshot.pct_change >= 0.04
-    assert snapshot.white_above_yellow is False  # 字段始终上报真实值
 
 
 def test_b2_parallel_factor_detects_dumbbell_pattern() -> None:
@@ -111,7 +128,6 @@ def test_b2_parallel_factor_detects_dumbbell_pattern() -> None:
     assert snapshot.first_bull_pct_change >= 0.04
     assert snapshot.consolidation_max_vol_ratio <= 0.85
     assert snapshot.center_shift_pct >= -0.03
-    assert snapshot.white_above_yellow is True
 
 
 def test_b2_parallel_factor_rejects_when_no_first_bull() -> None:
@@ -137,22 +153,12 @@ def test_b2_parallel_factor_rejects_expansive_consolidation() -> None:
     assert snapshot.consolidation_max_vol_ratio > 0.85
 
 
-def test_b2_parallel_factor_rejects_when_zx_downtrend() -> None:
-    """白线 ≤ 黄线时，即便形态成立也被 zx 过滤拦下。"""
+def test_b2_parallel_factor_passes_zx_downtrend_alone() -> None:
+    """因子层只看哑铃形态：下跌环境形态成立时仍 passed。趋势过滤交给红层。"""
     df = _make_b2_parallel_zx_downtrend_frame()
     snapshot = build_b2_parallel_snapshot(df)
 
-    assert snapshot.passed is False
-    assert snapshot.white_above_yellow is False
-
-
-def test_b2_parallel_factor_can_disable_zx_filter() -> None:
-    """关闭白黄线过滤后，下跌环境下纯形态依然能通过。"""
-    df = _make_b2_parallel_zx_downtrend_frame()
-    snapshot = build_b2_parallel_snapshot(df, require_zx_uptrend=False)
-
     assert snapshot.passed is True
-    assert snapshot.white_above_yellow is False  # 字段始终上报真实值
 
 
 def test_b2_parallel_factor_returns_empty_when_data_insufficient() -> None:

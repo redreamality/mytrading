@@ -1,9 +1,11 @@
 """
-B2 平行重炮形态因子。
+B2 平行重炮形态因子（纯哑铃形态判定，不内嵌红层趋势检查）
 
 形态: 两根放量长阳线（"一门"、"二门"）之间夹缩量调整（哑铃状），
-今日为"二门"信号。区别于 zhixing_b2 的"单 K 线确认"，本因子要求左侧
+今日为"二门"信号。区别于 b2_confirmation 的"单 K 线确认"，本因子要求左侧
 也存在一根放量长阳，量化形态而非单点强度。
+
+红层"白线>黄线 ∧ 收盘>黄线"由 zhixing_uptrend 因子提供，由策略层组合。
 """
 from __future__ import annotations
 
@@ -11,8 +13,6 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
-
-from mytrading.indicators.zx_lines import compute_zx_lines
 
 
 @dataclass(frozen=True)
@@ -25,7 +25,6 @@ class B2ParallelSnapshot:
     first_bull_volume_ratio: float
     consolidation_max_vol_ratio: float
     center_shift_pct: float          # close_today / close_first_bull - 1
-    white_above_yellow: bool
 
 
 def build_b2_parallel_snapshot(
@@ -39,7 +38,6 @@ def build_b2_parallel_snapshot(
     consolidation_max_vol_ratio: float = 0.85,
     parallel_tolerance: float = 0.03,
     max_upper_wick_pct: float = 0.02,
-    require_zx_uptrend: bool = True,
 ) -> B2ParallelSnapshot:
     min_required = max(gap_max + 2, volume_lookback + 2)
     if hist.empty or len(hist) < min_required:
@@ -67,12 +65,10 @@ def build_b2_parallel_snapshot(
     fb_close = float(ordered.iloc[first_bull_idx]["close"])
     today_close = float(ordered.iloc[today_idx]["close"])
     center_shift = today_close / fb_close - 1.0 if fb_close > 0 else float("nan")
-    white_above_yellow = _zx_uptrend(ordered)
 
     cons_ok = cons_vol_ratio <= consolidation_max_vol_ratio
     parallel_ok = np.isfinite(center_shift) and center_shift >= -parallel_tolerance
-    zx_ok = white_above_yellow if require_zx_uptrend else True
-    passed = cons_ok and parallel_ok and zx_ok
+    passed = cons_ok and parallel_ok
 
     return B2ParallelSnapshot(
         passed=passed,
@@ -83,7 +79,6 @@ def build_b2_parallel_snapshot(
         first_bull_volume_ratio=fb_vol_ratio,
         consolidation_max_vol_ratio=cons_vol_ratio,
         center_shift_pct=center_shift,
-        white_above_yellow=white_above_yellow,
     )
 
 
@@ -155,17 +150,6 @@ def _consolidation_vol_ratio(
     return float(middle["volume"].max()) / fb_volume
 
 
-def _zx_uptrend(ordered: pd.DataFrame) -> bool:
-    zxdq, zxdkx = compute_zx_lines(ordered)
-    if not len(zxdq) or not len(zxdkx):
-        return False
-    white = float(zxdq.iloc[-1])
-    yellow = float(zxdkx.iloc[-1])
-    if not np.isfinite(white) or not np.isfinite(yellow):
-        return False
-    return white > yellow
-
-
 def _empty_snapshot(
     today_pct: float = float("nan"),
     today_vol_ratio: float = float("nan"),
@@ -179,5 +163,4 @@ def _empty_snapshot(
         first_bull_volume_ratio=float("nan"),
         consolidation_max_vol_ratio=float("nan"),
         center_shift_pct=float("nan"),
-        white_above_yellow=False,
     )

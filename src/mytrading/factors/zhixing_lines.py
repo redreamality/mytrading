@@ -64,3 +64,28 @@ def is_price_above_yellow(df: pd.DataFrame, *, pos: int | None = None) -> bool:
 def is_white_above_yellow(df: pd.DataFrame, *, pos: int | None = None) -> bool:
     snapshot = build_zhixing_line_snapshot(df, pos=pos)
     return bool(snapshot and snapshot.white_above_yellow)
+
+
+@dataclass(frozen=True)
+class ZhixingUptrendSnapshot:
+    """红层"趋势向上"门槛：白线>黄线 且 收盘>黄线。
+
+    战法笔记 §4 把"趋势向上（白线/黄线多头排列）"列为所有 B 系战法的
+    共同前提，应作为独立红层因子供策略层组合使用。
+    """
+    passed: bool
+    white_above_yellow: bool
+    close_above_yellow: bool
+
+
+def build_zhixing_uptrend_snapshot(
+    df: pd.DataFrame, *, pos: int | None = None,
+) -> ZhixingUptrendSnapshot:
+    snapshot = build_zhixing_line_snapshot(df, pos=pos)
+    if snapshot is None:
+        return ZhixingUptrendSnapshot(passed=False, white_above_yellow=False, close_above_yellow=False)
+    return ZhixingUptrendSnapshot(
+        passed=snapshot.white_above_yellow and snapshot.price_above_yellow,
+        white_above_yellow=snapshot.white_above_yellow,
+        close_above_yellow=snapshot.price_above_yellow,
+    )
