@@ -3,6 +3,7 @@ SuperB1Strategy - SuperB1战法
 """
 from __future__ import annotations
 
+from datetime import date
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -10,6 +11,7 @@ import pandas as pd
 
 from mytrading.strategies.base import StrategyBase
 from mytrading.strategies.registry import register
+from mytrading.strategies.super_b1_precompute import precompute_super_b1_signals
 from mytrading.indicators import (
     compute_kdj,
     passes_day_constraints_today,
@@ -162,16 +164,37 @@ class SuperB1Strategy(StrategyBase):
             MAStopLoss(ma_period=20, use_close=True),  # 跌破MA20
         ])
 
-    def select(self, date: pd.Timestamp, data: dict[str, pd.DataFrame]) -> list[str]:
-        picks: list[str] = []
-        min_len = self.lookback_n + self._extra_for_bbi
-        date_cmp = date.date() if hasattr(date, "date") else date
+    def precompute_signals(
+        self,
+        data: dict[str, pd.DataFrame],
+        trading_days: list[date],
+    ) -> dict[str, list[date]] | None:
+        return precompute_super_b1_signals(
+            data, trading_days,
+            lookback_n=self.lookback_n,
+            close_vol_pct=self.close_vol_pct,
+            price_drop_pct=self.price_drop_pct,
+            j_threshold=self.j_threshold,
+            j_q_threshold=self.j_q_threshold,
+            bbi_params=self._collect_bbi_params(),
+            extra_for_bbi=self._extra_for_bbi,
+        )
 
-        for code, df in data.items():
-            hist = df[df["date"] <= date_cmp].tail(min_len)
-            if len(hist) < min_len:
-                continue
-            if self._passes_filters(hist):
-                picks.append(code)
+    def _collect_bbi_params(self) -> dict[str, Any]:
+        """从内部 BBIKDJStrategy 实例提取 precompute_bbi_kdj_signals 所需参数。"""
+        bs = self.bbi_strategy
+        return {
+            "bbi_min_window": bs.bbi_min_window,
+            "max_window": bs.max_window,
+            "bbi_q_threshold": bs.bbi_q_threshold,
+            "j_threshold": bs.j_threshold,
+            "j_q_threshold": bs.j_q_threshold,
+            "price_range_pct": bs.price_range_pct,
+        }
 
-        return picks
+    def select(self, date_input: pd.Timestamp, data: dict[str, pd.DataFrame]) -> list[str]:
+        target = date_input.date() if hasattr(date_input, "date") else date_input
+        signal_table = self.precompute_signals(data, [target])
+        if not signal_table:
+            return []
+        return [code for code, dates in signal_table.items() if target in dates]

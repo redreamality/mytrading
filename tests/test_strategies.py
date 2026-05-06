@@ -342,3 +342,103 @@ class TestStrategyBase:
         assert isinstance(picks, list)
         for code in picks:
             assert code in data
+
+
+class TestSuperB1Precompute:
+    """SuperB1 precompute_signals 与 _passes_filters 等价性测试"""
+
+    @staticmethod
+    def _build_strategy() -> SuperB1Strategy:
+        return SuperB1Strategy(
+            B1_params={
+                "j_threshold": -5,
+                "bbi_min_window": 20,
+                "max_window": 60,
+                "price_range_pct": 0.5,
+                "bbi_q_threshold": 0.1,
+                "j_q_threshold": 0.10,
+            },
+        )
+
+    def _build_dataset(self) -> dict[str, pd.DataFrame]:
+        return {
+            f"00000{i}": make_kline_df(220, seed=seed, trend=trend)
+            for i, (seed, trend) in enumerate([
+                (1, "up"), (2, "down"), (3, "up"),
+                (10, "random"), (42, "up"), (77, "random"), (99, "down"),
+            ])
+        }
+
+    def test_precompute_returns_dict(self):
+        from datetime import date as dt_date
+
+        strategy = self._build_strategy()
+        data = self._build_dataset()
+        trading_days = [
+            d.date()
+            for d in pd.date_range("2024-06-01", "2024-08-01", freq="B")
+        ]
+
+        result = strategy.precompute_signals(data, trading_days)
+
+        assert isinstance(result, dict)
+        for code, dates in result.items():
+            assert isinstance(code, str)
+            assert isinstance(dates, list)
+            for d in dates:
+                assert isinstance(d, dt_date)
+
+    def test_precompute_empty_trading_days(self):
+        strategy = self._build_strategy()
+        data = self._build_dataset()
+        assert strategy.precompute_signals(data, []) == {}
+
+    def test_precompute_equivalent_to_passes_filters(self):
+        """precompute_signals 与逐日 _passes_filters 结果一致（黄金真理对照）"""
+        strategy = self._build_strategy()
+        data = self._build_dataset()
+        trading_days = [
+            d.date()
+            for d in pd.date_range("2024-06-01", "2024-08-01", freq="B")
+        ]
+
+        fast = strategy.precompute_signals(data, trading_days) or {}
+
+        # 通过 _passes_filters 走慢路径，构成 ground truth
+        slow: dict[str, list] = {}
+        min_len = strategy.lookback_n + strategy._extra_for_bbi
+        for day in trading_days:
+            for code, df in data.items():
+                hist = df[df["date"] <= pd.Timestamp(day)].tail(min_len)
+                if len(hist) < min_len:
+                    continue
+                if strategy._passes_filters(hist):
+                    slow.setdefault(code, []).append(day)
+
+        all_codes = set(fast) | set(slow)
+        for code in all_codes:
+            f_dates = sorted(fast.get(code, []))
+            s_dates = sorted(slow.get(code, []))
+            assert f_dates == s_dates, (
+                f"Mismatch for {code}: fast={f_dates}, slow={s_dates}"
+            )
+
+    def test_select_uses_precompute(self):
+        """select() 走 precompute 路径，与逐股 _passes_filters 结果一致"""
+        strategy = self._build_strategy()
+        data = self._build_dataset()
+        target = pd.Timestamp("2024-07-15")
+
+        picks_fast = sorted(strategy.select(target, data))
+
+        min_len = strategy.lookback_n + strategy._extra_for_bbi
+        picks_slow = []
+        for code, df in data.items():
+            hist = df[df["date"] <= target].tail(min_len)
+            if len(hist) < min_len:
+                continue
+            if strategy._passes_filters(hist):
+                picks_slow.append(code)
+        picks_slow.sort()
+
+        assert picks_fast == picks_slow
