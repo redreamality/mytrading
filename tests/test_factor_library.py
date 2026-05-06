@@ -6,6 +6,7 @@ import pandas as pd
 from conftest import make_kline_df
 from mytrading.factors import (
     build_b2_confirmation_snapshot,
+    build_b2_parallel_snapshot,
     build_b3_basic_snapshot,
     build_brick_turn_snapshot,
     build_b1_setup_snapshot,
@@ -76,6 +77,119 @@ def test_b2_confirmation_factor_detects_public_rules() -> None:
     assert snapshot.passed is True
     assert snapshot.pct_change >= 0.04
     assert snapshot.j_value < 55
+    assert snapshot.white_above_yellow is True
+    assert snapshot.close_above_yellow is True
+
+
+def test_b2_confirmation_factor_blocks_downtrend_bounce() -> None:
+    """长下跌后的 4% 反弹不应通过：白线不在黄线之上。"""
+    df = _make_b2_downtrend_bounce_frame()
+    snapshot = build_b2_confirmation_snapshot(df)
+
+    assert snapshot.passed is False
+    assert snapshot.white_above_yellow is False
+
+
+def test_b2_confirmation_factor_can_disable_zx_filter() -> None:
+    """关闭白黄线过滤后，下跌反弹场景恢复旧版判定。"""
+    df = _make_b2_downtrend_bounce_frame()
+    snapshot = build_b2_confirmation_snapshot(df, require_zx_uptrend=False)
+
+    assert snapshot.passed is True
+    assert snapshot.pct_change >= 0.04
+    assert snapshot.white_above_yellow is False  # 字段始终上报真实值
+
+
+def test_b2_parallel_factor_detects_dumbbell_pattern() -> None:
+    """长上行 + 一门长阳 + 缩量调整 + 二门确认 → 平行重炮成立。"""
+    df = _make_b2_parallel_frame()
+    snapshot = build_b2_parallel_snapshot(df)
+
+    assert snapshot.passed is True
+    assert snapshot.first_bull_offset == -5
+    assert snapshot.today_pct_change >= 0.04
+    assert snapshot.first_bull_pct_change >= 0.04
+    assert snapshot.consolidation_max_vol_ratio <= 0.85
+    assert snapshot.center_shift_pct >= -0.03
+    assert snapshot.white_above_yellow is True
+
+
+def test_b2_parallel_factor_rejects_when_no_first_bull() -> None:
+    """前面没有合格长阳时，今日哪怕是放量阳线也不应通过。"""
+    df = _make_b2_parallel_frame_without_first_bull()
+    snapshot = build_b2_parallel_snapshot(df)
+
+    assert snapshot.passed is False
+    assert snapshot.first_bull_offset == 0
+    assert snapshot.today_pct_change >= 0.04
+
+
+def test_b2_parallel_factor_rejects_expansive_consolidation() -> None:
+    """中间调整放量（max_vol > 0.85 * 一门量），破坏哑铃形态。"""
+    df = _make_b2_parallel_frame()
+    df = df.copy()
+    today_idx = len(df) - 1
+    df.loc[today_idx - 2, "volume"] = 17_000.0  # 调整期放量
+
+    snapshot = build_b2_parallel_snapshot(df)
+
+    assert snapshot.passed is False
+    assert snapshot.consolidation_max_vol_ratio > 0.85
+
+
+def test_b2_parallel_factor_rejects_when_zx_downtrend() -> None:
+    """白线 ≤ 黄线时，即便形态成立也被 zx 过滤拦下。"""
+    df = _make_b2_parallel_zx_downtrend_frame()
+    snapshot = build_b2_parallel_snapshot(df)
+
+    assert snapshot.passed is False
+    assert snapshot.white_above_yellow is False
+
+
+def test_b2_parallel_factor_can_disable_zx_filter() -> None:
+    """关闭白黄线过滤后，下跌环境下纯形态依然能通过。"""
+    df = _make_b2_parallel_zx_downtrend_frame()
+    snapshot = build_b2_parallel_snapshot(df, require_zx_uptrend=False)
+
+    assert snapshot.passed is True
+    assert snapshot.white_above_yellow is False  # 字段始终上报真实值
+
+
+def test_b2_parallel_factor_returns_empty_when_data_insufficient() -> None:
+    """长度不足 max(gap_max+2, volume_lookback+2) 时返回空 snapshot。"""
+    df = make_kline_df(8, seed=3, trend="up")
+    snapshot = build_b2_parallel_snapshot(df)
+
+    assert snapshot.passed is False
+    assert snapshot.first_bull_offset == 0
+    assert np.isnan(snapshot.today_pct_change)
+
+
+def test_b2_parallel_factor_rejects_bearish_today() -> None:
+    """今日是阴线（close ≤ open）时，今日不合格，直接落空。"""
+    df = _make_b2_parallel_frame()
+    df = df.copy()
+    today_idx = len(df) - 1
+    df.loc[today_idx, "open"] = float(df.loc[today_idx, "close"]) + 0.10
+
+    snapshot = build_b2_parallel_snapshot(df)
+
+    assert snapshot.passed is False
+    assert snapshot.first_bull_offset == 0  # 未进入找一门阶段
+
+
+def test_b2_parallel_factor_rejects_long_upper_wick_today() -> None:
+    """今日上影超过 max_upper_wick_pct 阈值时，认为冲高回落不算合格长阳。"""
+    df = _make_b2_parallel_frame()
+    df = df.copy()
+    today_idx = len(df) - 1
+    body_top = max(float(df.loc[today_idx, "open"]), float(df.loc[today_idx, "close"]))
+    df.loc[today_idx, "high"] = body_top * 1.05  # 5% 上影，远超默认 2%
+
+    snapshot = build_b2_parallel_snapshot(df)
+
+    assert snapshot.passed is False
+    assert snapshot.first_bull_offset == 0
 
 
 def test_b3_basic_factor_detects_volume_contraction() -> None:
@@ -128,6 +242,26 @@ def _make_breakout_frame() -> pd.DataFrame:
 
 
 def _make_b2_frame() -> pd.DataFrame:
+    """B2 健康情景：长上行 + 三日小回调 + 当日确认阳线（白线>黄线）。"""
+    n_uptrend = 146
+    dates = pd.date_range("2024-01-01", periods=n_uptrend + 4, freq="D")
+    closes = [10.0 + index * 0.027 for index in range(n_uptrend)]
+    closes += [closes[-1] - 0.20, closes[-1] - 0.45, closes[-1] - 0.70]  # 三日回调（昨日 ≈ 13.27）
+    closes.append(round(closes[-1] * 1.045, 4))                          # 今日 +4.5%
+    opens = closes.copy()
+    highs = [value + 0.06 for value in closes]
+    lows = [value - 0.06 for value in closes]
+    volumes = [10_000.0] * (n_uptrend + 3) + [16_000.0]                  # 今日量比 1.6
+    opens[-1] = round(closes[-2] * 1.001, 4)                              # 当日开盘≈昨收
+    highs[-1] = round(closes[-1] * 1.005, 4)                              # 上影线 0.5%
+    lows[-1] = round(opens[-1] - 0.04, 4)
+    return pd.DataFrame(
+        {"date": dates, "open": opens, "high": highs, "low": lows, "close": closes, "volume": volumes}
+    )
+
+
+def _make_b2_downtrend_bounce_frame() -> pd.DataFrame:
+    """B2 下跌反弹反例（旧 fixture 行为）：长下跌 + 末日 4% 反弹，应被白黄线过滤拦下。"""
     dates = pd.date_range("2024-01-01", periods=40, freq="D")
     closes = [10.0 - index * 0.06 for index in range(38)] + [7.5, 7.8]
     opens = closes.copy()
@@ -176,3 +310,72 @@ def _make_brick_turn_frame() -> pd.DataFrame:
     highs[-1] = 14.95
     lows[-1] = 14.32
     return pd.DataFrame({"date": dates, "open": opens, "high": highs, "low": lows, "close": closes, "volume": [10_000.0] * 130})
+
+
+def _make_b2_parallel_frame() -> pd.DataFrame:
+    """B2 平行重炮：长上行 124 日 + 一门长阳 + 4 日缩量调整 + 二门确认。"""
+    base_n = 124
+    closes = [10.0]
+    for _ in range(base_n - 1):
+        closes.append(round(closes[-1] * 1.002, 4))
+    closes.append(round(closes[-1] * 1.05, 4))   # idx = base_n: 一门 +5%
+    closes.append(round(closes[-1] * 0.995, 4))  # 调整 -0.5%
+    closes.append(round(closes[-1] * 0.998, 4))
+    closes.append(round(closes[-1] * 1.001, 4))
+    closes.append(round(closes[-1] * 0.999, 4))
+    closes.append(round(closes[-1] * 1.045, 4))  # 今日二门 +4.5%
+    return _build_parallel_frame(closes, first_bull_idx=base_n)
+
+
+def _make_b2_parallel_frame_without_first_bull() -> pd.DataFrame:
+    """长上行 + 仅今日一根放量阳线，前 8 日内没有合格长阳。"""
+    base_n = 129
+    closes = [10.0]
+    for _ in range(base_n - 1):
+        closes.append(round(closes[-1] * 1.002, 4))
+    closes.append(round(closes[-1] * 1.045, 4))  # 仅今日二门
+    return _build_parallel_frame(closes, first_bull_idx=None)
+
+
+def _make_b2_parallel_zx_downtrend_frame() -> pd.DataFrame:
+    """长平盘后下跌，构造白线 ≤ 黄线但形态成立的反例。"""
+    plateau, decline = 80, 40
+    closes = [10.0] * plateau
+    for index in range(decline):
+        closes.append(round(10.0 - (index + 1) * 0.075, 4))
+    closes.append(round(closes[-1] * 1.05, 4))   # 一门 +5%
+    closes.append(round(closes[-1] * 0.995, 4))
+    closes.append(round(closes[-1] * 0.998, 4))
+    closes.append(round(closes[-1] * 1.001, 4))
+    closes.append(round(closes[-1] * 0.999, 4))
+    closes.append(round(closes[-1] * 1.045, 4))  # 二门 +4.5%
+    return _build_parallel_frame(closes, first_bull_idx=plateau + decline)
+
+
+def _build_parallel_frame(
+    closes: list[float], *, first_bull_idx: int | None,
+) -> pd.DataFrame:
+    """以传入的 close 序列构造 b2_parallel 测试 DataFrame。"""
+    dates = pd.date_range("2024-01-01", periods=len(closes), freq="D")
+    today_idx = len(closes) - 1
+    opens = [round(value * 0.999, 4) for value in closes]
+    highs = [round(value * 1.005, 4) for value in closes]
+    lows = [round(value * 0.995, 4) for value in closes]
+
+    bull_indices = [today_idx]
+    if first_bull_idx is not None:
+        bull_indices.append(first_bull_idx)
+    for idx in bull_indices:
+        opens[idx] = round(closes[idx - 1] * 1.001, 4)
+        highs[idx] = round(closes[idx] * 1.005, 4)
+        lows[idx] = round(opens[idx] - 0.05, 4)
+
+    volumes = [10_000.0] * len(closes)
+    if first_bull_idx is not None:
+        volumes[first_bull_idx] = 18_000.0
+        for idx in range(first_bull_idx + 1, today_idx):
+            volumes[idx] = 7_000.0
+    volumes[today_idx] = 18_000.0
+    return pd.DataFrame(
+        {"date": dates, "open": opens, "high": highs, "low": lows, "close": closes, "volume": volumes}
+    )
