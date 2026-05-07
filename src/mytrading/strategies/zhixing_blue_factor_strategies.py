@@ -102,6 +102,12 @@ class ZhixingB2Strategy(BlueFactorStrategyBase):
     def _rationale_snapshot(self, snapshot) -> list[str]:
         return [f"B2确认: 涨幅 {snapshot.pct_change:.2%}，J值 {snapshot.j_value:.2f}，量比 {snapshot.volume_ratio:.2f}。"]
 
+    def get_entry_context(self, hist: pd.DataFrame) -> dict:
+        context = super().get_entry_context(hist)
+        context["fly_activate_profit"] = 0.08
+        context["fly_pullback_pct"] = 0.05
+        return context
+
 
 @register("zhixing_b3_basic")
 class ZhixingB3BasicStrategy(BlueFactorStrategyBase):
