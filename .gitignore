@@ -14,3 +14,8 @@ artifacts/
 
 # Windows artifacts
 nul
+
+# autoresearch loop outputs (per-branch ephemeral)
+results.tsv
+run.log
+run_oos.log
