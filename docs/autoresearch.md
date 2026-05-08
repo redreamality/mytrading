@@ -1,156 +1,267 @@
-# autoresearch — 自主迭代量化策略
+# autoresearch — 自主迭代量化策略 (v2)
 
-LLM 自驱动的策略研究循环。改编自 [karpathy/autoresearch](https://github.com/karpathy/autoresearch)，把 "5 分钟训练 LLM 刷 val_bpb" 换成 "几分钟回测刷 sharpe_ratio"。
+LLM 自驱动的策略研究循环。改编自 [karpathy/autoresearch](https://github.com/karpathy/autoresearch)，把 "5 分钟训练 LLM 刷 val_bpb" 换成 "回测刷 sharpe_ratio"。
 
-## 核心目标
+## v1 → v2 主要变更
 
-**最大化 sharpe_ratio**，副指标 **total_return**，约束 **max_drawdown 不得显著恶化**（不超过 baseline 的 1.5×）。
+v1 跑了 15 轮实验只产出 1 个 keep，复盘后定位了 9 个流程问题。v2 落地全部修复：
 
-## 启动设置
+| # | v1 问题 | v2 修法 |
+|---|---|---|
+| 1 | IS+OOS 单次切分，2024 vs 2025 市场结构差异巨大 | walk-forward：3 个窗口 (2 dev + 1 holdout) |
+| 2 | 决策"严格 ≥ baseline"，几乎所有实验自动 discard | 容忍带（dev 退化 ≤ 0.10 即可）+ 一致性（多窗口） |
+| 3 | TSV 只记 sharpe/return/DD，看不出"为什么" | 加 profit_factor / win_rate / payoff，含跨窗口分布 |
+| 4 | 没有 lessons-learned 闭环，下个 LOOP 重复试同样实验 | §11 维护 lessons 节，新 LOOP 强制读 |
+| 5 | NEVER STOP 死磕容易过拟合 | 3 次连续 discard 强制写 reflection |
+| 6 | 不能改 BacktestConfig 默认，导致 holding_days 与策略错配 | 白名单加 `cli/backtest.py` 默认（baseline 必须重跑） |
+| 7 | score 函数无效是真 bug，反复浪费实验 | 写入 lessons "已知无效杠杆"，跳过 |
+| 8 | 诊断 helper 无规约，每次乱建乱删 | `scripts/research/diagnose_*.py` 命名约定 |
+| 9 | 单回测决策，统计噪声大 | walk-forward 多段中位数 + min/max 范围 |
+
+## 1. 启动设置
 
 由 LLM 与人类合作完成：
 
-1. **选目标策略**：从 `bbi_kdj`/`peak_kdj`/`bbi_short_long`/`breakout_volume`/`big_bullish`/`super_b1`/`inst_accumulation`/`zhixing_b2`/`zhixing_b3_basic`/`zhixing_pull_ticket`/`zhixing_brick_turn` 任选一个作为本轮迭代对象。
-2. **约定 run tag**：基于日期（如 `apr30-bbikdj`）。分支 `autoresearch/<tag>` 必须不存在。
+1. **选目标策略**：从 `bbi_kdj`/`peak_kdj`/`bbi_short_long`/`breakout_volume`/`big_bullish`/`super_b1`/`inst_accumulation`/`zhixing_b2`/`zhixing_b2_parallel`(若已注册)/`zhixing_b3_basic`/`zhixing_pull_ticket`/`zhixing_brick_turn` 任选一个。
+2. **约定 run tag**：基于日期（如 `may7-zhixingb2`）。分支 `autoresearch/<tag>` 必须不存在。
 3. **建分支**：`git checkout -b autoresearch/<tag>` 自当前 main。
-4. **读必读文件**：
-   - `README.md` / `CLAUDE.md` — 仓库约束与编码原则。
+4. **必读文件**：
+   - `CLAUDE.md` — 项目硬约束（200/400 行、SRP、中文）。
    - `docs/strategies.md` — 策略说明。
-   - `docs/domain/战法笔记/` — 对应战法的领域知识（迭代灵感来源）。
-   - 目标策略源码 + 它依赖的因子源码（白名单见下文）。
-5. **数据就绪**：`uv run python -m mytrading data sync --daily` 至少完成过一次，`data/kline/cn-equity/day/qfq/` 有 ≥ 3000 只股票数据。
-6. **初始化 results.tsv**：在 root 创建带 header 的空 `results.tsv`（**不要 commit，加到 .gitignore**）。
-7. **跑 baseline**：用当前未改动的策略跑一次完整 in-sample 回测，作为表头记录。
+   - `docs/domain/战法笔记/` 中目标策略对应战法笔记。
+   - 目标策略源码 + 它依赖的因子源码。
+   - **本文件 §11 lessons-learned**（避免重复试错）。
+5. **数据就绪**：`uv run python -m mytrading data sync --daily` 至少完成过一次。
+6. **初始化 results.tsv**：在 root 创建带新 header 的空 `results.tsv`（gitignored）。
+7. **跑 baseline**：用当前未改动的策略跑 walk-forward 全 3 窗口，作为表头记录。
 
-## 评估协议（固定，不可改）
+## 2. 优化目标
 
-每次实验跑两段回测，命令固定：
+主指标：**sharpe_ratio**，副指标：**total_return**，约束：**max_drawdown ≤ baseline 1.5×**。
 
-```bash
-# In-sample（开发集）— 每次实验都跑，用于 keep/discard 决策
-uv run python -m mytrading backtest \
-  --strategy <NAME> --start 2024-01-01 --end 2024-12-31 \
-  --initial-capital 80000 \
-  > run.log 2>&1
+不再用单段 IS+OOS。改为 **3 段 walk-forward**，决策基于跨段中位数与一致性。
 
-# Out-of-sample（保留集）— 仅在 in-sample 改进、决定 keep 时跑一次
-uv run python -m mytrading backtest \
-  --strategy <NAME> --start 2025-01-01 --end 2025-12-31 \
-  --initial-capital 80000 \
-  > run_oos.log 2>&1
-```
+## 3. 评估协议（walk-forward, fixed）
 
-回测固定参数（除资本外用默认，不要再覆盖其它项）：
-- `initial_capital=80000` / `max_positions=5` / `position_size=0.2` / `holding_days=5`
-- `adjust=qfq` / 全市场 universe（不加 `--limit`）
+3 个固定窗口：
 
-读出关键指标：
+| 窗口 | 区间 | 用途 |
+|---|---|---|
+| **Dev1** | 2024-01-01 ~ 2024-08-31 | 每实验都跑，决策依据 |
+| **Dev2** | 2024-09-01 ~ 2025-04-30 | 每实验都跑，决策依据 |
+| **Holdout** | 2025-05-01 ~ 2025-12-31 | 仅 keep 候选跑一次验证 |
+
+回测命令模板（资本固定 80000）：
 
 ```bash
-grep -E "Sharpe Ratio|Total Return|Max Drawdown|Total Trades" run.log
+# Dev1
+uv run python -m mytrading backtest --strategy <NAME> \
+  --start 2024-01-01 --end 2024-08-31 --initial-capital 80000 > run_dev1.log 2>&1
+
+# Dev2
+uv run python -m mytrading backtest --strategy <NAME> \
+  --start 2024-09-01 --end 2025-04-30 --initial-capital 80000 > run_dev2.log 2>&1
+
+# Holdout (仅 keep 候选)
+uv run python -m mytrading backtest --strategy <NAME> \
+  --start 2025-05-01 --end 2025-12-31 --initial-capital 80000 > run_holdout.log 2>&1
 ```
 
-## 可改 / 不可改边界
+读出指标：
 
-### 可以改（白名单）
+```bash
+grep -E "Sharpe Ratio|Total Return|Max Drawdown|Total Trades|Win Rate" run_dev1.log
+```
 
-针对 `bbi_kdj` 为例，可改：
+跨窗口聚合（写入 TSV）：
+- `sharpe_med` = median(Dev1 sharpe, Dev2 sharpe)
+- `sharpe_min` = min(Dev1, Dev2)
+- `dd_max` = max(Dev1 DD, Dev2 DD)
+- `pf_med` = median(profit_factor)
+- 全部加上 holdout 列（仅 keep 候选有值）
 
-- `src/mytrading/strategies/bbi_kdj.py` — 策略本体（过滤逻辑、卖出信号、entry context）。
-- `src/mytrading/strategies/bbi_kdj_precompute.py` — 预计算实现（须与本体保持等价）。
-- `src/mytrading/factors/b1_setup.py` — 该策略依赖的因子。
-- `configs/strategies.json` 中 `bbi_kdj` 的 `params` 块。
+## 4. 决策准则（容忍带 + 一致性）
 
-其它策略类比。**只能改本轮选定策略涉及的文件**，不要顺手改别的策略。
+### Keep 候选（dev 阶段）
 
-### 不能改（黑名单）
+全部满足：
+- `sharpe_min ≥ baseline.sharpe_min - 0.10`（最差窗口不显著退化）
+- `sharpe_med ≥ baseline.sharpe_med - 0.05` 且至少一个窗口改善 `≥ 0.15`（中位数稳定 + 至少有一个真实改善）
+- `dd_max ≤ baseline.dd_max × 1.5`（任一窗口都不能爆雷）
 
-回测引擎与评估底座：
-- `src/mytrading/backtest/**` — 收益/夏普/回撤计算的 ground truth。
-- `src/mytrading/cli/backtest.py` / `cli/select.py` — 评估命令的入口。
-- `src/mytrading/portfolio/**` / `stoploss/**` — 组合与止损的统一框架。
+### Keep 确认（holdout 阶段）
 
-数据与底层：
-- `data/**` — 原始市场数据。
-- `src/mytrading/market_data/**` — 数据加载与同步。
-- `src/mytrading/indicators/**` — BBI/KDJ/MACD 等底层指标，必须与教科书定义一致。
+跑 holdout 窗口，要求：
+- `holdout.sharpe ≥ baseline.holdout.sharpe - 0.15`（容忍带）
+- `holdout.dd ≤ baseline.holdout.dd × 1.5`
 
-测试硬约束：
-- `tests/**` — 测试是策略与因子的契约定义。如果你的改动让测试挂掉，说明改动违背了已有契约，必须先修复测试或放弃改动。**每次 commit 前必须 `uv run pytest -q` 全绿**。
+### Discard 触发条件（任一即 discard）
 
-依赖：
-- `pyproject.toml` / `uv.lock` — 不引新包。
+- `sharpe_min < baseline.sharpe_min - 0.15`
+- `sharpe_med < baseline.sharpe_med - 0.10`
+- `dd_max > baseline.dd_max × 1.5`
+- `total_trades < 50`（信号过少，无统计意义）
+- holdout 退化超阈值
 
-## 项目编码硬约束
+## 5. TSV 格式（11 列）
 
-CLAUDE.md 已规定且必须遵守：
+```
+commit  sharpe_med  sharpe_min  return_med  dd_max  pf_med  win_rate_med  trades_total  holdout_sharpe  status  description
+```
 
-- **源文件 ≤ 200 行硬上限**，测试文件 ≤ 400 行。接近上限时按 SRP 拆分。
-- **不写 docstring/注释解释 what**；只解释 why（业务约束、跨模块契约、 workaround）。
-- **文件名要具体**，不用 `helpers/utils/common`。
-- **中文沟通**。
+- `sharpe_med` / `sharpe_min` / `return_med` / `pf_med` / `win_rate_med`：Dev1+Dev2 的中位数 / 最差
+- `dd_max`：Dev1+Dev2 的最大回撤
+- `trades_total`：Dev1 + Dev2 总交易数
+- `holdout_sharpe`：仅 keep 候选有值，否则 `-`
+- `status`：`keep` / `discard` / `crash`
+- `description`：commit 短描述（commit hash 已在第 1 列）
 
-## 简洁性
+不再 commit `results.tsv`（gitignored）。
 
-- 同等 sharpe，**简单为先**。
-- 删代码达到等同或更好结果是大胜，必须保留。
-- 0.05 sharpe 改进却引入 50 行丑代码？不值得。
-- 0.05 sharpe 改进来自删代码？必保留。
+## 6. 可改 / 不可改边界
 
-## 实验循环
+### 白名单（可以改）
+
+针对 `bbi_kdj`：
+- `src/mytrading/strategies/bbi_kdj.py` + `bbi_kdj_precompute.py`
+- `src/mytrading/factors/b1_setup.py`（该策略依赖的因子）
+- `configs/strategies.json` 中 `bbi_kdj` 块
+- **新增**：`src/mytrading/cli/backtest.py` 中的 BacktestConfig 默认值（`max_positions` / `position_size` / `holding_days`）。**前提：改后 baseline 必须用同一份新默认重跑，TSV 重建 baseline 行。**
+
+其它策略类比。**只能改本轮选定策略涉及的文件**。
+
+### 黑名单（不能改）
+
+- `src/mytrading/backtest/engine*.py` / `metrics.py` / `daily_recorder.py` 等回测核心 — 评估 ground truth
+- `data/**` 与 `src/mytrading/market_data/**`
+- `src/mytrading/indicators/**`
+- `src/mytrading/portfolio/**` / `stoploss/**`
+- `tests/**`（每次 commit 前 `uv run pytest -q` 必须全绿）
+- `pyproject.toml` / `uv.lock`
+
+## 7. 编码硬约束（复述 CLAUDE.md）
+
+- 源 ≤ 200 行，测试 ≤ 400 行
+- 不写 docstring 解释 what，只写 why
+- 文件名具体（不用 helpers/utils/common）
+- 中文沟通
+
+## 8. 简洁性
+
+- 同等 sharpe + 简单代码 = keep
+- 删代码达到同等结果 = 大胜
+- 0.05 sharpe 改进 + 50 行丑代码 = discard
+
+## 9. 实验循环
 
 LOOP FOREVER:
 
-1. 看 git 状态（当前分支/commit）。
-2. 在白名单文件里改一个**有想法**的实验（参数调整、因子重组、过滤条件加减、止损规则…）。
-3. `uv run pytest -q` —— 必须全绿。如果失败，先修测试或放弃改动。
-4. `git commit -am "<short description>"`（commit 信息说清楚改了什么、为什么）。
-5. 跑 in-sample：`uv run python -m mytrading backtest --strategy <NAME> --start 2024-01-01 --end 2024-12-31 --initial-capital 80000 > run.log 2>&1`
-6. 读结果：`grep -E "Sharpe Ratio|Total Return|Max Drawdown|Total Trades" run.log`
-7. 如果 grep 输出为空，回测崩了。`tail -n 80 run.log` 看 stack trace 修复，或放弃。
-8. 决策：
-   - **keep 候选**：sharpe 改进 ≥ 0.05 且 max_drawdown ≤ baseline 的 1.5×
-   - **discard**：sharpe 没改进或回撤恶化超阈值 → `git reset --hard HEAD~1`
-   - **crash**：跑挂了 → `git reset --hard HEAD~1`
-9. 如果是 keep 候选，跑 out-of-sample：`uv run python -m mytrading backtest ... --start 2025-01-01 --end 2025-12-31 --initial-capital 80000 > run_oos.log 2>&1`
-10. 把 in-sample + out-of-sample 指标都填入 `results.tsv`：
+1. 看 git 状态。
+2. 在白名单文件里改一个有想法的实验。**先查 §11 lessons-learned，不要重复已知无效改动。**
+3. `uv run pytest -q` —— 必须全绿。
+4. `git commit -am "<short description>"`。
+5. 跑 Dev1 + Dev2（约 12-15 分钟）：
+   ```bash
+   uv run python -m mytrading backtest --strategy <NAME> --start 2024-01-01 --end 2024-08-31 --initial-capital 80000 > run_dev1.log 2>&1
+   uv run python -m mytrading backtest --strategy <NAME> --start 2024-09-01 --end 2025-04-30 --initial-capital 80000 > run_dev2.log 2>&1
+   ```
+6. 读 dev 指标，按 §4 keep 候选 / discard 决策。
+7. 如果 discard：`git reset --hard HEAD~1`，TSV 写一行（holdout_sharpe 留空）。
+8. 如果 keep 候选：跑 holdout：
+   ```bash
+   uv run python -m mytrading backtest --strategy <NAME> --start 2025-05-01 --end 2025-12-31 --initial-capital 80000 > run_holdout.log 2>&1
+   ```
+9. 按 §4 keep 确认 / discard 决策。keep 则保留 commit，分支推进；discard 则 `git reset --hard HEAD~1`。
+10. **每轮强制 push**（无论 keep / discard / crash）：
+    ```bash
+    git push -u origin autoresearch/<tag> --force-with-lease
     ```
-    commit  sharpe_is  return_is  drawdown_is  trades_is  sharpe_oos  return_oos  drawdown_oos  trades_oos  status  description
-    ```
-    - 如果 OOS sharpe 也 ≥ baseline OOS sharpe（不要求改进，但不能恶化），状态 = `keep`，分支推进。
-    - 如果 OOS 比 baseline 差很多（明显过拟合），状态 = `discard`，`git reset --hard HEAD~1`。
-11. **每轮实验结束后必须 `git push`**（无论 keep 还是 discard）：
-    - keep：commit 已推进，`git push` 即可。
-    - discard / crash：reset 之后 `git push --force-with-lease` 把 reset 后的状态推上去（保证远端 = 本地）。
-    这样人随时打开 GitHub 都能看到最新状态。
+    push 失败时启动后台 retry：`(for i in $(seq 1 30); do git push --force-with-lease 2>/dev/null && break || sleep 30; done) &`。
+11. **失败保险**：检查 §10。
 
-## 终止条件
+## 10. 失败保险（NEVER STOP, but with reflection）
 
-**永不主动停止**。一旦循环开始，**不要**问"要不要继续"。人可能在睡觉、在出门，期待你**自主**地一直跑。
+- **3 次连续 discard**：暂停跑实验，在分支上加一个 `reflections/<n>.md` 写：
+  - 这 3 次试了什么、为什么失败
+  - 是否暴露了"已知无效杠杆"或"已知触发过拟合的方向"
+  - 接下来要换什么方向
+  - **把发现 append 到本文件 §11**
+  - reflection commit 后再继续 LOOP
+- **整轮 LOOP 完成时**（用户中断或自然达成 keep 数 ≥ 5）：把所有 reflections 汇总到主 doc 的 lessons-learned 节
+- **永远不要主动停**，只在以上明确触发条件下才暂停反思
 
-如果灵感枯竭：
-- 重读 `docs/domain/战法笔记/` 找新角度；
-- 看 git log 中"近似改进但未通过"的 commit，尝试组合；
-- 试更激进的结构变动（换因子组合、加红层 gate、调动作类型）；
-- 借鉴其它已有策略的过滤条件交叉移植。
+## 11. Lessons Learned（live, append 节）
 
-只有人手动中断才停。
+> 每次 LOOP 完成或触发 §10 反思时更新此节。新 LOOP 启动前必读。
 
-## 常见坑（mytrading 特定）
+### 已知无效杠杆（不要再试）
 
-- **配置 vs 代码默认参数不一致**：诊断 0 命中策略时优先核对 `configs/strategies.json`。CLI 用配置参数，测试用代码默认。
-- **kline 数据日期类型**：可能是 `datetime64` 也可能是 string。`base_select` 已做兼容，但你写新代码时记得 `pd.to_datetime(df["date"])` 防御。
-- **ZX 黄线需要 ≥ 114 期数据**才有非 NaN 值。短窗回测/单测 fixture 长度要够。
+- `_score_snapshot` / `get_signal_score` 函数：回测引擎在 `max_positions=5` 时大概率不调用排序逻辑，改 score 权重对 backtest 完全 no-op（v1 EXP4 印证）
+- `s1_drop_pct`：S1 离场信号在 zhixing_b2 + 全市场 IS 期间从未触发，调它无影响（v1 EXP13）
+- `fly_trim_ratio`（部分减仓比例）：变化 0.5 → 0.3 对 sharpe 影响 < 0.01（v1 EXP12）
+- `patience_days` 单独调（2 → 4）：对 sharpe 影响 < 0.05（v1 EXP9）
+
+### 已知有效杠杆
+
+- `fly_activate_profit` × `fly_pullback_pct`：放飞激活点 + trailing 回撤是真实有效的退出杠杆
+  - 5%/3% (default) 对短线噪声敏感
+  - 8%/5% 是 v1 EXP10 找到的甜蜜点（IS sharpe -0.82 → -0.52, OOS 0.94 → 0.85）
+  - 10%/6% 太宽（return -40%）
+
+### 已知"看似改进实则过拟合"模式
+
+- 任何"加严入场过滤"（min_volume_ratio↑、max_j_value↓、close>white_line 等）在 zhixing_b2 上都是 IS 改善 + OOS collapse。原因：2024 震荡市 vs 2025 单边牛市，被砍掉的"弱信号"在 OOS 是赚钱的。**触发即视为高概率过拟合，跑 holdout 验证前先怀疑。**
+
+### 已知关键基础设施（不要随便关）
+
+- `use_zhixing_lifecycle = True`：关闭后 zhixing_b2 在 2024 IS 直接亏穿 -95%（v1 EXP8）。lifecycle 退出框架是 baseline 的核心保护。
+- `max_upper_wick_pct = 0.02`：B2 因子的 2% 上影过滤是真实有效的（v1 EXP15 放宽到 4% 让 DD 越过 1.5× baseline）。
+
+### 历史最佳
+
+- `zhixing_b2` baseline IS sharpe **-0.82**，OOS sharpe **0.94**
+- `zhixing_b2` 当前最佳改进：fly 8%/5% (v1 EXP10, commit `ce12c1c` on `autoresearch/may7-zhixingb2`)，IS sharpe **-0.52**, OOS sharpe **0.85**
+
+### LOOP 协议踩过的坑
+
+- v1 IS+OOS 切分让 99% 实验自动 discard，因为两段市场结构差异太大 → v2 改 walk-forward
+- v1 单点回测决策噪声大 → v2 跨窗口中位数 + min/max
+- v1 `git push` 在 Windows schannel 下偶尔失败 → 用后台 retry loop（`scripts/ops/bg_push.sh` 模式）
+- v1 `subagent` 没 Bash 权限，无法替主进程 push → 用 `Bash run_in_background=true` + 内嵌 retry 循环
+
+## 12. 诊断工具与命名约定
+
+- 临时诊断脚本统一放 `scripts/research/`，用 `diagnose_<topic>.py` 命名
+- 诊断脚本只读，不入主线 commit；用完即删（git clean）
+- 复用模板：参考 v1 中的 `diagnose_b1_filters.py`（已删）—— 加载 kline_data + 用因子直接调 + 输出统计
+
+## 13. mytrading 特定坑（不踩）
+
+- **配置 vs 代码默认参数不一致**：诊断 0 命中策略时优先核对 `configs/strategies.json`。
+- **kline 日期类型**：可能是 `datetime64` 也可能是 string。新代码用 `pd.to_datetime(df["date"])` 防御。
+- **ZX 黄线需要 ≥ 114 期数据**才有非 NaN 值。
 - **红/蓝/黄三层因子**：因子可独立选股，**策略层负责组合**。新加因子不要内嵌跨层逻辑。
-- **预计算路径**：`super_b1` 和 `bbi_kdj` 都有 `*_precompute.py` 提供回测时的 `signal_cache`。改本体后必须保证等价（已有测试覆盖）。
-- **windows + Git LF/CRLF 警告**：可以忽略，不影响功能。
+- **预计算路径**：`super_b1` 和 `bbi_kdj` 都有 `*_precompute.py`。改本体后必须保证等价（已有测试覆盖）。
+- **Windows + Git LF/CRLF 警告**：可以忽略。
 
-## 示例 results.tsv
+## 示例 results.tsv (v2 格式)
 
 ```
-commit	sharpe_is	return_is	drawdown_is	trades_is	sharpe_oos	return_oos	drawdown_oos	trades_oos	status	description
-a1b2c3d	0.74	2.21	0.088	214	0.62	1.55	0.092	189	keep	baseline zhixing_b2
-b2c3d4e	0.81	1.89	0.071	178	0.69	1.42	0.078	165	keep	tighten min_volume_ratio 1.0->1.2
-c3d4e5f	0.78	2.05	0.135	221	0.55	1.21	0.181	202	discard	loosen J<55 to J<65, drawdown blew up
-d4e5f6g	0.0	0.0	0.0	0	0.0	0.0	0.0	0	crash	add new factor with circular import
+commit	sharpe_med	sharpe_min	return_med	dd_max	pf_med	win_rate_med	trades_total	holdout_sharpe	status	description
+a1b2c3d	-0.40	-0.55	8.5	0.28	1.42	0.42	750	0.85	keep	baseline zhixing_b2
+b2c3d4e	-0.35	-0.50	9.2	0.27	1.45	0.43	720	0.82	keep	fly 8%/5%
+c3d4e5f	-0.20	0.05	22	0.42	1.55	0.45	680	-	discard	tighten max_j 55->45 — DD blew over 1.5x
+d4e5f6g	-0.42	-0.60	7.8	0.29	1.40	0.41	710	-	discard	patience 2->4 only — no signal (delta < 0.03)
+e5f6g7h	0.0	0.0	0.0	0.0	0.0	0.0	0	-	crash	import error in factor module
 ```
+
+## 永不停止（with limits）
+
+人可能在睡觉、出门，期待你**自主**地一直跑。不要问 "要不要继续"。
+
+但务必尊重：
+- §10 失败保险（3 次连续 discard 触发反思）
+- §11 lessons-learned（不重复已知无效尝试）
+- §6 黑名单边界
+
+只有人手动中断或所有可探索维度均已穷尽时（极少见）才真正停。
