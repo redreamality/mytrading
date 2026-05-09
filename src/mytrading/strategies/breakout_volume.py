@@ -121,12 +121,6 @@ class BreakoutVolumeStrategy(StrategyBase):
         return False
 
     def select(self, date: pd.Timestamp, data: dict[str, pd.DataFrame]) -> list[str]:
-        picks: list[str] = []
-        date_cmp = date.date() if hasattr(date, "date") else date
-        for code, df in data.items():
-            hist = df[df["date"] <= date_cmp]
-            if hist.empty:
-                continue
-            if self._passes_filters(hist):
-                picks.append(code)
-        return picks
+        # 复用 base_select 的日期类型兼容逻辑，避免 datetime64 vs date 比较错误
+        from mytrading.strategies.base_methods import base_select
+        return base_select(self, date, data)

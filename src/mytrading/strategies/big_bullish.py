@@ -102,20 +102,13 @@ class BigBullishStrategy(StrategyBase):
         return {"bullish_breakout": asdict(factor)}
 
     def select(self, date: pd.Timestamp, data: dict[str, pd.DataFrame]) -> list[str]:
-        picks: list[str] = []
+        # 复用 base_select 的日期类型兼容逻辑，避免 datetime64 vs date 比较错误
+        from mytrading.strategies.base_methods import base_select
+        return base_select(self, date, data)
+
+    def _prepare_history(self, hist: pd.DataFrame) -> pd.DataFrame:
         need_len = max(self.min_history, self.vol_lookback_n + 2)
-        date_cmp = date.date() if hasattr(date, "date") else date
-
-        for code, df in data.items():
-            if df is None or df.empty:
-                continue
-            hist = df[df["date"] <= date_cmp].tail(need_len)
-            if len(hist) < need_len:
-                continue
-            if self._passes_filters(hist):
-                picks.append(code)
-
-        return picks
+        return hist.tail(need_len)
 
     def get_trade_profile(self) -> dict[str, object]:
         return {
