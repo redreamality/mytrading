@@ -127,15 +127,11 @@ class BBIShortLongStrategy(StrategyBase):
         return hist["DIF"].iloc[-1] > 0
 
     def select(self, date: pd.Timestamp, data: dict[str, pd.DataFrame]) -> list[str]:
-        picks: list[str] = []
-        date_cmp = date.date() if hasattr(date, "date") else date
-        for code, df in data.items():
-            hist = df[df["date"] <= date_cmp]
-            if hist.empty:
-                continue
-            # 预留足够长度：RSV 计算窗口 + BBI 检测窗口 + m
-            need_len = max(self.n_short, self.n_long) + self.bbi_min_window + self.m
-            hist = hist.tail(max(need_len, self.max_window))
-            if self._passes_filters(hist):
-                picks.append(code)
-        return picks
+        # 复用 base_select 的日期类型兼容逻辑，避免 datetime64 vs date 比较错误
+        from mytrading.strategies.base_methods import base_select
+        return base_select(self, date, data)
+
+    def _prepare_history(self, hist: pd.DataFrame) -> pd.DataFrame:
+        # 预留足够长度：RSV 计算窗口 + BBI 检测窗口 + m
+        need_len = max(self.n_short, self.n_long) + self.bbi_min_window + self.m
+        return hist.tail(max(need_len, self.max_window))

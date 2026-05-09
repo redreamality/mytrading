@@ -1,0 +1,16 @@
+INFO: Loading kline data from data\kline\cn-equity\day...
+INFO: Loaded 3505 stocks
+INFO: Using strategy: zhixing_b2
+INFO: Running backtest from 2024-01-01 to 2024-08-31...
+INFO: Saved JSON report to artifacts\backtest\zhixing_b2_2024-01-01_2024-08-31.json
+INFO: Saved HTML report to artifacts\backtest\zhixing_b2_2024-01-01_2024-08-31.html
+
+Backtest complete: zhixing_b2
+  Period: 2024-01-01 ~ 2024-08-31
+  Total Return: -25.62%
+  Annualized Return: -36.89%
+  Win Rate: 34.04%
+  Max Drawdown: 45.49%
+  Sharpe Ratio: -1.68
+  Total Trades: 235
+data_root=data

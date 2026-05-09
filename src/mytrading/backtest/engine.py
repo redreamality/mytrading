@@ -82,7 +82,8 @@ class BacktestEngine:
         picks = (date_to_codes.get(current_date, [])
                  if date_to_codes is not None
                  else strategy.select(pd.Timestamp(current_date), data))
-        picks = rank_picks_by_score(picks, data, current_date, strategy)
+        if len(picks) > self.config.max_positions:
+            picks = rank_picks_by_score(picks, data, current_date, strategy)
         for code in picks:
             if len(self.positions) + len(pending) >= self.config.max_positions:
                 break
