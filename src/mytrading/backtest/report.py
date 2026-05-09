@@ -18,6 +18,7 @@ def generate_json_report(
     end_date: str,
     trades: list[dict[str, Any]],
     output_path: Path,
+    equity_curve: list[tuple[str, float]] | None = None,
 ) -> Path:
     """生成 JSON 格式的回测报告。"""
     report = {
@@ -29,6 +30,9 @@ def generate_json_report(
         },
         "metrics": asdict(metrics),
         "trades": trades,
+        "equity_curve": [
+            {"date": str(d), "equity": float(e)} for d, e in (equity_curve or [])
+        ],
     }
 
     output_path.parent.mkdir(parents=True, exist_ok=True)

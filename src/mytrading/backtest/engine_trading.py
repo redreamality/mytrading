@@ -55,7 +55,9 @@ def execute_buy(
         strategy, config.use_kelly, config.position_size, position_sizer, strategy_trades,
     )
     buy_price = get_price_with_slippage(price, is_buy=True, slippage=config.slippage)
-    shares = int(capital * pos_size / buy_price / 100) * 100
+    # 用初始资金固定金额（非动态 capital）避免几何递减仓位 — 让每仓真实暴露稳定
+    target_notional = config.initial_capital * pos_size
+    shares = int(target_notional / buy_price / 100) * 100
     if shares <= 0:
         return False, capital
 

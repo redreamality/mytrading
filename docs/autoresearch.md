@@ -194,6 +194,35 @@ LOOP FOREVER:
 
 > 每次 LOOP 完成或触发 §10 反思时更新此节。新 LOOP 启动前必读。
 
+### ⚠️ 历史 results.tsv 数字全部失效（2026-05-09 engine 大修）
+
+此前所有 v1 LOOP 的 results.tsv 行（含 baseline）都基于**有 bug 的回测引擎**，不可信：
+- `total_return` 是单笔 trade 累乘 → 等价"每笔都用 100% 资金"虚假复利（baseline 1712% 实际仅 ~6%）
+- 同日 close 价成交 → lookahead bias（信号基于当日 close 算出但同日 close 价就成交）
+- 没有涨停板拦截 → 高估"放量长阳"信号可执行性
+- 没有跌停板拦截 → 跌停日卖出按 close 价虚假成交
+- 几何递减仓位 → 第 5 仓金额仅约第 1 仓的 41%
+- score 函数 → 引擎根本不调用排序，picks 按 dict 遍历顺序硬选
+
+修复后的真实 baseline（zhixing_b2, 2024 H1, 80k）：
+- Sharpe `-1.68`（旧 `-0.82` 假数据）
+- DD `45.49%`（旧 `27.74%` 假数据）
+- Return `-25.62%`（旧 `+1712%` 假数据）
+
+**所有未来 LOOP 必须用修复后的 engine 重跑 baseline，旧 results.tsv 行删除。**
+
+### 修复后的 engine 行为（v3）
+
+新规：
+- buy/sell 用 **T+1 日开盘价**成交（T 日决策晚上推 pending，T+1 早盘 open 执行）
+- 涨停板（pct ≥ 9.5% / 19.5% / 29.5%）当日不允许新买入
+- 跌停板（pct ≤ -9.5% / -19.5% / -29.5%）当日不允许卖出
+- 仓位 = `initial_capital × position_size`（固定金额，不再几何递减）
+- picks 按 `strategy.get_signal_score` 降序排序后取 top `max_positions`
+- 持仓票连续 30 天无 K 线数据 → 视为长期停牌强平
+- `total_return` 基于真实账户净值曲线端点（`equity_curve[-1] / equity_curve[0] - 1`）
+- JSON 报告输出完整 equity_curve（可独立验证）
+
 ### 已知无效杠杆（不要再试）
 
 - `_score_snapshot` / `get_signal_score` 函数：回测引擎在 `max_positions=5` 时大概率不调用排序逻辑，改 score 权重对 backtest 完全 no-op（v1 EXP4 印证）

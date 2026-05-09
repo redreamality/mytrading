@@ -26,13 +26,27 @@ class BacktestMetrics:
 
 
 def calculate_total_return(returns: Sequence[float]) -> float:
-    """计算总收益率（累乘）。"""
+    """[已弃用] 单笔交易回报累乘 — 等价于"每笔都用全部资金"的虚假复利。
+
+    保留此函数仅为向后兼容（旧脚本/外部分析可能依赖）。**回测主路径已不再使用**，
+    `compute_metrics` 改用账户净值曲线终值/初值计算真实账户回报。
+    """
     if not returns:
         return 0.0
     cumulative = 1.0
     for r in returns:
         cumulative *= (1 + r)
     return cumulative - 1
+
+
+def calculate_total_return_from_equity(equity_curve: Sequence[float]) -> float:
+    """基于账户净值曲线计算真实账户回报。"""
+    if not equity_curve or len(equity_curve) < 2:
+        return 0.0
+    start, end = float(equity_curve[0]), float(equity_curve[-1])
+    if start <= 0:
+        return 0.0
+    return end / start - 1.0
 
 
 def calculate_annualized_return(total_return: float, days: int) -> float:
@@ -109,8 +123,13 @@ def compute_metrics(
     equity_curve: Sequence[float],
     total_days: int,
 ) -> BacktestMetrics:
-    """计算完整的回测指标。"""
-    total_return = calculate_total_return(trade_returns)
+    """计算完整的回测指标。
+
+    `total_return` 基于账户净值曲线端点（真实账户回报），不再使用单笔交易累乘。
+    要求 `equity_curve[0]` 为初始资金（含未投入现金），`equity_curve[-1]` 为
+    最终账户价值（清仓后现金）。
+    """
+    total_return = calculate_total_return_from_equity(equity_curve)
     annualized_return = calculate_annualized_return(total_return, total_days)
     win_rate = calculate_win_rate(trade_returns)
     max_drawdown = calculate_max_drawdown(equity_curve)

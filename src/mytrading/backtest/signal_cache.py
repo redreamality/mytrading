@@ -1,9 +1,9 @@
 # ABOUTME: 信号预计算与日期过滤工具。提供信号表转 date->codes 索引、DataFrame 日期过滤、
 # 输入数据日期标准化等纯函数，供回测引擎快速路径使用。
 """
-回测引擎 — 信号预计算 / 日期工具
+回测引擎 — 信号预计算 / 日期工具 / 候选排序
 
-提供信号表索引构建、DataFrame 日期过滤与标准化。
+提供信号表索引构建、DataFrame 日期过滤、候选按 signal_score 排序。
 """
 from __future__ import annotations
 
@@ -14,6 +14,29 @@ import pandas as pd
 
 if TYPE_CHECKING:
     from mytrading.strategies import StrategyBase
+
+
+def rank_picks_by_score(
+    picks: list[str], data: dict[str, pd.DataFrame],
+    current_date: date, strategy: "StrategyBase",
+) -> list[str]:
+    """按 strategy.get_signal_score 降序排序候选；max_positions 限制下选 top-N。"""
+    if not picks or len(picks) <= 1:
+        return list(picks)
+    scored: list[tuple[float, str]] = []
+    for code in picks:
+        if code not in data:
+            continue
+        hist = filter_by_date(data[code], current_date, "le")
+        if hist.empty:
+            continue
+        try:
+            score = float(strategy.get_signal_score(hist))
+        except Exception:
+            score = 0.0
+        scored.append((score, code))
+    scored.sort(key=lambda t: t[0], reverse=True)
+    return [c for _, c in scored]
 
 
 def build_signal_index(

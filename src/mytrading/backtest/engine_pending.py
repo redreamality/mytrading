@@ -1,0 +1,107 @@
+"""次日开盘成交 + 停牌强平。
+
+回测主循环按 T 日做决策，把 buy/sell 推到 pending，T+1 日开盘价（next open）
+执行。消除"信号触发当日 close 价成交"的 lookahead bias。
+
+停牌检测：持仓票最后一根 K 线距今超过 `MAX_HALT_DAYS` 视为长期停牌，
+按最后已知 close 强平退出。
+"""
+from __future__ import annotations
+
+from datetime import date
+from typing import TYPE_CHECKING
+
+import pandas as pd
+
+from mytrading.backtest.engine_trading import execute_buy, execute_sell
+from mytrading.backtest.exit_rules import ExitDecision
+from mytrading.backtest.signal_cache import filter_by_date
+
+if TYPE_CHECKING:
+    from mytrading.backtest.models import Position
+    from mytrading.strategies import StrategyBase
+
+
+MAX_HALT_DAYS = 30
+
+
+def liquidate_halts(
+    positions: list["Position"], data: dict[str, pd.DataFrame],
+    current_date: date, **sell_ctx,
+) -> float:
+    """对超过 MAX_HALT_DAYS 没有 K 线数据的持仓强平。返回更新后的 capital。"""
+    capital = sell_ctx.get("capital")
+    for pos in list(positions):
+        if pos.code not in data:
+            continue
+        hist = filter_by_date(data[pos.code], current_date, "le")
+        if hist.empty:
+            continue
+        last_date = pd.Timestamp(hist.iloc[-1]["date"]).date()
+        if (current_date - last_date).days <= MAX_HALT_DAYS:
+            continue
+        price = float(hist.iloc[-1]["close"])
+        ctx = dict(sell_ctx)
+        ctx["capital"] = capital
+        _, is_full, capital = execute_sell(
+            pos, price, current_date, "停牌强平", 1.0,
+            reason_key="halt_liquidation", decision_layer="risk", **ctx,
+        )
+        if is_full and pos in positions:
+            positions.remove(pos)
+    return capital
+
+
+def execute_pending_sells(
+    pending: list[tuple["Position", ExitDecision]],
+    positions: list["Position"], data: dict[str, pd.DataFrame],
+    current_date: date, **sell_ctx,
+) -> float:
+    """对 pending sells 用今日开盘价成交。返回更新后的 capital。"""
+    capital = sell_ctx.get("capital")
+    for pos, decision in pending:
+        if pos not in positions:
+            continue
+        if pos.code not in data:
+            continue
+        row = filter_by_date(data[pos.code], current_date, "eq")
+        if row.empty:
+            continue
+        price = float(row.iloc[0]["open"])
+        ctx = dict(sell_ctx)
+        ctx["capital"] = capital
+        _, is_full, capital = execute_sell(
+            pos, price, current_date, decision.reason, decision.sell_ratio,
+            reason_key=decision.reason_key, decision_layer=decision.decision_layer,
+            reason_context=decision.reason_context, **ctx,
+        )
+        if is_full and pos in positions:
+            positions.remove(pos)
+    return capital
+
+
+def execute_pending_buys(
+    pending: list[tuple[str, date]], data: dict[str, pd.DataFrame],
+    current_date: date, strategy: "StrategyBase", max_positions: int, **trading_ctx,
+) -> float:
+    """对 pending buys 用今日开盘价成交。返回更新后的 capital。"""
+    capital = trading_ctx.get("capital")
+    positions = trading_ctx.get("positions")
+    for code, decision_date in pending:
+        if len(positions) >= max_positions:
+            break
+        if any(p.code == code for p in positions):
+            continue
+        if code not in data:
+            continue
+        row = filter_by_date(data[code], current_date, "eq")
+        if row.empty:
+            continue
+        price = float(row.iloc[0]["open"])
+        hist = filter_by_date(data[code], decision_date, "le")
+        if hist.empty:
+            continue
+        ctx = dict(trading_ctx)
+        ctx["capital"] = capital
+        _, capital = execute_buy(code, price, current_date, strategy, hist, **ctx)
+    return capital

@@ -119,6 +119,7 @@ def run_backtest(
             end_date=end_date,
             trades=[t.to_dict() for t in result.trades],
             output_path=json_path,
+            equity_curve=result.equity_curve,
         )
         logger.info(f"Saved JSON report to {json_path}")
 

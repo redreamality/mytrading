@@ -8,18 +8,27 @@ from datetime import date, datetime
 import pandas as pd
 from mytrading.backtest.costs import CostCalculator
 from mytrading.backtest.daily_recorder import build_daily_record, get_portfolio_value, liquidate_positions
-from mytrading.backtest.engine_trading import execute_buy, execute_sell
-from mytrading.backtest.exit_rules import check_should_sell
-from mytrading.backtest.metrics import BacktestMetrics, compute_metrics
-from mytrading.backtest.models import (  # noqa: F401 — re-export
-    BacktestConfig, BacktestResult, DailyRecord, Position, Trade,
+from mytrading.backtest.engine_pending import (
+    execute_pending_buys, execute_pending_sells, liquidate_halts,
 )
-from mytrading.backtest.signal_cache import build_signal_index, filter_by_date, normalize_input_dates
-from mytrading.portfolio import Portfolio, RiskConfig, RiskManager
+from mytrading.backtest.engine_setup import empty_result, make_portfolio, parse_date
+from mytrading.backtest.engine_trading import execute_sell
+from mytrading.backtest.exit_rules import ExitDecision, check_should_sell
+from mytrading.backtest.metrics import compute_metrics
+from mytrading.backtest.models import (  # noqa: F401 — re-export
+    BacktestConfig, BacktestMetrics, BacktestResult, DailyRecord, Position, Trade,
+)
+from mytrading.backtest.price_limit import is_limit_down, is_limit_up
+from mytrading.backtest.signal_cache import (
+    build_signal_index, filter_by_date, normalize_input_dates, rank_picks_by_score,
+)
+from mytrading.portfolio import Portfolio
 from mytrading.position import KellyPositionSizer
 from mytrading.strategies import StrategyBase
 
 logger = logging.getLogger(__name__)
+
+
 class BacktestEngine:
     """回测引擎 — 编排器"""
 
@@ -33,46 +42,11 @@ class BacktestEngine:
         self.position_sizer = KellyPositionSizer(self.config.kelly_config)
         self.strategy_trades: dict[str, list[float]] = {}
         self._stop_loss_map: dict = {}
-        self._portfolio = self._make_portfolio()
+        self._portfolio = make_portfolio(self.config, self.cost_calculator, self.position_sizer)
 
     @property
     def portfolio(self) -> Portfolio:
         return self._portfolio
-
-    def _make_portfolio(self) -> Portfolio:
-        risk_config = self.config.risk_config or RiskConfig(
-            max_positions=self.config.max_positions,
-            max_position_weight=self.config.position_size,
-        )
-        return Portfolio(
-            initial_cash=self.config.initial_capital,
-            cost_calculator=self.cost_calculator,
-            risk_manager=RiskManager(config=risk_config, position_sizer=self.position_sizer),
-        )
-
-    @staticmethod
-    def _parse_date(date_str: str) -> date:
-        if date_str.lower() == "today":
-            return date.today()
-        for fmt in ("%Y-%m-%d", "%Y%m%d"):
-            try:
-                return datetime.strptime(date_str, fmt).date()
-            except ValueError:
-                continue
-        raise ValueError(f"Invalid date format: {date_str}")
-
-    def _create_empty_result(self, name: str, start: str, end: str) -> BacktestResult:
-        return BacktestResult(
-            strategy_name=name, start_date=start, end_date=end,
-            config=self.config,
-            metrics=BacktestMetrics(
-                total_return=0.0, annualized_return=0.0, win_rate=0.0,
-                max_drawdown=0.0, sharpe_ratio=0.0, total_trades=0,
-                winning_trades=0, losing_trades=0,
-                avg_return_per_trade=0.0, avg_holding_days=0.0, profit_factor=0.0,
-            ),
-            trades=[], equity_curve=[],
-        )
 
     def _trading_ctx(self) -> dict:
         return dict(
@@ -89,11 +63,40 @@ class BacktestEngine:
             stop_loss_map=self._stop_loss_map, strategy_trades=self.strategy_trades,
         )
 
+    def _collect_pending_sells(self, pending, data, current_date, strategy):
+        for pos in self.positions:
+            if pos.code not in data:
+                continue
+            hist = filter_by_date(data[pos.code], current_date, "le")
+            if hist.empty:
+                continue
+            decision = check_should_sell(
+                strategy, pos, hist.iloc[-1], hist, current_date, self.config,
+            )
+            if decision.should_exit and not is_limit_down(pos.code, hist):
+                pending.append((pos, decision))
+
+    def _collect_pending_buys(self, pending, data, current_date, strategy, date_to_codes):
+        if len(self.positions) + len(pending) >= self.config.max_positions:
+            return
+        picks = (date_to_codes.get(current_date, [])
+                 if date_to_codes is not None
+                 else strategy.select(pd.Timestamp(current_date), data))
+        picks = rank_picks_by_score(picks, data, current_date, strategy)
+        for code in picks:
+            if len(self.positions) + len(pending) >= self.config.max_positions:
+                break
+            if code in data:
+                hist = filter_by_date(data[code], current_date, "le")
+                if hist.empty or is_limit_up(code, hist):
+                    continue
+                pending.append((code, current_date))
+
     def run(
         self, strategy: StrategyBase, data: dict[str, pd.DataFrame],
         start_date: str, end_date: str,
     ) -> BacktestResult:
-        start, end = self._parse_date(start_date), self._parse_date(end_date)
+        start, end = parse_date(start_date), parse_date(end_date)
         data = normalize_input_dates(data)
 
         all_dates: set[date] = set()
@@ -105,60 +108,49 @@ class BacktestEngine:
 
         if not trading_days:
             logger.warning("No trading days in the specified period")
-            return self._create_empty_result(strategy.name, start_date, end_date)
+            return empty_result(strategy.name, start_date, end_date, self.config)
 
         self.capital = self.config.initial_capital
         self.positions, self.trades, self.equity_curve = [], [], []
         self._stop_loss_map = {}
-        self._portfolio = self._make_portfolio()
+        self._portfolio = make_portfolio(self.config, self.cost_calculator, self.position_sizer)
         daily_records: list[DailyRecord] = []
         trades_before = 0
+        # 记录初始净值，让 metrics.total_return 反映真实账户回报
+        self.equity_curve.append((str(trading_days[0]) + " start", self.config.initial_capital))
 
         date_to_codes = build_signal_index(strategy, data, trading_days)
+        pending_buys: list[tuple[str, date]] = []
+        pending_sells: list[tuple[Position, ExitDecision]] = []
 
-        for current_date in trading_days:
-            # 1. sell
-            to_sell = []
-            for pos in self.positions:
-                if pos.code not in data:
-                    continue
-                hist = filter_by_date(data[pos.code], current_date, "le")
-                if hist.empty:
-                    continue
-                decision = check_should_sell(
-                    strategy, pos, hist.iloc[-1], hist, current_date, self.config,
+        for i, current_date in enumerate(trading_days):
+            is_last = i == len(trading_days) - 1
+
+            # A. 强平长期停牌持仓
+            self.capital = liquidate_halts(
+                self.positions, data, current_date, **self._sell_ctx(),
+            )
+
+            # B. 执行上日决策的 pending（用今日开盘价 — 消除 lookahead）
+            self.capital = execute_pending_sells(
+                pending_sells, self.positions, data, current_date, **self._sell_ctx(),
+            )
+            self.capital = execute_pending_buys(
+                pending_buys, data, current_date, strategy,
+                self.config.max_positions, **self._trading_ctx(),
+            )
+            pending_sells, pending_buys = [], []
+
+            # C. 今日决策（不立即成交，最后一日跳过 — 没有下一开盘）
+            if not is_last:
+                self._collect_pending_sells(
+                    pending_sells, data, current_date, strategy,
                 )
-                if decision.should_exit:
-                    to_sell.append((pos, float(hist.iloc[-1]["close"]), decision))
-
-            for pos, price, decision in to_sell:
-                _, is_full, self.capital = execute_sell(
-                    pos, price, current_date, decision.reason, decision.sell_ratio,
-                    reason_key=decision.reason_key,
-                    decision_layer=decision.decision_layer,
-                    reason_context=decision.reason_context,
-                    **self._sell_ctx(),
+                self._collect_pending_buys(
+                    pending_buys, data, current_date, strategy, date_to_codes,
                 )
-                if is_full and pos in self.positions:
-                    self.positions.remove(pos)
 
-            # 2. buy
-            if len(self.positions) < self.config.max_positions:
-                picks = (date_to_codes.get(current_date, [])
-                         if date_to_codes is not None
-                         else strategy.select(pd.Timestamp(current_date), data))
-                for code in picks:
-                    if len(self.positions) >= self.config.max_positions:
-                        break
-                    if code in data:
-                        hist = filter_by_date(data[code], current_date, "le")
-                        if not hist.empty:
-                            _, self.capital = execute_buy(
-                                code, float(hist.iloc[-1]["close"]),
-                                current_date, strategy, hist, **self._trading_ctx(),
-                            )
-
-            # 3. update portfolio & equity
+            # D. 更新 portfolio & equity
             prices = {}
             for pos in self.positions:
                 if pos.code in data:
@@ -185,6 +177,8 @@ class BacktestEngine:
             cost_calculator=self.cost_calculator, portfolio=self._portfolio,
             stop_loss_map=self._stop_loss_map, strategy_trades=self.strategy_trades,
         )
+        # 清仓后追加最终净值，让 total_return 反映清仓后的真实现金
+        self.equity_curve.append((str(final_date) + " final", self.capital))
 
         metrics = compute_metrics(
             [t.return_pct for t in self.trades],

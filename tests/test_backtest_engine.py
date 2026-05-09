@@ -106,9 +106,10 @@ class TestBacktestEngine:
             def get_profit_runner(self):
                 return TrailingStopLoss(activate_profit=0.05, pullback_pct=0.03, use_close=True)
 
-        dates = pd.date_range("2024-01-01", periods=6, freq="D")
-        closes = [10.0, 10.9, 10.8, 10.4, 10.3, 10.2]
-        highs = [10.1, 11.0, 10.9, 10.5, 10.4, 10.3]
+        # next-open 成交：T 日 select 在 T+1 日 open 买入；fixture 留出涨幅让放飞激活+触发
+        dates = pd.date_range("2024-01-01", periods=7, freq="D")
+        closes = [10.0, 10.0, 11.5, 11.4, 10.7, 10.5, 10.5]
+        highs = [10.1, 10.1, 11.6, 11.5, 10.8, 10.6, 10.6]
         df = pd.DataFrame({
             "date": dates,
             "open": closes,
@@ -120,7 +121,7 @@ class TestBacktestEngine:
         data = {"000001": df}
 
         engine = BacktestEngine(BacktestConfig(initial_capital=100_000, holding_days=30))
-        result = engine.run(ProfitRunnerStrategy(), data, "2024-01-01", "2024-01-06")
+        result = engine.run(ProfitRunnerStrategy(), data, "2024-01-01", "2024-01-07")
         assert any("放飞止盈" in t.exit_reason for t in result.trades)
 
     def test_engine_supports_partial_sell_ratio(self):
@@ -212,21 +213,23 @@ class TestBacktestEngine:
                     "no_rise_trim_ratio": 0.5,
                 }
 
-        dates = pd.date_range("2024-01-01", periods=4, freq="D")
+        # next-open + slippage 让 buy_price≈10.01。fixture 需让所有买后 close 都 ≥ buy_price
+        # 以避免 ptl 抢在 no_rise 之前触发；T4 holding=2 时 no_rise 触发，T5 open 成交。
+        dates = pd.date_range("2024-01-01", periods=5, freq="D")
         df = pd.DataFrame({
             "date": dates,
-            "open": [10.0, 10.0, 10.0, 10.0],
-            "high": [10.05, 10.05, 10.04, 10.05],
-            "low": [9.96, 9.96, 9.97, 9.96],
-            "close": [10.0, 10.03, 9.99, 10.02],
-            "volume": [1000.0] * 4,
+            "open": [10.0, 10.0, 10.0, 10.0, 10.0],
+            "high": [10.05, 10.05, 10.06, 10.04, 10.05],
+            "low": [9.96, 9.96, 9.97, 9.97, 9.96],
+            "close": [10.0, 10.02, 10.05, 10.02, 10.02],
+            "volume": [1000.0] * 5,
         })
         data = {"000001": df}
 
         engine = BacktestEngine(
             BacktestConfig(initial_capital=100_000, max_positions=1, position_size=1.0, holding_days=30)
         )
-        result = engine.run(LifecycleStrategy(), data, "2024-01-01", "2024-01-04")
+        result = engine.run(LifecycleStrategy(), data, "2024-01-01", "2024-01-05")
 
         assert result.trades[0].reason_key == "no_rise_trim"
         assert result.trades[0].decision_layer == "yellow"
