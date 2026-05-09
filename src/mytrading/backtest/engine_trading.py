@@ -56,7 +56,9 @@ def execute_buy(
     )
     buy_price = get_price_with_slippage(price, is_buy=True, slippage=config.slippage)
     # 用初始资金固定金额（非动态 capital）避免几何递减仓位 — 让每仓真实暴露稳定
-    target_notional = config.initial_capital * pos_size
+    # use_fixed_position_size=False 还原老的 capital × pct 几何递减行为（用于 ablation）
+    notional_base = config.initial_capital if config.use_fixed_position_size else capital
+    target_notional = notional_base * pos_size
     shares = int(target_notional / buy_price / 100) * 100
     if shares <= 0:
         return False, capital

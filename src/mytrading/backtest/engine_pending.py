@@ -18,6 +18,7 @@ from mytrading.backtest.exit_rules import ExitDecision
 from mytrading.backtest.signal_cache import filter_by_date
 
 if TYPE_CHECKING:
+    from mytrading.backtest.engine import BacktestEngine
     from mytrading.backtest.models import Position
     from mytrading.strategies import StrategyBase
 
@@ -55,10 +56,11 @@ def liquidate_halts(
 def execute_pending_sells(
     pending: list[tuple["Position", ExitDecision]],
     positions: list["Position"], data: dict[str, pd.DataFrame],
-    current_date: date, **sell_ctx,
+    current_date: date, *, use_close: bool = False, **sell_ctx,
 ) -> float:
-    """对 pending sells 用今日开盘价成交。返回更新后的 capital。"""
+    """对 pending sells 用今日开盘价（默认）或当日收盘价（use_close=True，ablation）成交。"""
     capital = sell_ctx.get("capital")
+    price_col = "close" if use_close else "open"
     for pos, decision in pending:
         if pos not in positions:
             continue
@@ -67,7 +69,7 @@ def execute_pending_sells(
         row = filter_by_date(data[pos.code], current_date, "eq")
         if row.empty:
             continue
-        price = float(row.iloc[0]["open"])
+        price = float(row.iloc[0][price_col])
         ctx = dict(sell_ctx)
         ctx["capital"] = capital
         _, is_full, capital = execute_sell(
@@ -82,11 +84,13 @@ def execute_pending_sells(
 
 def execute_pending_buys(
     pending: list[tuple[str, date]], data: dict[str, pd.DataFrame],
-    current_date: date, strategy: "StrategyBase", max_positions: int, **trading_ctx,
+    current_date: date, strategy: "StrategyBase", max_positions: int,
+    *, use_close: bool = False, **trading_ctx,
 ) -> float:
-    """对 pending buys 用今日开盘价成交。返回更新后的 capital。"""
+    """对 pending buys 用今日开盘价（默认）或当日收盘价（use_close=True，ablation）成交。"""
     capital = trading_ctx.get("capital")
     positions = trading_ctx.get("positions")
+    price_col = "close" if use_close else "open"
     for code, decision_date in pending:
         if len(positions) >= max_positions:
             break
@@ -97,11 +101,32 @@ def execute_pending_buys(
         row = filter_by_date(data[code], current_date, "eq")
         if row.empty:
             continue
-        price = float(row.iloc[0]["open"])
+        price = float(row.iloc[0][price_col])
         hist = filter_by_date(data[code], decision_date, "le")
         if hist.empty:
             continue
         ctx = dict(trading_ctx)
         ctx["capital"] = capital
         _, capital = execute_buy(code, price, current_date, strategy, hist, **ctx)
+    return capital
+
+
+def execute_same_day_close(
+    engine: "BacktestEngine", current_date: date,
+    data: dict[str, pd.DataFrame], strategy: "StrategyBase",
+    date_to_codes,
+) -> float:
+    """Ablation: 旧 engine 行为 — T 日决策 + T 日 close 成交（lookahead bias 回归）。"""
+    local_sells: list = []
+    local_buys: list = []
+    engine._collect_pending_sells(local_sells, data, current_date, strategy)
+    engine._collect_pending_buys(local_buys, data, current_date, strategy, date_to_codes)
+    capital = execute_pending_sells(
+        local_sells, engine.positions, data, current_date,
+        use_close=True, **engine._sell_ctx(),
+    )
+    capital = execute_pending_buys(
+        local_buys, data, current_date, strategy,
+        engine.config.max_positions, use_close=True, **engine._trading_ctx(),
+    )
     return capital

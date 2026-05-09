@@ -9,7 +9,8 @@ import pandas as pd
 from mytrading.backtest.costs import CostCalculator
 from mytrading.backtest.daily_recorder import build_daily_record, get_portfolio_value, liquidate_positions
 from mytrading.backtest.engine_pending import (
-    execute_pending_buys, execute_pending_sells, liquidate_halts,
+    execute_pending_buys, execute_pending_sells,
+    execute_same_day_close, liquidate_halts,
 )
 from mytrading.backtest.engine_setup import empty_result, make_portfolio, parse_date
 from mytrading.backtest.engine_trading import execute_sell
@@ -73,8 +74,11 @@ class BacktestEngine:
             decision = check_should_sell(
                 strategy, pos, hist.iloc[-1], hist, current_date, self.config,
             )
-            if decision.should_exit and not is_limit_down(pos.code, hist):
-                pending.append((pos, decision))
+            if not decision.should_exit:
+                continue
+            if self.config.enable_price_limits and is_limit_down(pos.code, hist):
+                continue
+            pending.append((pos, decision))
 
     def _collect_pending_buys(self, pending, data, current_date, strategy, date_to_codes):
         if len(self.positions) + len(pending) >= self.config.max_positions:
@@ -89,7 +93,9 @@ class BacktestEngine:
                 break
             if code in data:
                 hist = filter_by_date(data[code], current_date, "le")
-                if hist.empty or is_limit_up(code, hist):
+                if hist.empty:
+                    continue
+                if self.config.enable_price_limits and is_limit_up(code, hist):
                     continue
                 pending.append((code, current_date))
 
@@ -132,23 +138,28 @@ class BacktestEngine:
                 self.positions, data, current_date, **self._sell_ctx(),
             )
 
-            # B. 执行上日决策的 pending（用今日开盘价 — 消除 lookahead）
-            self.capital = execute_pending_sells(
-                pending_sells, self.positions, data, current_date, **self._sell_ctx(),
-            )
-            self.capital = execute_pending_buys(
-                pending_buys, data, current_date, strategy,
-                self.config.max_positions, **self._trading_ctx(),
-            )
-            pending_sells, pending_buys = [], []
-
-            # C. 今日决策（不立即成交，最后一日跳过 — 没有下一开盘）
-            if not is_last:
-                self._collect_pending_sells(
-                    pending_sells, data, current_date, strategy,
+            if self.config.next_open_execution:
+                # B. 执行上日决策的 pending（用今日开盘价 — 消除 lookahead）
+                self.capital = execute_pending_sells(
+                    pending_sells, self.positions, data, current_date, **self._sell_ctx(),
                 )
-                self._collect_pending_buys(
-                    pending_buys, data, current_date, strategy, date_to_codes,
+                self.capital = execute_pending_buys(
+                    pending_buys, data, current_date, strategy,
+                    self.config.max_positions, **self._trading_ctx(),
+                )
+                pending_sells, pending_buys = [], []
+
+                # C. 今日决策（不立即成交，最后一日跳过 — 没有下一开盘）
+                if not is_last:
+                    self._collect_pending_sells(
+                        pending_sells, data, current_date, strategy,
+                    )
+                    self._collect_pending_buys(
+                        pending_buys, data, current_date, strategy, date_to_codes,
+                    )
+            else:
+                self.capital = execute_same_day_close(
+                    self, current_date, data, strategy, date_to_codes,
                 )
 
             # D. 更新 portfolio & equity

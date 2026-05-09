@@ -107,6 +107,10 @@ class BacktestConfig:
     trading_costs: TradingCosts | None = None
     default_stop_loss: StopLossCondition | None = None
     risk_config: RiskConfig | None = None
+    # ablation flags — 默认 True 保持新 engine 行为，关闭可还原旧行为做归因实验
+    enable_price_limits: bool = True  # False: 涨停照常买、跌停照常卖（不真实但可比）
+    next_open_execution: bool = True  # False: T 日 close 成交（lookahead bias 回归）
+    use_fixed_position_size: bool = True  # False: capital × pct（几何递减仓位）
 
 
 @dataclass
