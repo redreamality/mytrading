@@ -121,12 +121,14 @@ def execute_same_day_close(
     local_buys: list = []
     engine._collect_pending_sells(local_sells, data, current_date, strategy)
     engine._collect_pending_buys(local_buys, data, current_date, strategy, date_to_codes)
-    capital = execute_pending_sells(
+    # 关键：sells 后立刻同步回 engine.capital，否则 _trading_ctx() 读到的
+    # 是 sell 前的旧值，sells 收益丢失（导致 fixed_pos × all-OFF 严重失真）
+    engine.capital = execute_pending_sells(
         local_sells, engine.positions, data, current_date,
         use_close=True, **engine._sell_ctx(),
     )
-    capital = execute_pending_buys(
+    engine.capital = execute_pending_buys(
         local_buys, data, current_date, strategy,
         engine.config.max_positions, use_close=True, **engine._trading_ctx(),
     )
-    return capital
+    return engine.capital
