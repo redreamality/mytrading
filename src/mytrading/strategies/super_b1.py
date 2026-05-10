@@ -91,22 +91,29 @@ class SuperB1Strategy(StrategyBase):
         if len(hist) < self.lookback_n + self._extra_for_bbi:
             return False
 
-        # Step-1: 搜索满足 BBIKDJ 的 t_m
         lb_hist = hist.tail(self.lookback_n + 1)
+        date_by_index = pd.Series(
+            pd.to_datetime(hist["date"], errors="coerce").dt.date.to_numpy(),
+            index=hist.index,
+        )
+        candidate_days = [date_by_index.loc[idx] for idx in lb_hist.index[:-1]]
+        bbi_signals = self.bbi_strategy.precompute_signals({"_": hist}, candidate_days) or {}
+        bbi_dates = set(bbi_signals.get("_", []))
+
         tm_idx: int | None = None
         for idx in lb_hist.index[:-1]:
-            if self.bbi_strategy._passes_filters(hist.loc[:idx]):
-                tm_idx = idx
-                stable_seg = hist.loc[tm_idx : hist.index[-2], "close"]
-                if len(stable_seg) < 3:
-                    tm_idx = None
-                    break
-                high, low = stable_seg.max(), stable_seg.min()
-                if low <= 0 or (high / low - 1) > self.close_vol_pct:
-                    tm_idx = None
-                    continue
-                else:
-                    break
+            if date_by_index.loc[idx] not in bbi_dates:
+                continue
+            tm_idx = idx
+            stable_seg = hist.loc[tm_idx : hist.index[-2], "close"]
+            if len(stable_seg) < 3:
+                tm_idx = None
+                break
+            high, low = stable_seg.max(), stable_seg.min()
+            if low <= 0 or (high / low - 1) > self.close_vol_pct:
+                tm_idx = None
+                continue
+            break
         if tm_idx is None:
             return False
 

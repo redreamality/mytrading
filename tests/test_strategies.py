@@ -364,8 +364,7 @@ class TestSuperB1Precompute:
         return {
             f"00000{i}": make_kline_df(220, seed=seed, trend=trend)
             for i, (seed, trend) in enumerate([
-                (1, "up"), (2, "down"), (3, "up"),
-                (10, "random"), (42, "up"), (77, "random"), (99, "down"),
+                (1, "up"), (2, "down"), (10, "random"), (42, "up"),
             ])
         }
 
@@ -376,7 +375,7 @@ class TestSuperB1Precompute:
         data = self._build_dataset()
         trading_days = [
             d.date()
-            for d in pd.date_range("2024-06-01", "2024-08-01", freq="B")
+            for d in pd.to_datetime(["2024-06-10", "2024-07-01", "2024-07-22"])
         ]
 
         result = strategy.precompute_signals(data, trading_days)

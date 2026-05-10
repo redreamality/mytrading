@@ -13,7 +13,7 @@ uv run python -m mytrading backtest --strategy bbi_kdj --start 2024-01-01 --end 
 
 - [每日数据更新](daily-ops.md) - 数据同步怎么跑、怎么查
 - [CLI 命令参考](cli.md) - 所有命令的用法和参数
-- [选股策略](strategies.md) - 6 种策略的逻辑和参数说明
+- [选股策略](strategies.md) - 主力策略、可选策略与知行因子策略说明
 - [回测系统](backtest.md) - 回测配置、运行和报告
 - [技术指标](indicators.md) - RSV、KDJ、BBI、MACD 等指标概念
 

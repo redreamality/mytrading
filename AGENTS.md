@@ -39,3 +39,11 @@
 - CLI 主入口：`src/mytrading/cli_main.py`
 - RQ1 CLI：`src/rq1/cli.py`
 - 文档入口：`docs/index.md`
+
+## 已知命令避坑
+- 全量 pytest 若发生命令超时，先用 `uv run pytest -q --durations=20` 定位慢测；不要在没有断言失败输出时直接判定为测试失败。
+- 运行临时 Python 片段若要复用 `tests/conftest.py` 中的工厂函数，先设置 `PYTHONPATH=tests`，否则 `from conftest import ...` 会因 stdin 执行路径不含 `tests/` 而失败。
+- OpenSpec 全量校验必须显式使用 `openspec validate --all --strict`；单独执行 `openspec validate --strict` 在非交互终端会报 “Nothing to validate”。
+- pandas `DataFrame` 不能用于 `or`/`and` 等布尔判断；选择默认 DataFrame 时用显式 key 判断或 `is None` 判断，避免 `ValueError: The truth value of a DataFrame is ambiguous`。
+- 用日终决策引擎追踪 `bbi_kdj` 生命周期时，不要假设一定会在本地数据截止日前闭合；当前决策引擎不强制回测里的 `holding_days` 退出，若要批量生成已闭合案例，优先从 backtest JSON trades 渲染轨迹或显式扩大追踪窗口。
+- 读取不确定的源码文件前先用 `rg --files` 或 `rg -n` 定位真实路径；不要凭模块名猜路径，例如白线/黄线退出因子实际在 `src/mytrading/factors/yellow_layer.py`。

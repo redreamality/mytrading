@@ -1,6 +1,6 @@
 # 选股策略
 
-可用策略：`bbi_kdj`, `peak_kdj`, `bbi_short_long`, `breakout_volume`, `big_bullish`, `super_b1`
+可用策略：`bbi_kdj`, `peak_kdj`, `bbi_short_long`, `breakout_volume`, `big_bullish`, `inst_accumulation`, `super_b1`
 
 另有一组默认关闭的知行蓝色层因子驱动策略：`zhixing_b2`, `zhixing_b3_basic`, `zhixing_pull_ticket`, `zhixing_brick_turn`。
 
@@ -75,7 +75,11 @@ BBI 上升趋势 + 短期/长期 RSV 满足特定条件 + DIF > 0。
 
 `B1_params` 为必需参数，包含内部 BBI-KDJ 策略的配置。
 
-### 7. Zhixing Blue Factors（实验）
+### 7. Inst-Accumulation（中小机构建仓法）
+
+周线过滤 + 日线 B1 触发 + 分级止损与放飞止盈。该策略当前默认关闭，适合单独指定策略名做回测或日终决策验证。
+
+### 8. Zhixing Blue Factors（实验）
 
 这组策略不是新的“单一知行模块策略”，而是基于因子库拼装出来的蓝色层入口，默认关闭：
 
@@ -86,6 +90,6 @@ BBI 上升趋势 + 短期/长期 RSV 满足特定条件 + DIF > 0。
 
 ## 策略配置
 
-策略参数可以通过 `configs/strategies.json` 调整，也可以在 Web 界面的策略配置页面直接编辑。
+策略参数和默认启用状态通过 `configs/strategies.json` 调整。
 
 Python API 和自定义策略开发见 [开发文档](dev/api.md)。

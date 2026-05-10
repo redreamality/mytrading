@@ -38,16 +38,35 @@ jobs:
 
       # 数据同步
       - name: Sync market data
-        run: uv run python -m mytrading data sync --daily
+        run: |
+          if [ "${{ inputs.force_refresh || false }}" = "true" ]; then
+            uv run python -m mytrading data sync --daily --force-refresh
+          else
+            uv run python -m mytrading data sync --daily
+          fi
 
       # 选股
       - name: Run stock selection
-        run: uv run python -m mytrading select --date today
+        run: |
+          if [ "${{ inputs.strategy || 'all' }}" = "all" ]; then
+            uv run python -m mytrading select --date today
+          else
+            uv run python -m mytrading select --date today --strategy "${{ inputs.strategy }}"
+          fi
+
+      # 日终决策
+      - name: Run close decision
+        run: |
+          if [ "${{ inputs.strategy || 'all' }}" = "all" ]; then
+            uv run python -m mytrading decision --date today
+          else
+            uv run python -m mytrading decision --date today --strategy "${{ inputs.strategy }}"
+          fi
 
       # 上传结果
       - uses: actions/upload-artifact@v4
         with:
           name: daily-results-${{ github.run_id }}
           path: |
-            output/
+            artifacts/
           retention-days: 90

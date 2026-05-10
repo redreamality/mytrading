@@ -213,7 +213,12 @@ uv run python -m mytrading select [options]
 | `bbi_short_long` | 补票战法 |
 | `breakout_volume` | TePu战法 |
 | `big_bullish` | 暴力K战法 |
+| `inst_accumulation` | 中小机构建仓法（默认关闭） |
 | `super_b1` | SuperB1战法 |
+| `zhixing_b2` | 知行B2（默认关闭） |
+| `zhixing_b3_basic` | 知行B3基础版（默认关闭） |
+| `zhixing_pull_ticket` | 知行补票（默认关闭） |
+| `zhixing_brick_turn` | 知行砖型图（默认关闭） |
 
 ### 示例
 

@@ -64,6 +64,11 @@
       "close_lt_zxdq_mult": 1.0
     }
   },
+  "inst_accumulation": {
+    "enabled": false,
+    "description": "中小机构建仓法：周线过滤 + 日线B1 + 分级止损",
+    "params": {}
+  },
   "super_b1": {
     "enabled": false,
     "description": "SuperB1战法：盘整突破（需要配置B1_params）",

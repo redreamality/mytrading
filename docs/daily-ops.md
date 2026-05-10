@@ -2,7 +2,7 @@
 
 ## 自动运行
 
-GitHub Actions 每个工作日收盘后自动执行数据同步和选股，无需手动操作。
+GitHub Actions 每个工作日收盘后自动执行数据同步、选股和日终决策，无需手动操作。
 
 手动触发：GitHub → Actions → Daily Run → Run workflow。
 
@@ -53,7 +53,18 @@ CSV 示例：
 辽宁能源,600758,TePu战法,18.75,53.41
 ```
 
-### 第三步：回测（按需）
+### 第三步：日终决策
+
+```bash
+uv run python -m mytrading decision --date today
+```
+
+**输出物：**
+- `artifacts/decision/{日期}/decision.json` — 机器可读决策包
+- `artifacts/decision/{日期}/review.md` — 人工复盘报告
+- `artifacts/portfolio/model_state_latest.json` — 最新模型组合状态
+
+### 第四步：回测（按需）
 
 ```bash
 uv run python -m mytrading backtest --strategy bbi_kdj --start 2024-01-01 --end 2024-12-31

@@ -1,12 +1,5 @@
-# CI 工作流：运行后端单元测试、前端构建和 E2E 测试
-# Feature #135: CI 工作流加入前端构建和 E2E 测试
-#
-# 三个 Job 之间的关系：
-#   backend-tests  ── 独立运行（Python pytest）
-#   frontend-build ── 独立运行（pnpm build）
-#   e2e-tests      ── 依赖 frontend-build 完成后运行（Playwright）
-
 name: Tests
+
 on:
   push:
     branches: [main]
@@ -14,8 +7,7 @@ on:
     branches: [main]
 
 jobs:
-  # ---- Job 1: 后端 Python 单元测试 ----
-  backend-tests:
+  python-tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,51 +18,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: uv sync --dev
-      # 核心库测试
-      - run: uv run pytest tests/ -v
-      # Web 后端 API / 服务层测试
-      - run: uv run pytest web/backend/tests/ -v
-
-  # ---- Job 2: 前端 TypeScript 构建 ----
-  frontend-build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 9
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-          cache: "pnpm"
-          cache-dependency-path: web/frontend/pnpm-lock.yaml
-      - run: cd web/frontend && pnpm install
-      - run: cd web/frontend && pnpm build
-
-  # ---- Job 3: E2E 测试（需要前端构建产物） ----
-  e2e-tests:
-    runs-on: ubuntu-latest
-    needs: [frontend-build]
-    steps:
-      - uses: actions/checkout@v4
-      # Python 环境（后端服务依赖）
-      - uses: astral-sh/setup-uv@v4
-        with:
-          version: "latest"
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      # Node 环境（Playwright 依赖）
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 9
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-          cache: "pnpm"
-          cache-dependency-path: web/frontend/pnpm-lock.yaml
-      - run: uv sync --dev
-      - run: cd web/frontend && pnpm install
-      # 安装 Playwright 浏览器（仅 chromium 以加快速度）
-      - run: cd web/frontend && pnpm exec playwright install --with-deps chromium
-      - run: cd web/frontend && pnpm exec playwright test
+      - run: uv run pytest -q
