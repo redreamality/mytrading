@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 
 from mytrading.factors import KeyKBreakoutParams
+from mytrading.factors.b2_confirmation import build_b2_confirmation_snapshot
 from mytrading.indicators.zx_lines import compute_zx_lines
 
 
@@ -23,6 +24,38 @@ def precompute_key_k_breakout_signals(
         if dates:
             signals[code] = dates
     return signals
+
+
+def precompute_b2_key_k_signals(
+    data: dict[str, pd.DataFrame],
+    trading_days: list[date],
+    *,
+    params: KeyKBreakoutParams,
+    require_red_layer_uptrend: bool,
+) -> dict[str, list[date]]:
+    key_k_signals = precompute_key_k_breakout_signals(
+        data,
+        trading_days,
+        params=params,
+        require_red_layer_uptrend=require_red_layer_uptrend,
+    )
+    out: dict[str, list[date]] = {}
+    for code, dates in key_k_signals.items():
+        df = data.get(code)
+        if df is None or df.empty:
+            continue
+        filtered = [day for day in dates if _passes_b2_on_day(df, day)]
+        if filtered:
+            out[code] = filtered
+    return out
+
+
+def _passes_b2_on_day(df: pd.DataFrame, day: date) -> bool:
+    dates = pd.to_datetime(df["date"], errors="coerce").dt.date
+    hist = df[dates <= day]
+    if hist.empty:
+        return False
+    return build_b2_confirmation_snapshot(hist).passed
 
 
 def _compute_single_stock(

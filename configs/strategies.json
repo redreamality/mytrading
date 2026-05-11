@@ -144,5 +144,17 @@
       "min_breakout_margin_pct": 0.0,
       "max_prior_range_pct": 0.35
     }
+  },
+  "zhixing_b2_key_k": {
+    "enabled": false,
+    "description": "知行B2关键K：B2确认阳线 + 放量突破管理区间",
+    "params": {
+      "lookback": 20,
+      "min_pct_change": 0.04,
+      "min_volume_ratio": 1.5,
+      "max_upper_wick_pct": 0.03,
+      "min_breakout_margin_pct": 0.0,
+      "max_prior_range_pct": 0.35
+    }
   }
 }

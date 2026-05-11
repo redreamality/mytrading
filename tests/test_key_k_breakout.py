@@ -3,7 +3,7 @@ from __future__ import annotations
 import pandas as pd
 
 from mytrading.factors import build_key_k_breakout_snapshot
-from mytrading.strategies import ZhixingKeyKBreakoutStrategy, get_strategy
+from mytrading.strategies import ZhixingB2KeyKStrategy, ZhixingKeyKBreakoutStrategy, get_strategy
 
 
 def test_key_k_breakout_detects_volume_breakout_range() -> None:
@@ -56,6 +56,23 @@ def test_key_k_precompute_matches_strategy_filter() -> None:
     assert signals == {"good": [day]}
 
 
+def test_b2_key_k_strategy_requires_b2_confirmation() -> None:
+    strategy = get_strategy("zhixing_b2_key_k")
+
+    assert isinstance(strategy, ZhixingB2KeyKStrategy)
+    assert strategy.select_single(_make_b2_key_k_frame()) is True
+    assert strategy.select_single(_make_key_k_frame()) is False
+
+
+def test_b2_key_k_precompute_filters_key_k_only_signal() -> None:
+    good = _make_b2_key_k_frame()
+    day = good["date"].iloc[-1].date()
+    strategy = ZhixingB2KeyKStrategy()
+    signals = strategy.precompute_signals({"good": good, "key_only": _make_key_k_frame()}, [day])
+
+    assert signals == {"good": [day]}
+
+
 def _make_key_k_frame() -> pd.DataFrame:
     closes = [10.0 + index * 0.012 for index in range(130)]
     closes.append(round(closes[-1] * 1.052, 4))
@@ -68,6 +85,24 @@ def _make_downtrend_key_k_frame() -> pd.DataFrame:
     closes.extend([7.95 + index * 0.006 for index in range(40)])
     closes.append(round(closes[-1] * 1.055, 4))
     return _frame_from_closes(closes, signal_volume=24_000.0)
+
+
+def _make_b2_key_k_frame() -> pd.DataFrame:
+    n_uptrend = 146
+    dates = pd.date_range("2024-01-01", periods=n_uptrend + 4, freq="D")
+    closes = [10.0 + index * 0.027 for index in range(n_uptrend)]
+    closes += [closes[-1] - 0.20, closes[-1] - 0.45, closes[-1] - 0.70]
+    closes.append(14.05)
+    opens = closes.copy()
+    highs = [value + 0.06 for value in closes]
+    lows = [value - 0.06 for value in closes]
+    volumes = [10_000.0] * (n_uptrend + 3) + [16_000.0]
+    opens[-1] = round(closes[-2] * 1.001, 4)
+    highs[-1] = round(closes[-1] * 1.005, 4)
+    lows[-1] = round(opens[-1] - 0.04, 4)
+    return pd.DataFrame(
+        {"date": dates, "open": opens, "high": highs, "low": lows, "close": closes, "volume": volumes}
+    )
 
 
 def _frame_from_closes(closes: list[float], *, signal_volume: float) -> pd.DataFrame:
