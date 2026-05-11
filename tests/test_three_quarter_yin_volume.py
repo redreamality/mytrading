@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import pandas as pd
 
+from conftest import make_position
 from mytrading.factors import build_three_quarter_yin_volume_snapshot
+from mytrading.strategies import ZhixingB2ThreeQuarterExitStrategy, get_strategy
 
 
 def test_three_quarter_yin_volume_triggers_after_breakout() -> None:
@@ -45,6 +47,32 @@ def test_three_quarter_yin_volume_rejects_wrong_volume_band() -> None:
 
     assert snapshot.triggered is False
     assert snapshot.volume_to_breakout_ratio > 0.85
+
+
+def test_b2_three_quarter_exit_strategy_is_registered() -> None:
+    strategy = get_strategy("zhixing_b2_three_quarter_exit")
+
+    assert isinstance(strategy, ZhixingB2ThreeQuarterExitStrategy)
+
+
+def test_b2_three_quarter_exit_triggers_after_entry() -> None:
+    history = _make_three_quarter_frame()
+    position = make_position(buy_date=history["date"].iloc[-2].date())
+    strategy = ZhixingB2ThreeQuarterExitStrategy()
+
+    should_exit, reason, sell_ratio = strategy.get_sell_signal(position, history.iloc[-1], history)
+
+    assert should_exit is True
+    assert sell_ratio == 1.0
+    assert "四分之三阴量线" in reason
+
+
+def test_b2_three_quarter_exit_ignores_pattern_before_entry() -> None:
+    history = _make_three_quarter_frame()
+    position = make_position(buy_date=history["date"].iloc[-1].date())
+    strategy = ZhixingB2ThreeQuarterExitStrategy()
+
+    assert strategy.get_sell_signal(position, history.iloc[-1], history) == (False, "")
 
 
 def _make_three_quarter_frame() -> pd.DataFrame:
