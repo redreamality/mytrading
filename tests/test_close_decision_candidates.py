@@ -53,23 +53,39 @@ def test_legacy_strategy_is_wrapped_into_structured_candidate() -> None:
 
 def test_bbi_kdj_exposes_native_signal_metadata() -> None:
     strategy = BBIKDJStrategy()
-    start = date(2024, 1, 1)
-    frame = pd.DataFrame(
-        {
-            "date": [start + timedelta(days=index) for index in range(90)],
-            "open": [10 + index * 0.03 for index in range(90)],
-            "high": [10.3 + index * 0.03 for index in range(90)],
-            "low": [9.8 + index * 0.03 for index in range(90)],
-            "close": [10.1 + index * 0.03 for index in range(90)],
-            "volume": [1000 + index * 10 for index in range(90)],
-        }
-    )
+    frame = _stable_lady_frame()
 
     assert strategy.supports_structured_signals() is True
-    assert len(strategy.get_signal_rationale(frame)) == 3
+    assert len(strategy.get_signal_rationale(frame)) == 4
     assert isinstance(strategy.get_signal_score(frame), float)
-    assert strategy.get_factor_hits(frame) == ["B1_SETUP", "BBI_UPTREND", "KDJ_OVERSOLD", "DIF_POSITIVE"]
+    assert strategy.get_factor_hits(frame) == [
+        "B1_SETUP",
+        "BBI_FLAT_OR_UP",
+        "KDJ_J_LE_13",
+        "PRICE_NEAR_BBI",
+        "REWARD_RISK_OK",
+        "DIF_POSITIVE_SCORE",
+    ]
     assert "b1_setup" in strategy.get_factor_snapshots(frame)
     assert strategy.get_trade_profile()["target_weight"] == 0.2
     assert strategy.get_trade_profile()["signal_family"] == "B1"
-    assert len(strategy.get_exit_plan()) == 3
+    assert len(strategy.get_exit_plan()) == 4
+
+
+def _stable_lady_frame() -> pd.DataFrame:
+    start = date(2024, 1, 1)
+    closes = [10 + index * 0.07 for index in range(83)]
+    for _ in range(7):
+        closes.append(closes[-1] - 0.05)
+    highs = [value + 0.2 for value in closes]
+    highs[40] = closes[-1] + 3.0
+    return pd.DataFrame(
+        {
+            "date": [start + timedelta(days=index) for index in range(90)],
+            "open": [value + 0.03 for value in closes],
+            "high": highs,
+            "low": [value - 0.2 for value in closes],
+            "close": closes,
+            "volume": [1000 + index * 10 for index in range(90)],
+        }
+    )

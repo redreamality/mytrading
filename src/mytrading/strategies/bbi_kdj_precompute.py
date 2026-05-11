@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 import numpy as np
 import pandas as pd
-from mytrading.indicators import compute_bbi, compute_dif, compute_kdj
+from mytrading.indicators import compute_bbi, compute_kdj
 
 
 def precompute_bbi_kdj_signals(
@@ -18,6 +18,11 @@ def precompute_bbi_kdj_signals(
     j_threshold: float,
     j_q_threshold: float,
     price_range_pct: float,
+    bbi_near_pct: float = 0.03,
+    stop_buffer_pct: float = 0.015,
+    min_reward_risk: float = 3.0,
+    target_lookback: int = 60,
+    bbi_flat_tolerance_pct: float = 0.003,
 ) -> dict[str, list[date]]:
     """一次性预计算所有股票的 BBI-KDJ 信号（前缀和加速 BBI uptrend）。"""
     if not trading_days:
@@ -36,6 +41,11 @@ def precompute_bbi_kdj_signals(
             j_threshold=j_threshold,
             j_q_threshold=j_q_threshold,
             price_range_pct=price_range_pct,
+            bbi_near_pct=bbi_near_pct,
+            stop_buffer_pct=stop_buffer_pct,
+            min_reward_risk=min_reward_risk,
+            target_lookback=target_lookback,
+            bbi_flat_tolerance_pct=bbi_flat_tolerance_pct,
             tail_len=tail_len,
         )
         if code_signals:
@@ -66,14 +76,17 @@ def _compute_single_stock(
     df: pd.DataFrame, trading_days: list[date], *,
     bbi_min_window: int, max_window: int, bbi_q_threshold: float,
     j_threshold: float, j_q_threshold: float, price_range_pct: float,
+    bbi_near_pct: float, stop_buffer_pct: float, min_reward_risk: float,
+    target_lookback: int, bbi_flat_tolerance_pct: float,
     tail_len: int,
 ) -> list[date]:
     """预计算单只股票的信号日期列表。"""
     dates = df["date"].values if df["date"].dtype == "object" else pd.to_datetime(df["date"]).dt.date.values
     bbi = compute_bbi(df).values
     j_vals = compute_kdj(df)["J"].values
-    dif_vals = compute_dif(df).values
     close_vals = df["close"].values
+    high_vals = df["high"].values
+    low_vals = df["low"].values
 
     cumsum_neg, cumsum_valid, first_valid_bbi = _build_prefix_sums(bbi)
     if first_valid_bbi < 0:
@@ -90,27 +103,55 @@ def _compute_single_stock(
         c_high, c_low = win_close.max(), win_close.min()
         if c_low <= 0 or (c_high / c_low - 1) > price_range_pct:
             continue
-        # 条件 1: BBI 上升趋势
+        bbi_today = bbi[idx]
+        if np.isnan(bbi_today) or bbi_today <= 0:
+            continue
         if not _check_bbi_uptrend_prefix_sum(
             bbi=bbi, cumsum_neg=cumsum_neg, cumsum_valid=cumsum_valid,
             first_valid_bbi=first_valid_bbi, end=end, tail_len=tail_len,
             min_w=bbi_min_window, max_w=max_window, q_thr=bbi_q_threshold,
         ):
             continue
-        # 条件 2: KDJ 超卖
+        if not _is_bbi_flat_or_up(bbi, idx, bbi_flat_tolerance_pct):
+            continue
+        if abs(close_vals[idx] / bbi_today - 1) > bbi_near_pct:
+            continue
         j_today = j_vals[idx]
-        j_window_clean = j_vals[max(0, end - max_window):end]
-        j_window_clean = j_window_clean[~np.isnan(j_window_clean)]
-        if len(j_window_clean) == 0:
+        if np.isnan(j_today) or j_today > j_threshold:
             continue
-        j_quantile = float(np.quantile(j_window_clean, j_q_threshold))
-        if not (j_today < j_threshold or j_today <= j_quantile):
-            continue
-        # 条件 3: DIF > 0
-        if dif_vals[idx] <= 0:
+        if not _has_reward_risk(
+            close=float(close_vals[idx]),
+            low=float(low_vals[idx]),
+            highs=high_vals[max(0, idx - target_lookback):idx],
+            stop_buffer_pct=stop_buffer_pct,
+            min_reward_risk=min_reward_risk,
+        ):
             continue
         code_signals.append(day)
     return code_signals
+
+
+def _is_bbi_flat_or_up(bbi: np.ndarray, idx: int, tolerance_pct: float) -> bool:
+    if idx <= 0 or np.isnan(bbi[idx]) or np.isnan(bbi[idx - 1]):
+        return False
+    return (bbi[idx] - bbi[idx - 1]) >= -abs(bbi[idx]) * tolerance_pct
+
+
+def _has_reward_risk(
+    *,
+    close: float,
+    low: float,
+    highs: np.ndarray,
+    stop_buffer_pct: float,
+    min_reward_risk: float,
+) -> bool:
+    clean_highs = highs[~np.isnan(highs)]
+    if len(clean_highs) == 0:
+        return False
+    stop = low - 0.05
+    risk = close - stop
+    reward = float(clean_highs.max()) - close
+    return risk > 0 and reward > 0 and reward / risk >= min_reward_risk
 
 
 def _check_bbi_uptrend_prefix_sum(

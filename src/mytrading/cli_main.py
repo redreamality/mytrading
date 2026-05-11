@@ -120,14 +120,14 @@ def _print_consolidated(consolidated: list[dict]) -> None:
         return s + " " * max(0, w - _dw(s))
 
     print(f"\n共选出 {len(consolidated)} 只股票（按盈亏比降序）:")
-    print(f"  {'#':>3}  {_pad('名称', 10)}  {'代码':<8}  {_pad('选择器', 16)}  {'盈亏比':>8}  {'市值(亿)':>10}")
-    print(f"  {'---':>3}  {'-'*10}  {'-'*8}  {'-'*16}  {'-'*8}  {'-'*10}")
+    print(f"  {'#':>3}  {_pad('名称', 10)}  {'代码':<8}  {_pad('选择器', 16)}  {'止损':>8}  {'盈亏比':>8}  {'市值(亿)':>10}")
+    print(f"  {'---':>3}  {'-'*10}  {'-'*8}  {'-'*16}  {'-'*8}  {'-'*8}  {'-'*10}")
     for i, row in enumerate(consolidated[:30], 1):
         name = row["股票名称"][:5]
         selector = row["选择器"][:8]
         print(
             f"  {i:>3}  {_pad(name, 10)}  {row['股票代码']:<8}  {_pad(selector, 16)}  "
-            f"{row['盈亏比']:>8.3f}  {row['市值(亿元)']:>10.2f}"
+            f"{(row.get('计划止损价') or 0):>8.2f}  {row['盈亏比']:>8.3f}  {row['市值(亿元)']:>10.2f}"
         )
     if len(consolidated) > 30:
         print(f"  ... 还有 {len(consolidated) - 30} 只，详见 CSV 文件")

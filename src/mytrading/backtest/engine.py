@@ -1,5 +1,4 @@
 # ABOUTME: 回测引擎编排器，协调交易、信号、记录子模块逐日模拟交易并生成回测结果。
-"""回测引擎模块 — 提供股票策略回测功能。"""
 from __future__ import annotations
 
 import logging
@@ -31,8 +30,6 @@ logger = logging.getLogger(__name__)
 
 
 class BacktestEngine:
-    """回测引擎 — 编排器"""
-
     def __init__(self, config: BacktestConfig | None = None) -> None:
         self.config = config or BacktestConfig()
         self.capital = self.config.initial_capital
@@ -66,6 +63,8 @@ class BacktestEngine:
 
     def _collect_pending_sells(self, pending, data, current_date, strategy):
         for pos in self.positions:
+            if current_date <= pos.buy_date:
+                continue
             if pos.code not in data:
                 continue
             hist = filter_by_date(data[pos.code], current_date, "le")
@@ -78,7 +77,7 @@ class BacktestEngine:
                 continue
             if self.config.enable_price_limits and is_limit_down(pos.code, hist):
                 continue
-            pending.append((pos, decision))
+            pending.append((pos, decision, current_date))
 
     def _collect_pending_buys(self, pending, data, current_date, strategy, date_to_codes):
         if len(self.positions) + len(pending) >= self.config.max_positions:
@@ -123,23 +122,20 @@ class BacktestEngine:
         self._portfolio = make_portfolio(self.config, self.cost_calculator, self.position_sizer)
         daily_records: list[DailyRecord] = []
         trades_before = 0
-        # 记录初始净值，让 metrics.total_return 反映真实账户回报
         self.equity_curve.append((str(trading_days[0]) + " start", self.config.initial_capital))
 
         date_to_codes = build_signal_index(strategy, data, trading_days)
         pending_buys: list[tuple[str, date]] = []
-        pending_sells: list[tuple[Position, ExitDecision]] = []
+        pending_sells: list[tuple[Position, ExitDecision, date]] = []
 
         for i, current_date in enumerate(trading_days):
             is_last = i == len(trading_days) - 1
 
-            # A. 强平长期停牌持仓
             self.capital = liquidate_halts(
                 self.positions, data, current_date, **self._sell_ctx(),
             )
 
             if self.config.next_open_execution:
-                # B. 执行上日决策的 pending（用今日开盘价 — 消除 lookahead）
                 self.capital = execute_pending_sells(
                     pending_sells, self.positions, data, current_date, **self._sell_ctx(),
                 )
@@ -149,7 +145,6 @@ class BacktestEngine:
                 )
                 pending_sells, pending_buys = [], []
 
-                # C. 今日决策（不立即成交，最后一日跳过 — 没有下一开盘）
                 if not is_last:
                     self._collect_pending_sells(
                         pending_sells, data, current_date, strategy,
@@ -162,7 +157,6 @@ class BacktestEngine:
                     self, current_date, data, strategy, date_to_codes,
                 )
 
-            # D. 更新 portfolio & equity
             prices = {}
             for pos in self.positions:
                 if pos.code in data:
@@ -189,7 +183,6 @@ class BacktestEngine:
             cost_calculator=self.cost_calculator, portfolio=self._portfolio,
             stop_loss_map=self._stop_loss_map, strategy_trades=self.strategy_trades,
         )
-        # 清仓后追加最终净值，让 total_return 反映清仓后的真实现金
         self.equity_curve.append((str(final_date) + " final", self.capital))
 
         metrics = compute_metrics(

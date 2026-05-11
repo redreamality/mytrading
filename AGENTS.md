@@ -60,3 +60,26 @@
 - 因子快照 dataclass 边界不要暴露 `numpy.bool_` / `numpy.float64` 等标量；返回前统一转成 Python `bool` / `float`，否则 `is True` 类断言和 JSON 报告可能失败。
 - 不要假设 `origin/HEAD` 一定存在；若 `git symbolic-ref refs/remotes/origin/HEAD` 报不是 symbolic ref，直接用 `git branch -a --list` 或显式检查 `origin/main`。
 - rebase 含 `AGENTS.md` 避坑区变更的分支时，常见冲突是主分支也追加了避坑规则；解决时保留两边新增条目，不要用整块覆盖。
+- `DIF` 指标实现在 `src/mytrading/indicators/macd.py`，日终候选构建在 `src/mytrading/close_decision/candidate_builder.py`；读取前先定位，避免猜成 `dif.py` 或 `strategy_candidates.py`。
+- 全市场 A 股月度回测会加载 5000+ 只股票，可能超过 5 分钟；需要完整结果时把命令超时设到 15 分钟左右，快速验证时显式加 `--limit`。
+- 测试 `use_release_profit_lifecycle=False` 时只断言不会触发 `release_profit_trim`；其他黄色层规则（如黄线观察）仍可能合法触发，不应把返回值必须为 `None` 当作断言。
+- 在 PowerShell here-string 里给 Python stdin 传中文字符串可能被替换成 `?`；生成中文说明文件时优先使用已有 UTF-8 文件、Unicode 转义或直接在 Python 内从 JSON 数据拼接，生成后用 `Select-String '?'` 检查乱码。
+- Python dict 字面量里不要写未加括号的海象表达式作为 value（如 `'k': x := {...}`），这会触发 `SyntaxError`；需要时先单独赋值或写成 `'k': (x := {...})`。
+- 策略逻辑改动后不要复用旧回测里的硬编码典型案例列表；应先重新按最新 backtest JSON 聚合 `code + buy_date + buy_price`，再挑样本，否则会因旧 case 不再存在而失败。
+- 读取研究脚本或回测报告模块前先用 `rg --files` 确认真实路径；当前没有 `scripts/research/generate_stable_lady_typical_traces.py` 或 `src/mytrading/backtest/report_json.py`，报告入口在 `src/mytrading/backtest/report.py`。
+- 在 Python f-string 中嵌入 CSS/JS 模板时，所有字面 `{}` 都必须双写；新增模板后先跑最小导入或目标测试，避免 `SyntaxError: f-string: single '}' is not allowed`。
+- 测试内嵌 JSON 的 HTML 时，不要依赖 `json.dumps` 默认空格；需要精确断言时固定 `separators=(",", ":")`，或解析数据后断言。
+- 用 Python `csv.DictReader` 读取行情 CSV 时默认使用 `encoding="utf-8-sig"`；部分文件带 BOM，直接用 `utf-8` 会把表头读成 `\ufeffdate` 并触发 `KeyError: 'date'`。
+- 用 bundled Playwright 做本地 HTML 校验时，默认 Chromium 可能未下载；优先尝试 `channel="msedge"` 使用系统 Edge，除非明确需要安装 Playwright browsers。
+- `node_repl` 是持久会话，顶层 `const` 名称会保留；重复验证脚本时用块作用域和唯一变量名，避免 `Identifier has already been declared`。
+- 全市场回测在策略语义调整后可能超过 25 分钟；命令超时时先检查目标 JSON/HTML 的 `LastWriteTime`、解析 `generated_at` 并确认无残留 python 进程，避免误判为完全未生成。
+- PowerShell `Get-Process python -ErrorAction SilentlyContinue` 在没有匹配进程时可能返回非零退出码；检查残留进程时用可容忍空结果的写法或把“无进程”视为正常状态。
+- 日频同步可能出现 `mktcap/index` 成功但 `kline` 因退市、北交所或长期失败票返回非零；先看 `Sync Report` 的 ok/failed 数和目标日覆盖率，不要把部分失败误当作全量不可用。
+- `fetch-kline --retry-failed-only` 即使全部失败也可能以 0 退出；必须解析输出中的 `failed=` 和 `data/meta/failed_stocks.txt`，不能只看退出码判断数据是否补齐。
+- 当日选股必须要求股票存在选股日当天 K 线；只用 `<= select_date` 的最后一根历史 K 线会把停牌、退市或同步失败票混进当日信号。
+- 在 PowerShell here-string 里写中文列名读取 CSV 可能变成 `????`；校验中文表头时优先用列索引、英文中间变量或脚本文件，避免 `KeyError: '????'`。
+- 测试导入 `scripts/research/` 下的独立脚本时，不要假设 `scripts` 是可导入包；在测试中显式把目标脚本目录加入 `sys.path`，或把可复用逻辑移入 `src/` 包内，避免 `ModuleNotFoundError: No module named 'scripts'`。
+- 知行双线指标实现文件是 `src/mytrading/indicators/zx_lines.py`；不要猜成 `zhixing.py`，读取前先用 `rg -n "compute_zx_lines" src/mytrading/indicators` 定位。
+- 止损变体扩展到 8 个以上后，`scripts/research/compare_stable_lady_stop_methods.py` 全市场 6 个月组合回测可能超过 25 分钟；运行正式结果时将超时设置到 45 分钟以上，并在超时后检查输出目录和残留 `python` 进程，避免误判未完成。
+- `git stash pop` 在 rebase 后可能因文档类文件冲突而以非零退出，并保留 stash；解决冲突后先 `git add` 标记，再在确认提交完成后手动 `git stash drop`，避免重复套用同一批改动。
+- PowerShell 会把 `stash@{0}` 里的花括号当作特殊语法；执行 `git stash drop`、`git stash show` 等命令时把引用写成引号形式：`git stash drop 'stash@{0}'`。

@@ -1,0 +1,34 @@
+from __future__ import annotations
+
+
+def stable_lady_factor_hits(factor) -> list[str]:
+    hits = []
+    if factor.bbi_ok and factor.bbi_flat_or_up:
+        hits.append("BBI_FLAT_OR_UP")
+    if factor.kdj_ok:
+        hits.append("KDJ_J_LE_13")
+    if factor.near_bbi:
+        hits.append("PRICE_NEAR_BBI")
+    if factor.reward_risk_ok:
+        hits.append("REWARD_RISK_OK")
+    if factor.dif_value > 0:
+        hits.append("DIF_POSITIVE_SCORE")
+    return ["B1_SETUP", *hits] if factor.passed else hits
+
+
+def stable_lady_trade_profile() -> dict[str, object]:
+    return {
+        "universe": "A股日线股票池，由少妇战法过滤器定义。",
+        "holding_profile": "稳定版 B1 波段，先守止损，再用 BBI 与 KDJ 管理减仓。",
+        "target_weight": 0.2,
+        "signal_family": "B1",
+    }
+
+
+def stable_lady_exit_plan() -> list[str]:
+    return [
+        "初始止损：买入执行日 K 线最低价下方约 4-5 个价位。",
+        "时间止损：B1 后 3 个交易日仍在成本区则卖出。",
+        "止盈减仓：远离 BBI 且 KDJ 高位先减半，再触发再减半。",
+        "清仓：连续两根 K 线收盘跌破 BBI。",
+    ]

@@ -3,6 +3,8 @@
 """
 from __future__ import annotations
 
+from datetime import date
+
 import pandas as pd
 
 from mytrading.backtest import (
@@ -11,7 +13,7 @@ from mytrading.backtest import (
     BacktestResult,
     BacktestMetrics,
 )
-from mytrading.stoploss import TrailingStopLoss
+from mytrading.stoploss import TickStopLoss, TrailingStopLoss
 from mytrading.strategies import BBIKDJStrategy, InstAccumulationStrategy, StrategyBase
 from conftest import make_kline_df, make_inst_accumulation_df
 
@@ -177,6 +179,49 @@ class TestBacktestEngine:
         assert result.trades[0].decision_layer == "strategy"
         assert result.trades[1].reason_key == "strategy_sell_signal"
         assert result.trades[0].shares < result.trades[1].shares
+
+    def test_next_open_blocks_sell_decision_on_buy_day(self):
+        class ImmediateExitStrategy(StrategyBase):
+            name = "immediate_exit"
+
+            def _validate_params(self) -> None:
+                return None
+
+            def _passes_filters(self, hist: pd.DataFrame) -> bool:
+                return False
+
+            def select(self, day: pd.Timestamp, data: dict[str, pd.DataFrame]) -> list[str]:
+                return ["000001"] if str(pd.Timestamp(day).date()) == "2024-01-01" else []
+
+            def get_stop_loss(self):
+                return TickStopLoss(tick_buffer=0.05, use_close=True)
+
+            def get_profit_runner(self):
+                return None
+
+            def get_sell_signal(self, position, current_bar, history):
+                return True, "买入后首个可交易日退出"
+
+        dates = pd.date_range("2024-01-01", periods=5, freq="D")
+        df = pd.DataFrame({
+            "date": dates,
+            "open": [10.0, 11.0, 12.0, 13.0, 14.0],
+            "high": [10.2, 11.2, 12.2, 13.2, 14.2],
+            "low": [9.8, 10.8, 11.8, 12.8, 13.8],
+            "close": [10.1, 11.1, 12.1, 13.1, 14.1],
+            "volume": [1000.0] * 5,
+        })
+
+        engine = BacktestEngine(
+            BacktestConfig(initial_capital=100_000, max_positions=1, position_size=0.5)
+        )
+        result = engine.run(ImmediateExitStrategy(), {"000001": df}, "2024-01-01", "2024-01-05")
+
+        assert result.trades[0].buy_date == date(2024, 1, 2)
+        assert result.trades[0].sell_decision_date == "2024-01-03"
+        assert result.trades[0].sell_date == date(2024, 1, 4)
+        assert result.trades[0].buy_signal_date == "2024-01-01"
+        assert result.trades[0].initial_stop_price == 10.75
 
     def test_engine_persists_factor_hits_and_lifecycle_state(self):
         class LifecycleStrategy(StrategyBase):

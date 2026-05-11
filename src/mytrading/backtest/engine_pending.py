@@ -54,14 +54,16 @@ def liquidate_halts(
 
 
 def execute_pending_sells(
-    pending: list[tuple["Position", ExitDecision]],
+    pending: list[tuple["Position", ExitDecision] | tuple["Position", ExitDecision, date]],
     positions: list["Position"], data: dict[str, pd.DataFrame],
     current_date: date, *, use_close: bool = False, **sell_ctx,
 ) -> float:
     """对 pending sells 用今日开盘价（默认）或当日收盘价（use_close=True，ablation）成交。"""
     capital = sell_ctx.get("capital")
     price_col = "close" if use_close else "open"
-    for pos, decision in pending:
+    for item in pending:
+        pos, decision = item[0], item[1]
+        decision_date = item[2] if len(item) > 2 else None
         if pos not in positions:
             continue
         if pos.code not in data:
@@ -75,7 +77,7 @@ def execute_pending_sells(
         _, is_full, capital = execute_sell(
             pos, price, current_date, decision.reason, decision.sell_ratio,
             reason_key=decision.reason_key, decision_layer=decision.decision_layer,
-            reason_context=decision.reason_context, **ctx,
+            reason_context=decision.reason_context, decision_date=decision_date, **ctx,
         )
         if is_full and pos in positions:
             positions.remove(pos)
@@ -107,7 +109,10 @@ def execute_pending_buys(
             continue
         ctx = dict(trading_ctx)
         ctx["capital"] = capital
-        _, capital = execute_buy(code, price, current_date, strategy, hist, **ctx)
+        _, capital = execute_buy(
+            code, price, current_date, strategy, hist,
+            signal_date=decision_date, current_bar=row.iloc[0], **ctx,
+        )
     return capital
 
 

@@ -55,6 +55,25 @@ def test_evaluate_profit_turn_loss_detects_round_trip() -> None:
     assert snapshot.current_return_pct < 0
 
 
+def test_evaluate_profit_turn_loss_ignores_intraday_only_profit() -> None:
+    position = make_position(buy_date=date(2024, 1, 2), buy_price=10.0)
+    history = pd.DataFrame(
+        {
+            "date": pd.date_range("2024-01-02", periods=2, freq="D"),
+            "open": [10.0, 9.8],
+            "high": [10.4, 10.2],
+            "low": [9.7, 9.6],
+            "close": [9.9, 9.8],
+            "volume": [1000.0, 1000.0],
+        }
+    )
+
+    snapshot = evaluate_profit_turn_loss(position, history.iloc[-1], history)
+
+    assert snapshot.triggered is False
+    assert snapshot.peak_return_pct < 0
+
+
 def test_line_defense_and_punch_through_threshold() -> None:
     history = _make_yellow_break_frame()
 

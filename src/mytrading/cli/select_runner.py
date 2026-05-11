@@ -124,6 +124,7 @@ def _save_strategy_results(
                     "strategy": result.strategy,
                     "date": result.date,
                     "picks": result.picks,
+                    "stop_prices": result.stop_prices,
                     "total_stocks": result.total_stocks,
                     "elapsed_seconds": result.elapsed_seconds,
                 },

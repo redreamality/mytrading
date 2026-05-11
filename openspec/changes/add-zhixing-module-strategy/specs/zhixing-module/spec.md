@@ -32,6 +32,19 @@ The system SHALL allow strategy composition code to turn supported blue-layer fa
 - **THEN** the resulting candidate includes `signal_family`, rationale, score, initial stop anchor, and patience metadata
 - **AND** the candidate remains consumable by the existing close-decision pipeline
 
+### Requirement: Implement Stable Lady B1 Strategy Rules
+The `bbi_kdj` strategy SHALL represent the stable lady strategy as a B1 pullback system instead of a generic BBI/KDJ/MACD filter.
+
+#### Scenario: 稳定版少妇入场
+- **WHEN** `bbi_kdj` evaluates an A-share daily candidate
+- **THEN** the candidate must have flat-or-rising BBI, `KDJ.J <= 13`, price near BBI, and reward/risk no lower than the strategy threshold
+- **AND** `DIF > 0` may improve score or rationale but must not be required for entry
+
+#### Scenario: 稳定版少妇退出
+- **WHEN** a `bbi_kdj` position is managed after entry
+- **THEN** the strategy uses a hard stop below the executed buy bar low, exits stagnant B1 positions after the configured patience window, trims when price is far above BBI with high KDJ, and fully exits after two consecutive held closes below BBI
+- **AND** the default generic trailing-profit runner must not override these stable lady exit reasons
+
 ### Requirement: Use Canonical Repository White And Yellow Lines
 The system SHALL use one repository-approved definition for zhixing white-line and yellow-line rules.
 

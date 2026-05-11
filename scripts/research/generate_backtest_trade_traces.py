@@ -90,8 +90,10 @@ def _plot(path: Path, rows: list[dict[str, Any]], price: pd.DataFrame) -> None:
     window = price[(price["date"] >= buy_date - timedelta(days=25)) & (price["date"] <= sell_date + timedelta(days=5))]
     fig, ax = plt.subplots(figsize=(10, 5), dpi=150)
     ax.plot(pd.to_datetime(window["date"]), window["close"], color="#1f77b4", label="Close")
-    ax.scatter(pd.to_datetime([buy_date]), [rows[0]["reference_price"]], color="#2ca02c", marker="^", s=80, label="Buy")
-    ax.scatter(pd.to_datetime([sell_date]), [rows[-1]["reference_price"]], color="#d62728", marker="v", s=80, label="Sell")
+    buy_y = _close_on(price, buy_date, rows[0]["reference_price"])
+    sell_y = _close_on(price, sell_date, rows[-1]["reference_price"])
+    ax.scatter(pd.to_datetime([buy_date]), [buy_y], color="#2ca02c", marker="^", s=80, label="Buy")
+    ax.scatter(pd.to_datetime([sell_date]), [sell_y], color="#d62728", marker="v", s=80, label="Sell")
     ax.set_title(f"{rows[0]['code']} backtest lifecycle: {rows[0]['date']} to {rows[-1]['date']}")
     ax.set_xlabel("Date")
     ax.set_ylabel("QFQ close / execution price")
@@ -101,6 +103,13 @@ def _plot(path: Path, rows: list[dict[str, Any]], price: pd.DataFrame) -> None:
     fig.tight_layout()
     fig.savefig(path)
     plt.close(fig)
+
+
+def _close_on(price: pd.DataFrame, day, fallback: float) -> float:
+    matched = price[price["date"] == day]
+    if matched.empty:
+        return float(fallback)
+    return float(matched.iloc[0]["close"])
 
 
 def _markdown(rows: list[dict[str, Any]], trade: dict[str, Any]) -> str:

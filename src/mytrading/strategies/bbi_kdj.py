@@ -1,54 +1,47 @@
-# ABOUTME: BBI-KDJ（少妇战法）选股策略实现。条件：BBI 导数上升 + KDJ 超卖 + DIF>0。
-# 预计算逻辑已提取到 bbi_kdj_precompute.py。
-"""BBIKDJStrategy - 少妇战法。"""
 from __future__ import annotations
 
 from dataclasses import asdict
 from datetime import date
-from typing import TYPE_CHECKING
 
 import pandas as pd
 
 from mytrading.factors import build_b1_setup_snapshot, score_b1_setup, summarize_b1_setup
 from mytrading.strategies.base import StrategyBase
 from mytrading.strategies.base_methods import base_get_entry_context
+from mytrading.strategies.bbi_kdj_exit import stable_lady_sell_signal
+from mytrading.strategies.bbi_kdj_metadata import (
+    stable_lady_exit_plan,
+    stable_lady_factor_hits,
+    stable_lady_trade_profile,
+)
 from mytrading.strategies.bbi_kdj_precompute import (
     check_bbi_uptrend_fast,
     precompute_bbi_kdj_signals,
 )
 from mytrading.strategies.registry import register
-from mytrading.indicators import (
-    compute_bbi,
-    compute_dif,
-)
-
-if TYPE_CHECKING:
-    from mytrading.stoploss import PositionInfo
+from mytrading.stoploss import TickStopLoss
 
 
 @register("bbi_kdj")
 class BBIKDJStrategy(StrategyBase):
-    """
-    自适应 *BBI(导数)* + *KDJ* 选股策略（少妇战法）
-
-    过滤条件：
-    - BBI: 允许 bbi_q_threshold 比例的回撤
-    - KDJ: J < threshold；或位于历史 J 的 j_q_threshold 分位及以下
-    - MACD: DIF > 0
-    - 收盘价波动幅度 <= price_range_pct
-    """
-
     name = "bbi_kdj"
-    description = "少妇战法：BBI导数上升 + KDJ超卖 + DIF>0"
+    description = "少妇战法稳定版：B1 + BBI平/上 + 贴近BBI + 盈亏比"
 
     def __init__(
         self,
-        j_threshold: float = -5,
+        j_threshold: float = 13,
         bbi_min_window: int = 20,
         max_window: int = 60,
         price_range_pct: float = 0.5,
         bbi_q_threshold: float = 0.1,
         j_q_threshold: float = 0.10,
+        bbi_near_pct: float = 0.03,
+        stop_buffer_pct: float = 0.015,
+        min_reward_risk: float = 3.0,
+        target_lookback: int = 60,
+        bbi_flat_tolerance_pct: float = 0.003,
+        profit_bbi_distance_pct: float = 0.05,
+        profit_j_threshold: float = 80.0,
     ) -> None:
         self.j_threshold = j_threshold
         self.bbi_min_window = bbi_min_window
@@ -56,6 +49,13 @@ class BBIKDJStrategy(StrategyBase):
         self.price_range_pct = price_range_pct
         self.bbi_q_threshold = bbi_q_threshold
         self.j_q_threshold = j_q_threshold
+        self.bbi_near_pct = bbi_near_pct
+        self.stop_buffer_pct = stop_buffer_pct
+        self.min_reward_risk = min_reward_risk
+        self.target_lookback = target_lookback
+        self.bbi_flat_tolerance_pct = bbi_flat_tolerance_pct
+        self.profit_bbi_distance_pct = profit_bbi_distance_pct
+        self.profit_j_threshold = profit_j_threshold
         super().__init__(
             j_threshold=j_threshold,
             bbi_min_window=bbi_min_window,
@@ -63,6 +63,13 @@ class BBIKDJStrategy(StrategyBase):
             price_range_pct=price_range_pct,
             bbi_q_threshold=bbi_q_threshold,
             j_q_threshold=j_q_threshold,
+            bbi_near_pct=bbi_near_pct,
+            stop_buffer_pct=stop_buffer_pct,
+            min_reward_risk=min_reward_risk,
+            target_lookback=target_lookback,
+            bbi_flat_tolerance_pct=bbi_flat_tolerance_pct,
+            profit_bbi_distance_pct=profit_bbi_distance_pct,
+            profit_j_threshold=profit_j_threshold,
         )
 
     def _validate_params(self) -> None:
@@ -70,21 +77,16 @@ class BBIKDJStrategy(StrategyBase):
             raise ValueError("bbi_min_window must be >= 1")
         if self.max_window < self.bbi_min_window:
             raise ValueError("max_window must be >= bbi_min_window")
+        if self.j_threshold > 13:
+            raise ValueError("j_threshold must be <= 13 for stable lady B1")
+        if self.min_reward_risk <= 0:
+            raise ValueError("min_reward_risk must be > 0")
 
     def _prepare_history(self, hist: pd.DataFrame) -> pd.DataFrame:
         return hist.tail(self.max_window + 20)
 
     def _passes_filters(self, hist: pd.DataFrame) -> bool:
-        factor = build_b1_setup_snapshot(
-            hist,
-            bbi_min_window=self.bbi_min_window,
-            max_window=self.max_window,
-            price_range_pct=self.price_range_pct,
-            bbi_q_threshold=self.bbi_q_threshold,
-            j_threshold=self.j_threshold,
-            j_q_threshold=self.j_q_threshold,
-        )
-        return factor.passed
+        return self._build_factor(hist).passed
 
     def precompute_signals(
         self,
@@ -100,6 +102,11 @@ class BBIKDJStrategy(StrategyBase):
             j_threshold=self.j_threshold,
             j_q_threshold=self.j_q_threshold,
             price_range_pct=self.price_range_pct,
+            bbi_near_pct=self.bbi_near_pct,
+            stop_buffer_pct=self.stop_buffer_pct,
+            min_reward_risk=self.min_reward_risk,
+            target_lookback=self.target_lookback,
+            bbi_flat_tolerance_pct=self.bbi_flat_tolerance_pct,
         )
 
     def _check_bbi_uptrend_fast(self, bbi_seg) -> bool:
@@ -115,79 +122,42 @@ class BBIKDJStrategy(StrategyBase):
         position: PositionInfo,
         current_bar: pd.Series,
         history: pd.DataFrame,
-    ) -> tuple[bool, str]:
-        """卖出策略：跌破 BBI 且 DIF 转弱时离场"""
-        if len(history) < 20:
-            return False, ""
+    ) -> tuple[bool, str] | tuple[bool, str, float]:
+        return stable_lady_sell_signal(
+            position,
+            current_bar,
+            history,
+            max_window=self.max_window,
+            profit_bbi_distance_pct=self.profit_bbi_distance_pct,
+            profit_j_threshold=self.profit_j_threshold,
+        )
 
-        hist = history.tail(self.max_window + 20).copy()
-        hist["BBI"] = compute_bbi(hist)
-        hist["DIF"] = compute_dif(hist)
+    def get_stop_loss(self):
+        return TickStopLoss(tick_buffer=0.05, use_close=True)
 
-        close_price = float(current_bar["close"])
-        bbi_value = float(hist["BBI"].iloc[-1])
-        dif_value = float(hist["DIF"].iloc[-1])
-
-        if close_price < bbi_value and dif_value <= 0:
-            return True, f"策略卖出: 跌破BBI且DIF<=0 ({close_price:.2f} < {bbi_value:.2f})"
-        return False, ""
+    def get_profit_runner(self):
+        return None
 
     def supports_structured_signals(self) -> bool:
         return True
 
     def get_signal_rationale(self, hist: pd.DataFrame) -> list[str]:
-        factor = build_b1_setup_snapshot(
-            hist,
-            bbi_min_window=self.bbi_min_window,
-            max_window=self.max_window,
-            price_range_pct=self.price_range_pct,
-            bbi_q_threshold=self.bbi_q_threshold,
-            j_threshold=self.j_threshold,
-            j_q_threshold=self.j_q_threshold,
-        )
-        return summarize_b1_setup(factor)
+        return summarize_b1_setup(self._build_factor(hist))
 
     def get_signal_score(self, hist: pd.DataFrame) -> float:
-        factor = build_b1_setup_snapshot(
-            hist,
-            bbi_min_window=self.bbi_min_window,
-            max_window=self.max_window,
-            price_range_pct=self.price_range_pct,
-            bbi_q_threshold=self.bbi_q_threshold,
-            j_threshold=self.j_threshold,
-            j_q_threshold=self.j_q_threshold,
-        )
-        return score_b1_setup(factor)
+        return score_b1_setup(self._build_factor(hist))
 
     def get_factor_hits(self, hist: pd.DataFrame) -> list[str]:
-        return ["B1_SETUP", "BBI_UPTREND", "KDJ_OVERSOLD", "DIF_POSITIVE"]
+        return stable_lady_factor_hits(self._build_factor(hist))
 
     def get_factor_snapshots(self, hist: pd.DataFrame) -> dict[str, object]:
-        factor = build_b1_setup_snapshot(
-            hist,
-            bbi_min_window=self.bbi_min_window,
-            max_window=self.max_window,
-            price_range_pct=self.price_range_pct,
-            bbi_q_threshold=self.bbi_q_threshold,
-            j_threshold=self.j_threshold,
-            j_q_threshold=self.j_q_threshold,
-        )
-        return {"b1_setup": asdict(factor)}
+        return {"b1_setup": asdict(self._build_factor(hist))}
 
     def get_trade_profile(self) -> dict[str, object]:
-        return {
-            "universe": "A股日线股票池，由少妇战法过滤器定义。",
-            "holding_profile": "偏波段持有，直到趋势破坏或风控退出。",
-            "target_weight": 0.2,
-            "signal_family": "B1",
-        }
+        return stable_lady_trade_profile()
 
     def get_exit_plan(self) -> list[str]:
-        return [
-            "策略卖出：跌破 BBI 且 DIF<=0。",
-            "初始止损：买入信号当日最低价。",
-            "默认放飞：收益达到 6% 后按 3% 回撤退出。",
-        ]
+        return stable_lady_exit_plan()
 
     def get_entry_context(self, hist: pd.DataFrame) -> dict:
         context = base_get_entry_context(hist)
@@ -195,15 +165,36 @@ class BBIKDJStrategy(StrategyBase):
             {
                 "signal_family": "B1",
                 "use_zhixing_lifecycle": True,
+                "use_release_profit_lifecycle": False,
+                "use_line_defense_lifecycle": False,
                 "patience_days": 3,
                 "no_rise_action": "sell",
-                "fly_activate_profit": 0.06,
-                "fly_pullback_pct": 0.03,
-                "fly_trim_ratio": 0.5,
                 "s1_volume_ratio": 2.0,
                 "s1_drop_pct": 0.03,
                 "drip_trim_ratio": 0.33,
-                "white_line_sell_ratio": 0.5,
+                "stop_buffer_pct": self.stop_buffer_pct,
             }
         )
         return context
+
+    def get_initial_stop_price(self, hist: pd.DataFrame) -> float | None:
+        context = self.get_entry_context(hist)
+        if "entry_low" not in context:
+            return None
+        return float(context["entry_low"]) - 0.05
+
+    def _build_factor(self, hist: pd.DataFrame):
+        return build_b1_setup_snapshot(
+            hist,
+            bbi_min_window=self.bbi_min_window,
+            max_window=self.max_window,
+            price_range_pct=self.price_range_pct,
+            bbi_q_threshold=self.bbi_q_threshold,
+            j_threshold=self.j_threshold,
+            j_q_threshold=self.j_q_threshold,
+            bbi_near_pct=self.bbi_near_pct,
+            stop_buffer_pct=self.stop_buffer_pct,
+            min_reward_risk=self.min_reward_risk,
+            target_lookback=self.target_lookback,
+            bbi_flat_tolerance_pct=self.bbi_flat_tolerance_pct,
+        )

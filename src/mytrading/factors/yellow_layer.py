@@ -73,7 +73,7 @@ def evaluate_profit_turn_loss(
     held = _held_history(position, history)
     if held.empty:
         return ProfitTurnLossSnapshot(False, 0.0, 0.0)
-    peak_return = float(held["high"].astype(float).max() / position.buy_price - 1.0)
+    peak_return = float(held["close"].astype(float).max() / position.buy_price - 1.0)
     current_return = float(current_bar["close"]) / position.buy_price - 1.0
     triggered = peak_return > 0 and current_return < 0
     return ProfitTurnLossSnapshot(triggered, peak_return, current_return)

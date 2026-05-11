@@ -15,6 +15,7 @@ from mytrading.stoploss import (
     PositionInfo,
     PriceStopLoss,
     S1StopLoss,
+    TickStopLoss,
     TrailingStopLoss,
     TimeStopLoss,
     build_all_stop_loss,
@@ -64,6 +65,32 @@ class TestPriceStopLoss:
         stop = PriceStopLoss(buffer_pct=0.02, use_close=False)
         assert "PriceStopLoss" in repr(stop)
         assert "0.02" in repr(stop)
+
+
+class TestTickStopLoss:
+    def test_uses_buy_bar_low_before_signal_low(self):
+        stop = TickStopLoss(tick_buffer=0.05, use_close=False)
+        position = make_position(entry_low=9.73)
+        position.entry_context["entry_buy_bar_low"] = 9.61
+        bar = make_bar(low=9.55, close=9.70)
+        history = make_history()
+
+        should_exit, reason = stop.should_exit(position, bar, history)
+
+        assert should_exit is True
+        assert "9.55 < 9.56" in reason
+
+    def test_ignores_intraday_noise_when_above_tick_stop(self):
+        stop = TickStopLoss(tick_buffer=0.05, use_close=False)
+        position = make_position(entry_low=9.73)
+        position.entry_context["entry_buy_bar_low"] = 9.61
+        bar = make_bar(low=9.57, close=9.60)
+        history = make_history()
+
+        should_exit, reason = stop.should_exit(position, bar, history)
+
+        assert should_exit is False
+        assert reason == ""
 
 
 class TestTimeStopLoss:

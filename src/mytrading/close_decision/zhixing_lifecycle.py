@@ -71,7 +71,7 @@ def evaluate_zhixing_lifecycle(
             updated_context=context,
         )
 
-    if not context.get("release_profit_done", False):
+    if context.get("use_release_profit_lifecycle", True) and not context.get("release_profit_done", False):
         release_profit = evaluate_release_profit(
             position_info,
             history,
@@ -120,31 +120,32 @@ def evaluate_zhixing_lifecycle(
                 sell_ratio=float(context.get("drip_trim_ratio", 0.33)),
             )
 
-    line_defense = evaluate_line_defense(history)
-    context, punch = update_punch_through_state(context, history)
-    if punch.triggered_exit:
-        return LifecycleDecision(
-            action="sell",
-            reason_key="yellow_line_punch_through_failed",
-            reason_lines=[f"黄线击穿失败: 收盘跌破阈值 {float(punch.threshold):.2f}。"],
-            reason_context={"threshold": punch.threshold},
-            updated_context=context,
-        )
-    if line_defense and line_defense.close_below_yellow and punch.started_today:
-        return LifecycleDecision(
-            action="hold",
-            reason_key="yellow_line_watch",
-            reason_lines=[f"首次跌破黄线，记录击穿阈值 {float(punch.threshold):.2f}，继续观察。"],
-            reason_context={"threshold": punch.threshold},
-            updated_context=context,
-        )
-    if line_defense and line_defense.close_below_white:
-        return LifecycleDecision(
-            action="trim",
-            reason_key="white_line_trim",
-            reason_lines=[f"跌破白线: 收盘 {line_defense.close_price:.2f} < 白线 {line_defense.white_line:.2f}。"],
-            reason_context={"white_line": line_defense.white_line},
-            updated_context=context,
-            sell_ratio=float(context.get("white_line_sell_ratio", 0.5)),
-        )
+    if context.get("use_line_defense_lifecycle", True):
+        line_defense = evaluate_line_defense(history)
+        context, punch = update_punch_through_state(context, history)
+        if punch.triggered_exit:
+            return LifecycleDecision(
+                action="sell",
+                reason_key="yellow_line_punch_through_failed",
+                reason_lines=[f"黄线击穿失败: 收盘跌破阈值 {float(punch.threshold):.2f}。"],
+                reason_context={"threshold": punch.threshold},
+                updated_context=context,
+            )
+        if line_defense and line_defense.close_below_yellow and punch.started_today:
+            return LifecycleDecision(
+                action="hold",
+                reason_key="yellow_line_watch",
+                reason_lines=[f"首次跌破黄线，记录击穿阈值 {float(punch.threshold):.2f}，继续观察。"],
+                reason_context={"threshold": punch.threshold},
+                updated_context=context,
+            )
+        if line_defense and line_defense.close_below_white:
+            return LifecycleDecision(
+                action="trim",
+                reason_key="white_line_trim",
+                reason_lines=[f"跌破白线: 收盘 {line_defense.close_price:.2f} < 白线 {line_defense.white_line:.2f}。"],
+                reason_context={"white_line": line_defense.white_line},
+                updated_context=context,
+                sell_ratio=float(context.get("white_line_sell_ratio", 0.5)),
+            )
     return None

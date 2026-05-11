@@ -14,6 +14,7 @@ from __future__ import annotations
 from mytrading.stoploss.base import PositionInfo, StopLossCondition
 from mytrading.stoploss.conditions import (
     PriceStopLoss,
+    TickStopLoss,
     TimeStopLoss,
     S1StopLoss,
     OpenPriceStopLoss,
@@ -47,6 +48,7 @@ __all__ = [
     "PositionInfo",
     "StopLossCondition",
     "PriceStopLoss",
+    "TickStopLoss",
     "TimeStopLoss",
     "S1StopLoss",
     "OpenPriceStopLoss",

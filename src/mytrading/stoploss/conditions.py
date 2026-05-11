@@ -35,6 +35,39 @@ class PriceStopLoss(StopLossCondition):
         return f"PriceStopLoss(buffer_pct={self.buffer_pct}, use_close={self.use_close})"
 
 
+class TickStopLoss(StopLossCondition):
+    def __init__(
+        self,
+        tick_buffer: float = 0.05,
+        anchor_key: str = "entry_buy_bar_low",
+        fallback_key: str = "entry_low",
+        use_close: bool = False,
+    ) -> None:
+        self.tick_buffer = tick_buffer
+        self.anchor_key = anchor_key
+        self.fallback_key = fallback_key
+        self.use_close = use_close
+
+    def should_exit(
+        self, position: PositionInfo, current_bar: pd.Series, history: pd.DataFrame
+    ) -> tuple[bool, str]:
+        anchor = position.entry_context.get(
+            self.anchor_key,
+            position.entry_context.get(self.fallback_key, position.buy_price),
+        )
+        stop_price = float(anchor) - self.tick_buffer
+        check_price = current_bar["close"] if self.use_close else current_bar["low"]
+        if check_price < stop_price:
+            return True, f"价格止损: {check_price:.2f} < {stop_price:.2f}"
+        return False, ""
+
+    def __repr__(self) -> str:
+        return (
+            f"TickStopLoss(tick_buffer={self.tick_buffer}, "
+            f"anchor_key={self.anchor_key!r}, use_close={self.use_close})"
+        )
+
+
 class TimeStopLoss(StopLossCondition):
     """
     时间止损：N天不涨就离场

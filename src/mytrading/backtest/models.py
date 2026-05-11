@@ -66,6 +66,9 @@ class Trade:
     decision_layer: str | None = None
     reason_context: dict[str, Any] = field(default_factory=dict)
     lifecycle_state: dict[str, Any] = field(default_factory=dict)
+    buy_signal_date: str | None = None
+    sell_decision_date: str | None = None
+    initial_stop_price: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -77,6 +80,9 @@ class Trade:
             "signal_family": self.signal_family, "factor_hits": self.factor_hits,
             "reason_key": self.reason_key, "decision_layer": self.decision_layer,
             "reason_context": self.reason_context, "lifecycle_state": self.lifecycle_state,
+            "buy_signal_date": self.buy_signal_date,
+            "sell_decision_date": self.sell_decision_date,
+            "initial_stop_price": self.initial_stop_price,
         }
 
     @classmethod

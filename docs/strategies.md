@@ -8,16 +8,22 @@
 
 ### 1. BBI-KDJ (少妇战法)
 
-BBI 导数上升（趋势向上）+ KDJ 超卖（J 值低于阈值）+ DIF > 0（MACD 多头）。
+稳定版少妇战法：只做 BBI 平/向上的 B1 回踩，`KDJ.J <= 13` 是硬门槛，价格必须贴近 BBI 且到前高的盈亏比达标。`DIF > 0` 不再决定入场，只作为评分和解释参考。
 
 | 参数 | 默认值 | 说明 |
 |------|--------|------|
-| `j_threshold` | -5 | J 值绝对阈值 |
+| `j_threshold` | 13 | J 值硬门槛 |
 | `bbi_min_window` | 20 | BBI 上升检测最小窗口 |
 | `max_window` | 60 | 历史数据窗口 |
 | `price_range_pct` | 0.5 | 价格波动范围限制 (50%) |
 | `bbi_q_threshold` | 0.1 | BBI 差分分位数阈值 |
-| `j_q_threshold` | 0.10 | J 值分位数阈值 |
+| `j_q_threshold` | 0.10 | J 值历史分位，仅作辅助解释 |
+| `bbi_near_pct` | 0.03 | 收盘价距离 BBI 的最大偏离 |
+| `stop_buffer_pct` | 0.015 | 历史兼容参数；稳定版实际硬止损用买入执行日低点下方约 4-5 个价位 |
+| `min_reward_risk` | 3.0 | 到前高空间 / 止损风险的最低比值 |
+| `bbi_flat_tolerance_pct` | 0.003 | 判定 BBI 走平的单日容忍幅度 |
+| `profit_bbi_distance_pct` | 0.05 | 触发高位减仓的 BBI 乖离 |
+| `profit_j_threshold` | 80.0 | 触发高位减仓的 J 值阈值 |
 
 ### 2. Peak-KDJ (填坑战法)
 

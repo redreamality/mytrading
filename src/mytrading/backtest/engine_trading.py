@@ -38,6 +38,8 @@ def get_position_size(
 def execute_buy(
     code: str, price: float, current_date: date,
     strategy: StrategyBase, hist: pd.DataFrame, *,
+    signal_date: date | None = None,
+    current_bar: pd.Series | None = None,
     config: BacktestConfig, capital: float, positions: list[Position],
     cost_calculator: CostCalculator, position_sizer: KellyPositionSizer,
     strategy_trades: dict[str, list[float]], portfolio: Portfolio,
@@ -72,6 +74,14 @@ def execute_buy(
     stop_loss = strategy.get_stop_loss() or config.default_stop_loss
     profit_runner = strategy.get_profit_runner()
     entry_context = strategy.get_entry_context(hist)
+    if signal_date is not None:
+        entry_context["signal_date"] = signal_date.isoformat()
+    if current_bar is not None:
+        entry_context["entry_buy_bar_low"] = float(current_bar["low"])
+        entry_context["entry_buy_bar_open"] = float(current_bar["open"])
+    stop_price = _initial_stop_price(strategy, hist, entry_context, stop_loss)
+    if stop_price is not None:
+        entry_context["initial_stop_price"] = stop_price
     entry_context["_factor_hits"] = list(strategy.get_factor_hits(hist))
     entry_context["_factor_snapshots"] = dict(strategy.get_factor_snapshots(hist))
 
@@ -97,6 +107,7 @@ def execute_sell(
     reason_key: str | None = None,
     decision_layer: str | None = None,
     reason_context: dict[str, Any] | None = None,
+    decision_date: date | None = None,
     config: BacktestConfig, capital: float, trades: list[Trade],
     cost_calculator: CostCalculator, portfolio: Portfolio,
     stop_loss_map: dict[str, StopLossCondition | None],
@@ -136,6 +147,9 @@ def execute_sell(
         decision_layer=decision_layer,
         reason_context=reason_context or {},
         lifecycle_state=_lifecycle_state(position.entry_context),
+        buy_signal_date=position.entry_context.get("signal_date"),
+        sell_decision_date=None if decision_date is None else decision_date.isoformat(),
+        initial_stop_price=position.entry_context.get("initial_stop_price"),
     )
     trades.append(trade)
     portfolio.close_position(
@@ -157,11 +171,27 @@ def execute_sell(
     return trade, is_full_exit, capital
 
 
+def _initial_stop_price(strategy, hist: pd.DataFrame, context: dict, stop_loss) -> float | None:
+    anchor_key = getattr(stop_loss, "anchor_key", None)
+    tick_buffer = getattr(stop_loss, "tick_buffer", None)
+    if anchor_key and tick_buffer is not None and anchor_key in context:
+        return round(float(context[anchor_key]) - float(tick_buffer), 4)
+    try:
+        value = strategy.get_initial_stop_price(hist)
+    except Exception:
+        value = context.get("entry_low")
+    return None if value is None else round(float(value), 4)
+
+
 def _lifecycle_state(entry_context: dict) -> dict[str, Any]:
     keys = (
         "signal_family",
         "patience_days",
         "release_profit_done",
+        "use_release_profit_lifecycle",
+        "use_line_defense_lifecycle",
+        "lady_first_trim_done",
+        "lady_second_trim_done",
         "drip_done",
         "yellow_punch_through_threshold",
         "use_zhixing_lifecycle",

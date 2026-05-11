@@ -26,6 +26,7 @@ def base_select(
     """
     picks: list[str] = []
     date_cmp = date.date() if hasattr(date, "date") else date
+    target_ts = pd.Timestamp(date).normalize()
     for code, df in data.items():
         # 兼容 datetime.date 和 pd.Timestamp 两种日期格式
         if df["date"].dtype == "object":
@@ -38,6 +39,8 @@ def base_select(
         else:
             hist = df[df["date"] <= pd.Timestamp(date)]
         if hist.empty:
+            continue
+        if pd.Timestamp(hist["date"].iloc[-1]).normalize() != target_ts:
             continue
         hist = strategy._prepare_history(hist)
         try:

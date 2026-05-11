@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 
@@ -26,6 +26,7 @@ class SelectionResult:
     picks: list[str]
     total_stocks: int
     elapsed_seconds: float
+    stop_prices: dict[str, float | None] = field(default_factory=dict)
 
 
 def _parse_date(date_str: str) -> date:
@@ -97,6 +98,7 @@ def _run_strategy(
     import time
     start = time.time()
     picks = strategy.select(select_date, data)
+    stop_prices = _stop_prices_for_picks(strategy, select_date, data, picks)
     elapsed = time.time() - start
 
     return SelectionResult(
@@ -106,7 +108,26 @@ def _run_strategy(
         picks=picks,
         total_stocks=len(data),
         elapsed_seconds=round(elapsed, 2),
+        stop_prices=stop_prices,
     )
+
+
+def _stop_prices_for_picks(
+    strategy: StrategyBase,
+    select_date: pd.Timestamp,
+    data: dict[str, pd.DataFrame],
+    picks: list[str],
+) -> dict[str, float | None]:
+    stops: dict[str, float | None] = {}
+    target = pd.Timestamp(select_date)
+    for code in picks:
+        try:
+            hist = data[code][pd.to_datetime(data[code]["date"]) <= target]
+            stop = strategy.get_initial_stop_price(hist)
+            stops[code] = None if stop is None else round(float(stop), 4)
+        except Exception:
+            stops[code] = None
+    return stops
 
 
 def _consolidate_picks(
@@ -117,9 +138,13 @@ def _consolidate_picks(
 ) -> list[dict]:
     """Merge picks across strategies; attach name, 盈亏比, market cap; sort descending."""
     stock_strategies: dict[str, list[str]] = {}
+    stock_stops: dict[str, list[float]] = {}
     for r in results:
         for code in r.picks:
             stock_strategies.setdefault(code, []).append(r.strategy_alias)
+            stop = r.stop_prices.get(code)
+            if stop is not None:
+                stock_stops.setdefault(code, []).append(float(stop))
     if not stock_strategies:
         return []
 
@@ -135,12 +160,17 @@ def _consolidate_picks(
                 "股票名称": names.get(code, code),
                 "股票代码": code,
                 "选择器": "|".join(dict.fromkeys(aliases)),
+                "计划止损价": _min_stop(stock_stops.get(code, [])),
                 "盈亏比": round(plr, 4),
                 "市值(亿元)": round(caps.get(code, 0.0), 2),
             }
         )
     rows.sort(key=lambda x: x["盈亏比"], reverse=True)
     return rows
+
+
+def _min_stop(stops: list[float]) -> float | None:
+    return round(min(stops), 4) if stops else None
 
 
 def _save_selection_csv(
