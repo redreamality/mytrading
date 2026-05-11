@@ -23,6 +23,7 @@ from mytrading.strategies.big_bullish import BigBullishStrategy
 from mytrading.strategies.super_b1 import SuperB1Strategy
 from mytrading.strategies.inst_accumulation import InstAccumulationStrategy
 from mytrading.strategies.zhixing_blue_factor_strategies import (
+    ZhixingB2ParallelStrategy,
     ZhixingB2Strategy,
     ZhixingB3BasicStrategy,
     ZhixingBrickTurnStrategy,
@@ -46,6 +47,7 @@ __all__ = [
     "BigBullishStrategy",
     "SuperB1Strategy",
     "InstAccumulationStrategy",
+    "ZhixingB2ParallelStrategy",
     "ZhixingB2Strategy",
     "ZhixingB3BasicStrategy",
     "ZhixingPullTicketStrategy",

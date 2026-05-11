@@ -240,6 +240,9 @@ LOOP FOREVER:
 ### 已知"看似改进实则过拟合"模式
 
 - 任何"加严入场过滤"（min_volume_ratio↑、max_j_value↓、close>white_line 等）在 zhixing_b2 上都是 IS 改善 + OOS collapse。原因：2024 震荡市 vs 2025 单边牛市，被砍掉的"弱信号"在 OOS 是赚钱的。**触发即视为高概率过拟合，跑 holdout 验证前先怀疑。**
+- `zhixing_b2_parallel` 纯平行重炮形态在全市场多窗口不稳：`max_positions=5` 时 2024 Dev1 sharpe -4.93、Dev2 -0.66；按 B2 精选原则改 `max_positions=1` 后 Dev2/Holdout 转正（0.63/0.76），但 Dev1 仍 -2.77，2022/2023/2026 也为负。**没有红色层市场择时前，不要把平行重炮作为可用策略 keep。**
+- B2"灾后重建"原型（放量 B2 前 5 日缩量回踩黄线）在 `max_positions=1` 下 Dev2 有效（sharpe 0.93），但 Dev1 -1.92、Holdout -2.67。**黄线回踩过滤单独不足以解决市场环境错配，继续做前必须先补红色层择时。**
+- B2 上影线实验（`max_positions=1`，Dev1/Dev2/Holdout，全市场）：全局放宽到 4% 让 holdout 变好（-0.06→0.22）但 Dev 更差（sharpe_med -2.03→-2.28）；仅特殊形态放宽到 4% 同样不改善；特殊形态放宽到 5% 改善 Dev（sharpe_med -1.06）但 holdout collapse（-1.22）。**不要直接放宽 B2 上影线；若要覆盖教学案例，应拆成更精确的子形态并单独过 walk-forward。**
 
 ### 已知关键基础设施（不要随便关）
 

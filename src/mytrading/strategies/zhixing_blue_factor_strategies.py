@@ -2,12 +2,14 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from dataclasses import asdict
+from datetime import date
 from typing import Any
 
 import pandas as pd
 
 from mytrading.factors import (
     build_b2_confirmation_snapshot,
+    build_b2_parallel_snapshot,
     build_b3_basic_snapshot,
     build_brick_turn_snapshot,
     build_pull_ticket_snapshot,
@@ -16,6 +18,7 @@ from mytrading.factors import (
 from mytrading.strategies.base import StrategyBase
 from mytrading.strategies.base_methods import base_get_entry_context
 from mytrading.strategies.registry import register
+from mytrading.strategies.zhixing_b2_parallel_precompute import precompute_b2_parallel_signals
 
 
 class BlueFactorStrategyBase(StrategyBase):
@@ -101,6 +104,46 @@ class ZhixingB2Strategy(BlueFactorStrategyBase):
 
     def _rationale_snapshot(self, snapshot) -> list[str]:
         return [f"B2确认: 涨幅 {snapshot.pct_change:.2%}，J值 {snapshot.j_value:.2f}，量比 {snapshot.volume_ratio:.2f}。"]
+
+
+@register("zhixing_b2_parallel")
+class ZhixingB2ParallelStrategy(BlueFactorStrategyBase):
+    description = "知行B2平行重炮：一门长阳 + 缩量调整 + 二门确认"
+    signal_family = "B2_PARALLEL"
+    factor_hits = ["B2_PARALLEL", "PARALLEL_CANNON", "VOLUME_CONTRACTION"]
+
+    def _build_snapshot(self, hist: pd.DataFrame):
+        return build_b2_parallel_snapshot(hist)
+
+    def precompute_signals(
+        self,
+        data: dict[str, pd.DataFrame],
+        trading_days: list[date],
+    ) -> dict[str, list[date]] | None:
+        return precompute_b2_parallel_signals(
+            data,
+            trading_days,
+            require_red_layer_uptrend=self.require_red_layer_uptrend,
+        )
+
+    def _score_snapshot(self, snapshot) -> float:
+        contraction = max(0.0, 1.0 - snapshot.consolidation_max_vol_ratio) * 10
+        center_shift = max(0.0, snapshot.center_shift_pct) * 20
+        return (
+            snapshot.today_pct_change * 100
+            + snapshot.first_bull_pct_change * 80
+            + snapshot.today_volume_ratio * 4
+            + contraction
+            + center_shift
+        )
+
+    def _rationale_snapshot(self, snapshot) -> list[str]:
+        return [
+            "B2平行重炮: "
+            f"一门在 {abs(snapshot.first_bull_offset)} 日前，"
+            f"今日涨幅 {snapshot.today_pct_change:.2%}，"
+            f"中段缩量比 {snapshot.consolidation_max_vol_ratio:.2f}。"
+        ]
 
 
 @register("zhixing_b3_basic")

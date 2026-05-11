@@ -47,3 +47,11 @@
 - pandas `DataFrame` 不能用于 `or`/`and` 等布尔判断；选择默认 DataFrame 时用显式 key 判断或 `is None` 判断，避免 `ValueError: The truth value of a DataFrame is ambiguous`。
 - 用日终决策引擎追踪 `bbi_kdj` 生命周期时，不要假设一定会在本地数据截止日前闭合；当前决策引擎不强制回测里的 `holding_days` 退出，若要批量生成已闭合案例，优先从 backtest JSON trades 渲染轨迹或显式扩大追踪窗口。
 - 读取不确定的源码文件前先用 `rg --files` 或 `rg -n` 定位真实路径；不要凭模块名猜路径，例如白线/黄线退出因子实际在 `src/mytrading/factors/yellow_layer.py`。
+- 当前 shell 是 PowerShell 时，不要使用 Bash heredoc（如 `python - <<'PY'`）；改用 PowerShell here-string：`@' ... '@ | uv run python -`，或用简单的 `uv run python -c "..."`。
+- Windows 路径包含 `【` 等特殊字符时，不要把路径硬编码进通过管道传给 Python 的脚本；先用 PowerShell `Resolve-Path -LiteralPath ...` 写入环境变量，再在 Python 中读取，避免路径被转成 `?`。
+- 不要在 `C:\Users\Remy` 下递归搜索大型目录来找数据缓存；优先用 `git worktree list` 定位主工作树，或定向检查 `C:\Users\Remy\sensedeal\code\projects\personal\【investment\mytrading\data`。
+- 全市场回测新策略前先确认策略实现了 `precompute_signals` 或先用小样本估算耗时；未预计算的知行形态策略可能 30 分钟仍跑不完，并可能留下 `uv run python -` 子进程，需要用 `Get-CimInstance Win32_Process` 定位后清理。
+- 在 PowerShell 里写 `uv run python -c "..."` 时避免嵌套 f-string 和复杂引号转义；复杂脚本优先用 here-string 管道，命令参数和路径用环境变量传递。
+- PowerShell here-string 管道到 Python 时不要把中文标的名/标题硬编码在脚本里，可能被转成 `?`；应让 Python 直接读取 UTF-8 源文件，脚本里只写 ASCII 控制逻辑。
+- 解析 wiki/Markdown 表格时先处理转义竖线 `\|`，否则 `split("|")` 会把 `[[标的-名称\|名称]]` 拆坏，导致列索引和日期提取错误。
+- 全市场多变体回测不要一次性跑过大的矩阵（例如 6 变体 × 6 窗口会超过 1 小时并可能无输出）；先缩到关键 Dev/Holdout 窗口，脚本中每轮写 partial JSON，确认有效后再扩展。
