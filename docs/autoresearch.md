@@ -236,6 +236,7 @@ LOOP FOREVER:
   - 5%/3% (default) 对短线噪声敏感
   - 8%/5% 是 v1 EXP10 找到的甜蜜点（IS sharpe -0.82 → -0.52, OOS 0.94 → 0.85）
   - 10%/6% 太宽（return -40%）
+- `big_bullish` 候选排序是真实有效杠杆：保留原长阳放量入口，但 `get_signal_score` 复用公共暴力 K 因子，加入当日暴力 K 强度 + “底部暴力 K 后缩量回调、不破低点、无放量长阴”的二次确认加分后，Dev1/Dev2/Holdout sharpe `-0.45/0.35/0.54`，相对 baseline `-2.53/1.28/-1.37`，Dev 中位数 `-0.62 → -0.05` 且 Holdout 转正。
 
 ### 已知"看似改进实则过拟合"模式
 
@@ -243,6 +244,7 @@ LOOP FOREVER:
 - `zhixing_b2_parallel` 纯平行重炮形态在全市场多窗口不稳：`max_positions=5` 时 2024 Dev1 sharpe -4.93、Dev2 -0.66；按 B2 精选原则改 `max_positions=1` 后 Dev2/Holdout 转正（0.63/0.76），但 Dev1 仍 -2.77，2022/2023/2026 也为负。**没有红色层市场择时前，不要把平行重炮作为可用策略 keep。**
 - B2"灾后重建"原型（放量 B2 前 5 日缩量回踩黄线）在 `max_positions=1` 下 Dev2 有效（sharpe 0.93），但 Dev1 -1.92、Holdout -2.67。**黄线回踩过滤单独不足以解决市场环境错配，继续做前必须先补红色层择时。**
 - B2 上影线实验（`max_positions=1`，Dev1/Dev2/Holdout，全市场）：全局放宽到 4% 让 holdout 变好（-0.06→0.22）但 Dev 更差（sharpe_med -2.03→-2.28）；仅特殊形态放宽到 4% 同样不改善；特殊形态放宽到 5% 改善 Dev（sharpe_med -1.06）但 holdout collapse（-1.22）。**不要直接放宽 B2 上影线；若要覆盖教学案例，应拆成更精确的子形态并单独过 walk-forward。**
+- `big_bullish` 把“底部暴力 K 后缩量回调/不破位”做成硬过滤会显著降低交易数或损害 Holdout：loose/strict/no-bottom 过滤变体 Dev 交易数 45/15/49，低于 50；key-low-only Dev 中位 sharpe `-0.24` 但 Holdout `-2.06`。**该实践更适合作为拥挤候选排序加分，不适合直接砍信号。**
 
 ### 已知关键基础设施（不要随便关）
 

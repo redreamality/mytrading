@@ -25,6 +25,13 @@ from mytrading.factors.bullish_breakout import (
     BullishBreakoutSnapshot,
     build_bullish_breakout_snapshot,
 )
+from mytrading.factors.violent_kline import (
+    BottomViolentRetestSnapshot,
+    ViolentKlineSnapshot,
+    build_bottom_violent_retest_snapshot,
+    build_violent_kline_snapshot,
+    score_violent_kline_retest_signal,
+)
 from mytrading.factors.market_regime import (
     MarketRegimeInput,
     build_market_regime_input,
@@ -66,6 +73,7 @@ __all__ = [
     "B3BasicSnapshot",
     "BrickTurnParams",
     "BrickTurnSnapshot",
+    "BottomViolentRetestSnapshot",
     "BullishBreakoutSnapshot",
     "DripExitSnapshot",
     "KDJExtremeSnapshot",
@@ -77,6 +85,7 @@ __all__ = [
     "PunchThroughSnapshot",
     "ReleaseProfitSnapshot",
     "S1ExitSnapshot",
+    "ViolentKlineSnapshot",
     "ZhixingLineSnapshot",
     "ZhixingUptrendSnapshot",
     "build_b1_setup_snapshot",
@@ -84,10 +93,12 @@ __all__ = [
     "build_b2_parallel_snapshot",
     "build_b3_basic_snapshot",
     "build_brick_turn_snapshot",
+    "build_bottom_violent_retest_snapshot",
     "build_bullish_breakout_snapshot",
     "build_kdj_extreme_snapshot",
     "build_market_regime_input",
     "build_pull_ticket_snapshot",
+    "build_violent_kline_snapshot",
     "build_zhixing_line_snapshot",
     "build_zhixing_uptrend_snapshot",
     "evaluate_drip_exit",
@@ -101,6 +112,7 @@ __all__ = [
     "is_white_above_yellow",
     "market_regime_from_payload",
     "score_b1_setup",
+    "score_violent_kline_retest_signal",
     "summarize_b1_setup",
     "update_punch_through_state",
 ]
