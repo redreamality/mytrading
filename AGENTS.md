@@ -85,3 +85,4 @@
 - PowerShell 会把 `stash@{0}` 里的花括号当作特殊语法；执行 `git stash drop`、`git stash show` 等命令时把引用写成引号形式：`git stash drop 'stash@{0}'`。
 - Codex 临时 worktree 可能没有 `data/` 缓存；全市场回测前先用 `Resolve-Path -LiteralPath <主工作树>\data` 显式传 `--data-root` 或环境变量，不要假设当前 worktree 的 `data\kline\...` 存在。
 - 对比 `precompute_signals` 与慢路径时，测试交易日不要超过个股最后一根 K 线；默认慢路径会复用 `<= date` 的最后历史，而预计算通常要求当日精确命中，否则会出现“预计算少信号”的假失败。
+- 已删除文件参与同一提交时，不要用普通 pathspec 单独 `git add <deleted-file>`；PowerShell/Git 会报 `pathspec ... did not match any files`，应使用 `git add -A` 或 `git add -u` 同步删除状态。

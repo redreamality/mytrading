@@ -4,8 +4,12 @@ import numpy as np
 import pandas as pd
 
 from conftest import make_kline_df
+from mytrading.factors import (
+    build_bottom_violent_retest_snapshot,
+    build_violent_kline_snapshot,
+    score_violent_kline_retest_signal,
+)
 from mytrading.strategies import BigBullishStrategy
-from mytrading.strategies.big_bullish_score import score_big_bullish_signal
 
 
 def test_big_bullish_score_rewards_bottom_retest_pattern() -> None:
@@ -13,10 +17,23 @@ def test_big_bullish_score_rewards_bottom_retest_pattern() -> None:
     without_anchor_volume = frame.copy()
     without_anchor_volume.loc[80, "volume"] = 10_000.0
 
-    scored = score_big_bullish_signal(frame)
-    plain = score_big_bullish_signal(without_anchor_volume)
+    scored = score_violent_kline_retest_signal(frame)
+    plain = score_violent_kline_retest_signal(without_anchor_volume)
 
     assert scored > plain + 40.0
+
+
+def test_bottom_violent_retest_factor_exposes_anchor_context() -> None:
+    frame = _make_bottom_retest_frame()
+
+    anchor = build_violent_kline_snapshot(frame, pos=80)
+    retest = build_bottom_violent_retest_snapshot(frame)
+
+    assert anchor.passed
+    assert retest.passed
+    assert retest.anchor_offset == -5
+    assert retest.shrink_ratio <= 0.90
+    assert retest.low_hold_ratio >= 0.98
 
 
 def test_big_bullish_strategy_signal_score_is_finite() -> None:

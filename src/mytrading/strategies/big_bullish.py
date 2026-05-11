@@ -8,10 +8,10 @@ from datetime import date
 import pandas as pd
 
 from mytrading.factors import build_bullish_breakout_snapshot
+from mytrading.factors.violent_kline import score_violent_kline_retest_signal
 from mytrading.strategies.base import StrategyBase
 from mytrading.strategies.base_methods import base_get_entry_context
 from mytrading.strategies.big_bullish_precompute import precompute_big_bullish_signals
-from mytrading.strategies.big_bullish_score import score_big_bullish_signal
 from mytrading.strategies.registry import register
 
 
@@ -123,7 +123,7 @@ class BigBullishStrategy(StrategyBase):
         return {"bullish_breakout": asdict(factor)}
 
     def get_signal_score(self, hist: pd.DataFrame) -> float:
-        return score_big_bullish_signal(hist)
+        return score_violent_kline_retest_signal(hist)
 
     def select(self, date: pd.Timestamp, data: dict[str, pd.DataFrame]) -> list[str]:
         # 复用 base_select 的日期类型兼容逻辑，避免 datetime64 vs date 比较错误

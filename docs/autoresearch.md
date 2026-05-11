@@ -236,7 +236,7 @@ LOOP FOREVER:
   - 5%/3% (default) 对短线噪声敏感
   - 8%/5% 是 v1 EXP10 找到的甜蜜点（IS sharpe -0.82 → -0.52, OOS 0.94 → 0.85）
   - 10%/6% 太宽（return -40%）
-- `big_bullish` 候选排序是真实有效杠杆：保留原长阳放量入口，但 `get_signal_score` 加入当日暴力 K 强度 + “底部暴力 K 后缩量回调、不破低点、无放量长阴”的二次确认加分后，Dev1/Dev2/Holdout sharpe `-0.45/0.35/0.54`，相对 baseline `-2.53/1.28/-1.37`，Dev 中位数 `-0.62 → -0.05` 且 Holdout 转正。
+- `big_bullish` 候选排序是真实有效杠杆：保留原长阳放量入口，但 `get_signal_score` 复用公共暴力 K 因子，加入当日暴力 K 强度 + “底部暴力 K 后缩量回调、不破低点、无放量长阴”的二次确认加分后，Dev1/Dev2/Holdout sharpe `-0.45/0.35/0.54`，相对 baseline `-2.53/1.28/-1.37`，Dev 中位数 `-0.62 → -0.05` 且 Holdout 转正。
 
 ### 已知"看似改进实则过拟合"模式
 
