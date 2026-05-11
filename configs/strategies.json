@@ -132,5 +132,17 @@
       "max_holding_days": 6,
       "trim_after_red_bricks": 4
     }
+  },
+  "zhixing_key_k_breakout": {
+    "enabled": false,
+    "description": "知行关键K：放量中大阳突破管理区间",
+    "params": {
+      "lookback": 20,
+      "min_pct_change": 0.04,
+      "min_volume_ratio": 1.5,
+      "max_upper_wick_pct": 0.03,
+      "min_breakout_margin_pct": 0.0,
+      "max_prior_range_pct": 0.35
+    }
   }
 }

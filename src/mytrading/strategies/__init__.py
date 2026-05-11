@@ -29,6 +29,7 @@ from mytrading.strategies.zhixing_blue_factor_strategies import (
     ZhixingPullTicketStrategy,
 )
 from mytrading.strategies.zhixing_brick_turn import ZhixingBrickTurnStrategy
+from mytrading.strategies.zhixing_key_k import ZhixingKeyKBreakoutStrategy
 
 __all__ = [
     # Base
@@ -52,4 +53,5 @@ __all__ = [
     "ZhixingB3BasicStrategy",
     "ZhixingPullTicketStrategy",
     "ZhixingBrickTurnStrategy",
+    "ZhixingKeyKBreakoutStrategy",
 ]

@@ -32,6 +32,11 @@ from mytrading.factors.violent_kline import (
     build_violent_kline_snapshot,
     score_violent_kline_retest_signal,
 )
+from mytrading.factors.key_k_breakout import (
+    KeyKBreakoutParams,
+    KeyKBreakoutSnapshot,
+    build_key_k_breakout_snapshot,
+)
 from mytrading.factors.market_regime import (
     MarketRegimeInput,
     build_market_regime_input,
@@ -77,6 +82,8 @@ __all__ = [
     "BullishBreakoutSnapshot",
     "DripExitSnapshot",
     "KDJExtremeSnapshot",
+    "KeyKBreakoutParams",
+    "KeyKBreakoutSnapshot",
     "LineDefenseSnapshot",
     "MarketRegimeInput",
     "NoRiseSnapshot",
@@ -96,6 +103,7 @@ __all__ = [
     "build_bottom_violent_retest_snapshot",
     "build_bullish_breakout_snapshot",
     "build_kdj_extreme_snapshot",
+    "build_key_k_breakout_snapshot",
     "build_market_regime_input",
     "build_pull_ticket_snapshot",
     "build_violent_kline_snapshot",
