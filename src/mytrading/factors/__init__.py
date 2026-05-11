@@ -42,6 +42,10 @@ from mytrading.factors.market_regime import (
     build_market_regime_input,
     market_regime_from_payload,
 )
+from mytrading.factors.three_quarter_yin_volume import (
+    ThreeQuarterYinVolumeSnapshot,
+    build_three_quarter_yin_volume_snapshot,
+)
 from mytrading.factors.yellow_profit_rules import (
     DripExitSnapshot,
     ReleaseProfitSnapshot,
@@ -92,6 +96,7 @@ __all__ = [
     "PunchThroughSnapshot",
     "ReleaseProfitSnapshot",
     "S1ExitSnapshot",
+    "ThreeQuarterYinVolumeSnapshot",
     "ViolentKlineSnapshot",
     "ZhixingLineSnapshot",
     "ZhixingUptrendSnapshot",
@@ -106,6 +111,7 @@ __all__ = [
     "build_key_k_breakout_snapshot",
     "build_market_regime_input",
     "build_pull_ticket_snapshot",
+    "build_three_quarter_yin_volume_snapshot",
     "build_violent_kline_snapshot",
     "build_zhixing_line_snapshot",
     "build_zhixing_uptrend_snapshot",
