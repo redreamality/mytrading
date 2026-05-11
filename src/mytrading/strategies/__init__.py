@@ -26,9 +26,9 @@ from mytrading.strategies.zhixing_blue_factor_strategies import (
     ZhixingB2ParallelStrategy,
     ZhixingB2Strategy,
     ZhixingB3BasicStrategy,
-    ZhixingBrickTurnStrategy,
     ZhixingPullTicketStrategy,
 )
+from mytrading.strategies.zhixing_brick_turn import ZhixingBrickTurnStrategy
 
 __all__ = [
     # Base

@@ -20,7 +20,7 @@ from mytrading.factors.b2_parallel import (
     build_b2_parallel_snapshot,
 )
 from mytrading.factors.b3_basic import B3BasicSnapshot, build_b3_basic_snapshot
-from mytrading.factors.brick_turn import BrickTurnSnapshot, build_brick_turn_snapshot
+from mytrading.factors.brick_turn import BrickTurnParams, BrickTurnSnapshot, build_brick_turn_snapshot
 from mytrading.factors.bullish_breakout import (
     BullishBreakoutSnapshot,
     build_bullish_breakout_snapshot,
@@ -64,6 +64,7 @@ __all__ = [
     "B2ConfirmationSnapshot",
     "B2ParallelSnapshot",
     "B3BasicSnapshot",
+    "BrickTurnParams",
     "BrickTurnSnapshot",
     "BullishBreakoutSnapshot",
     "DripExitSnapshot",

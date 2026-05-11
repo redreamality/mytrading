@@ -1,49 +1,53 @@
-"""
-砖型图绿转红近似因子
-"""
+"""砖型图绿转红因子"""
 from __future__ import annotations
-
-from dataclasses import dataclass
 
 import pandas as pd
 
-from mytrading.factors.zhixing_lines import build_zhixing_line_snapshot
+from mytrading.factors.brick_turn_evaluator import (
+    build_brick_colors,
+    evaluate_brick_turn_at,
+)
+from mytrading.factors.brick_turn_types import (
+    BrickTurnParams,
+    BrickTurnSnapshot,
+    failed_brick_turn_snapshot,
+)
+from mytrading.indicators import compute_zx_lines
 
 
-@dataclass(frozen=True)
-class BrickTurnSnapshot:
-    passed: bool
-    color_flip: bool
-    strong_red: bool
-    consecutive_red: int
-    white_above_yellow: bool
-
-
-def build_brick_turn_snapshot(hist: pd.DataFrame) -> BrickTurnSnapshot:
+def build_brick_turn_snapshot(
+    hist: pd.DataFrame,
+    *,
+    params: BrickTurnParams | None = None,
+) -> BrickTurnSnapshot:
     if hist.empty or len(hist) < 3:
-        return BrickTurnSnapshot(False, False, False, 0, False)
+        return failed_brick_turn_snapshot()
 
     ordered = hist.sort_values("date").copy()
-    diffs = ordered["close"].astype(float).diff()
-    colors = diffs.apply(lambda value: "red" if value >= 0 else "green")
-    current_color = colors.iloc[-1]
-    previous_color = colors.iloc[-2]
-    consecutive_red = _count_consecutive(colors, "red")
-    latest = ordered.iloc[-1]
-    bar_range = max(float(latest["high"]) - float(latest["low"]), 1e-9)
-    body = max(float(latest["close"]) - float(latest["open"]), 0.0)
-    strong_red = body / bar_range >= (2 / 3)
-    line_snapshot = build_zhixing_line_snapshot(ordered)
-    white_above_yellow = bool(line_snapshot and line_snapshot.white_above_yellow)
-    color_flip = previous_color == "green" and current_color == "red"
-    passed = color_flip and strong_red and white_above_yellow
-    return BrickTurnSnapshot(passed, color_flip, strong_red, consecutive_red, white_above_yellow)
+    open_vals = ordered["open"].to_numpy(dtype=float)
+    high_vals = ordered["high"].to_numpy(dtype=float)
+    low_vals = ordered["low"].to_numpy(dtype=float)
+    close_vals = ordered["close"].to_numpy(dtype=float)
+    volume_vals = ordered["volume"].to_numpy(dtype=float)
+    white_vals, yellow_vals = compute_zx_lines(ordered)
+    return evaluate_brick_turn_at(
+        len(ordered) - 1,
+        open_vals,
+        high_vals,
+        low_vals,
+        close_vals,
+        volume_vals,
+        build_brick_colors(open_vals, close_vals),
+        white_vals.to_numpy(dtype=float),
+        yellow_vals.to_numpy(dtype=float),
+        params=params or BrickTurnParams(),
+    )
 
 
-def _count_consecutive(colors: pd.Series, target: str) -> int:
-    count = 0
-    for color in reversed(colors.tolist()):
-        if color != target:
-            break
-        count += 1
-    return count
+__all__ = [
+    "BrickTurnParams",
+    "BrickTurnSnapshot",
+    "build_brick_colors",
+    "build_brick_turn_snapshot",
+    "evaluate_brick_turn_at",
+]

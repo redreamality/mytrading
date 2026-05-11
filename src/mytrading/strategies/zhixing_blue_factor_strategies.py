@@ -11,7 +11,6 @@ from mytrading.factors import (
     build_b2_confirmation_snapshot,
     build_b2_parallel_snapshot,
     build_b3_basic_snapshot,
-    build_brick_turn_snapshot,
     build_pull_ticket_snapshot,
     build_zhixing_uptrend_snapshot,
 )
@@ -178,18 +177,3 @@ class ZhixingPullTicketStrategy(BlueFactorStrategyBase):
     def _rationale_snapshot(self, snapshot) -> list[str]:
         return [f"补票信号: RSI {snapshot.rsi_value:.2f}，K值 {snapshot.k_prev:.2f}->{snapshot.k_value:.2f} 跌破30。"]
 
-
-@register("zhixing_brick_turn")
-class ZhixingBrickTurnStrategy(BlueFactorStrategyBase):
-    description = "知行砖型图：绿转红 + 白线在黄线上"
-    signal_family = "BRICK_TURN"
-    factor_hits = ["BRICK_TURN", "GREEN_TO_RED", "WHITE_ABOVE_YELLOW"]
-
-    def _build_snapshot(self, hist: pd.DataFrame):
-        return build_brick_turn_snapshot(hist)
-
-    def _score_snapshot(self, snapshot) -> float:
-        return snapshot.consecutive_red * 5 + (10 if snapshot.strong_red else 0)
-
-    def _rationale_snapshot(self, snapshot) -> list[str]:
-        return [f"砖型图近似绿转红: 连续红砖 {snapshot.consecutive_red}，白线上黄线之上 {snapshot.white_above_yellow}。"]
