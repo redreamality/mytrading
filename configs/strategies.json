@@ -110,7 +110,20 @@
   },
   "zhixing_brick_turn": {
     "enabled": false,
-    "description": "知行砖型图：绿转红 + 白线在黄线上",
-    "params": {}
+    "description": "知行砖型图：绿转红 + 强红砖 + 非锤子 + 白线在黄线上",
+    "params": {
+      "min_previous_green": 4,
+      "strong_body_ratio": 0.6666666667,
+      "max_lower_wick_ratio": 0.25,
+      "volume_lookback": 5,
+      "min_volume_ratio": 1.0,
+      "max_volume_ratio": 25.0,
+      "overheated_gap_pct": 0.04,
+      "overheated_volume_ratio": 25.0,
+      "max_yellow_distance_pct": 0.1,
+      "turn_count": 4,
+      "max_holding_days": 6,
+      "trim_after_red_bricks": 4
+    }
   }
 }

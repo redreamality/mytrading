@@ -308,7 +308,7 @@ def _make_pull_ticket_frame() -> pd.DataFrame:
 
 def _make_brick_turn_frame() -> pd.DataFrame:
     dates = pd.date_range("2024-01-01", periods=130, freq="D")
-    closes = [10.0 + index * 0.04 for index in range(126)] + [14.7, 14.5, 14.3, 14.8]
+    closes = [10.0 + index * 0.04 for index in range(125)] + [14.9, 14.7, 14.5, 14.3, 14.8]
     opens = closes.copy()
     highs = [value + 0.12 for value in closes]
     lows = [value - 0.12 for value in closes]

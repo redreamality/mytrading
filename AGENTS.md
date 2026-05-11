@@ -56,3 +56,5 @@
 - 解析 wiki/Markdown 表格时先处理转义竖线 `\|`，否则 `split("|")` 会把 `[[标的-名称\|名称]]` 拆坏，导致列索引和日期提取错误。
 - 全市场多变体回测不要一次性跑过大的矩阵（例如 6 变体 × 6 窗口会超过 1 小时并可能无输出）；先缩到关键 Dev/Holdout 窗口，脚本中每轮写 partial JSON，确认有效后再扩展。
 - 多 worktree 仓库执行 `gh pr merge --delete-branch` 可能已完成远端合并，但本地因 `main` 被其他 worktree 占用而报 `fatal: 'main' is already used by worktree ...`；遇到此类失败先用 `gh pr view <id> --json state,mergedAt,statusCheckRollup` 确认 PR 状态，再按需单独删除远端分支。
+- worktree 可能没有本地 `data/` 或 `artifacts/` 目录；列目录前先 `Test-Path -LiteralPath ...`，全市场回测用 `Resolve-Path -LiteralPath <主工作树data>` 写入 `MYTRADING_DATA_ROOT`，输出目录显式传 `--output artifacts/backtest`。
+- 因子快照 dataclass 边界不要暴露 `numpy.bool_` / `numpy.float64` 等标量；返回前统一转成 Python `bool` / `float`，否则 `is True` 类断言和 JSON 报告可能失败。
