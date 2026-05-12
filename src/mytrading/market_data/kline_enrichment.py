@@ -11,7 +11,7 @@ from mytrading.market_data.csv_io import read_csv
 from mytrading.market_data.date_utils import parse_date, to_yyyymmdd
 from mytrading.market_data.financial import _read_financial_csv
 from mytrading.market_data.kline_cache import read_kline_csv, write_kline_csv
-from mytrading.market_data.kline_sources import fetch_kline_akshare
+from mytrading.market_data.kline_sources import fetch_kline_sina_daily
 from mytrading.market_data.paths import MarketDataPaths, normalize_adjust, normalize_cn_equity_code
 from mytrading.market_data.schema import standardize_kline_df
 
@@ -82,14 +82,19 @@ def enrich_one_kline(
     if base.empty:
         return EnrichKlineResult(code, False, False, "kline csv is empty")
 
-    start_d = parse_date(start) if start else base["date"].min()
-    end_d = parse_date(end) if end else base["date"].max()
+    min_d = base["date"].min()
+    max_d = base["date"].max()
+    requested_start = parse_date(start) if start else min_d
+    requested_end = parse_date(end) if end else max_d
+    start_d = max(requested_start, min_d)
+    end_d = min(requested_end, max_d)
     if start_d > end_d:
         raise ValueError("start must be <= end")
 
     market_updates = 0
     market_error = ""
-    if _needs_market_fields(base, start_d, end_d, force):
+    market_skipped = bool(end and (requested_end - max_d).days > 30)
+    if _needs_market_fields(base, start_d, end_d, force) and not market_skipped:
         fresh, market_error = _fetch_market_fields(
             code=code, start=to_yyyymmdd(start_d), end=to_yyyymmdd(end_d), adjust=adjust,
         )
@@ -100,7 +105,8 @@ def enrich_one_kline(
     if market_updates == 0 and float_updates == 0:
         if market_error:
             return EnrichKlineResult(code, False, False, market_error, rows=len(base))
-        return EnrichKlineResult(code, True, False, "already enriched", rows=len(base))
+        reason = "stale kline; market fields skipped" if market_skipped else "already enriched"
+        return EnrichKlineResult(code, True, False, reason, rows=len(base))
 
     write_kline_csv(path, standardize_kline_df(base))
     ok = not market_error
@@ -147,12 +153,16 @@ def enrich_kline_batch(
 
 def _fetch_market_fields(*, code: str, start: str, end: str, adjust: str) -> tuple[pd.DataFrame, str]:
     last_error = ""
-    for attempt in range(1, 4):
-        try:
-            return fetch_kline_akshare(code=code, start=start, end=end, adjust=adjust), ""
-        except Exception as exc:
-            last_error = f"market fetch failed: {type(exc).__name__}: {exc}"
-            if attempt < 3:
+    for fetcher in (fetch_kline_sina_daily,):
+        for attempt in range(1, 3):
+            try:
+                df = fetcher(code=code, start=start, end=end, adjust=adjust)
+                if not df.empty:
+                    return df, ""
+                last_error = f"market fetch failed: {fetcher.__name__}: empty result"
+            except Exception as exc:
+                last_error = f"market fetch failed: {fetcher.__name__}: {type(exc).__name__}: {exc}"
+            if attempt < 2:
                 time.sleep(0.8 * attempt)
     return pd.DataFrame(), last_error
 

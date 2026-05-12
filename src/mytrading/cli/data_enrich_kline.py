@@ -57,4 +57,6 @@ def run_enrich_kline(args: argparse.Namespace) -> int:
         f"total={len(results)} ok={ok} updated={updated} failed={len(failed)} "
         f"market_updates={market_updates} free_float_updates={float_updates} data_root={data_root}"
     )
+    for result in [item for item in results if not item.ok][:10]:
+        print(f"  FAILED {result.code}: {result.reason}")
     return 1 if failed else 0

@@ -173,7 +173,7 @@ def test_enrich_one_kline_merges_market_fields_and_free_float(monkeypatch, tmp_p
             )
         )
 
-    monkeypatch.setattr(mod, "fetch_kline_akshare", fake_fetch)
+    monkeypatch.setattr(mod, "fetch_kline_sina_daily", fake_fetch)
     result = mod.enrich_one_kline(code="000001", paths=paths, adjust="qfq")
     merged = pd.read_csv(out_path, encoding="utf-8-sig")
     assert result.updated is True
@@ -200,7 +200,7 @@ def test_enrich_one_kline_reports_market_fetch_failure(monkeypatch, tmp_path: Pa
         }
     ).to_csv(out_path, index=False, encoding="utf-8-sig")
 
-    monkeypatch.setattr(mod, "fetch_kline_akshare", lambda **_: (_ for _ in ()).throw(ConnectionError("closed")))
+    monkeypatch.setattr(mod, "fetch_kline_sina_daily", lambda **_: (_ for _ in ()).throw(ConnectionError("closed")))
     result = mod.enrich_one_kline(code="000001", paths=paths, adjust="qfq")
     assert result.ok is False
     assert result.updated is False
