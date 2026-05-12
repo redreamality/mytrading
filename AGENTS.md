@@ -101,3 +101,4 @@
 - PowerShell `Select-Object -Index` 不接受裸字符串形式的范围参数；不要写 `Select-Object -Index 1..180`，需要用括号 `Select-Object -Index (1..180)`，或先赋值给数组再传入。
 - PowerShell `Get-Content -LiteralPath` 不支持通配符；读取一批日志不要写 `Get-Content -LiteralPath artifacts\data\...\*.log`，应先 `Get-ChildItem -Path ... -Filter *.log | ForEach-Object { Get-Content -LiteralPath $_.FullName }`。
 - `Get-CimInstance Win32_Process` 在 Python/uv 进程较多时 10 秒可能超时；排查残留进程先用 `Get-Process` 快速筛查，必须看命令行时给 shell 命令更长 timeout。
+- `git rebase --show-current-patch` 不能和 `--stat` 组合使用；查看当前冲突补丁时直接运行 `git rebase --show-current-patch`，需要文件概览再单独跑 `git status --short`。
