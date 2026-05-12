@@ -39,6 +39,8 @@ v1 跑了 15 轮实验只产出 1 个 keep，复盘后定位了 9 个流程问�
 
 主指标：**sharpe_ratio**，副指标：**total_return**，约束：**max_drawdown ≤ baseline 1.5×**。
 
+自动优化阶段必须先使用 `--research-signal-mode`：放开持仓数量限制，并允许现金为负，避免 `max_positions=5` 把大部分信号截断。这个阶段只判断“信号本身 + 持仓/退出逻辑”是否有效；候选保留后，再用正式组合约束复测容量、排序和资金效率。
+
 不再用单段 IS+OOS。改为 **3 段 walk-forward**，决策基于跨段中位数与一致性。
 
 ## 3. 评估协议（walk-forward, fixed）
@@ -56,15 +58,18 @@ v1 跑了 15 轮实验只产出 1 个 keep，复盘后定位了 9 个流程问�
 ```bash
 # Dev1
 uv run python -m mytrading backtest --strategy <NAME> \
-  --start 2024-01-01 --end 2024-08-31 --initial-capital 80000 > run_dev1.log 2>&1
+  --start 2024-01-01 --end 2024-08-31 --initial-capital 80000 \
+  --research-signal-mode > run_dev1.log 2>&1
 
 # Dev2
 uv run python -m mytrading backtest --strategy <NAME> \
-  --start 2024-09-01 --end 2025-04-30 --initial-capital 80000 > run_dev2.log 2>&1
+  --start 2024-09-01 --end 2025-04-30 --initial-capital 80000 \
+  --research-signal-mode > run_dev2.log 2>&1
 
 # Holdout (仅 keep 候选)
 uv run python -m mytrading backtest --strategy <NAME> \
-  --start 2025-05-01 --end 2025-12-31 --initial-capital 80000 > run_holdout.log 2>&1
+  --start 2025-05-01 --end 2025-12-31 --initial-capital 80000 \
+  --research-signal-mode > run_holdout.log 2>&1
 ```
 
 读出指标：
@@ -162,14 +167,14 @@ LOOP FOREVER:
 4. `git commit -am "<short description>"`。
 5. 跑 Dev1 + Dev2（约 12-15 分钟）：
    ```bash
-   uv run python -m mytrading backtest --strategy <NAME> --start 2024-01-01 --end 2024-08-31 --initial-capital 80000 > run_dev1.log 2>&1
-   uv run python -m mytrading backtest --strategy <NAME> --start 2024-09-01 --end 2025-04-30 --initial-capital 80000 > run_dev2.log 2>&1
+   uv run python -m mytrading backtest --strategy <NAME> --start 2024-01-01 --end 2024-08-31 --initial-capital 80000 --research-signal-mode > run_dev1.log 2>&1
+   uv run python -m mytrading backtest --strategy <NAME> --start 2024-09-01 --end 2025-04-30 --initial-capital 80000 --research-signal-mode > run_dev2.log 2>&1
    ```
 6. 读 dev 指标，按 §4 keep 候选 / discard 决策。
 7. 如果 discard：`git reset --hard HEAD~1`，TSV 写一行（holdout_sharpe 留空）。
 8. 如果 keep 候选：跑 holdout：
    ```bash
-   uv run python -m mytrading backtest --strategy <NAME> --start 2025-05-01 --end 2025-12-31 --initial-capital 80000 > run_holdout.log 2>&1
+   uv run python -m mytrading backtest --strategy <NAME> --start 2025-05-01 --end 2025-12-31 --initial-capital 80000 --research-signal-mode > run_holdout.log 2>&1
    ```
 9. 按 §4 keep 确认 / discard 决策。keep 则保留 commit，分支推进；discard 则 `git reset --hard HEAD~1`。
 10. **每轮强制 push**（无论 keep / discard / crash）：
@@ -222,10 +227,11 @@ LOOP FOREVER:
 - 持仓票连续 30 天无 K 线数据 → 视为长期停牌强平
 - `total_return` 基于真实账户净值曲线端点（`equity_curve[-1] / equity_curve[0] - 1`）
 - JSON 报告输出完整 equity_curve（可独立验证）
+- `--research-signal-mode` 用于自动优化初筛：买入所有未持仓且可成交信号，忽略持仓上限和现金不足，但仍保留 T+1、滑点、费用、涨跌停与退出规则
 
 ### 已知无效杠杆（不要再试）
 
-- `_score_snapshot` / `get_signal_score` 函数：回测引擎在 `max_positions=5` 时大概率不调用排序逻辑，改 score 权重对 backtest 完全 no-op（v1 EXP4 印证）
+- `_score_snapshot` / `get_signal_score` 函数：在 `--research-signal-mode` 初筛中所有信号都会买入，score 不参与容量排序；score 只能放到正式组合约束复测阶段验证
 - `s1_drop_pct`：S1 离场信号在 zhixing_b2 + 全市场 IS 期间从未触发，调它无影响（v1 EXP13）
 - `fly_trim_ratio`（部分减仓比例）：变化 0.5 → 0.3 对 sharpe 影响 < 0.01（v1 EXP12）
 - `patience_days` 单独调（2 → 4）：对 sharpe 影响 < 0.05（v1 EXP9）

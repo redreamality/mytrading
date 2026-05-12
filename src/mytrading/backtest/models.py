@@ -117,6 +117,7 @@ class BacktestConfig:
     enable_price_limits: bool = True  # False: 涨停照常买、跌停照常卖（不真实但可比）
     next_open_execution: bool = True  # False: T 日 close 成交（lookahead bias 回归）
     use_fixed_position_size: bool = True  # False: capital × pct（几何递减仓位）
+    research_signal_mode: bool = False  # True: 不限制持仓数，不因现金不足跳过信号
 
 
 @dataclass

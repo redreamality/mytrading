@@ -7,6 +7,7 @@ from datetime import date
 from typing import TYPE_CHECKING, Any
 
 import pandas as pd
+from mytrading.backtest.research_mode import can_cover_buy, has_position_capacity
 from mytrading.portfolio.lot_size import resolve_sell_shares
 
 if TYPE_CHECKING:
@@ -48,7 +49,7 @@ def execute_buy(
     """买入股票。Returns (是否成功, 更新后的 capital)"""
     from mytrading.backtest.models import Position as PositionCls
 
-    if len(positions) >= config.max_positions:
+    if not has_position_capacity(len(positions), 0, config):
         return False, capital
     if any(p.code == code for p in positions):
         return False, capital
@@ -68,7 +69,7 @@ def execute_buy(
     actual_cost = shares * buy_price
     commission = cost_calculator.calculate_buy_cost(actual_cost)
     total_cost = actual_cost + commission
-    if total_cost > capital:
+    if not can_cover_buy(total_cost, capital, config):
         return False, capital
 
     stop_loss = strategy.get_stop_loss() or config.default_stop_loss

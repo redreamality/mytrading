@@ -64,6 +64,8 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     bt.add_argument("--holding-days", type=int, default=5)
     bt.add_argument("--stop-loss", type=float, default=0, help="Stop loss %% (0 = disabled).")
     bt.add_argument("--take-profit", type=float, default=0, help="Take profit %% (0 = disabled).")
+    bt.add_argument("--research-signal-mode", action="store_true",
+                    help="Ignore position and cash limits for signal research.")
     bt.add_argument("--data-root", default="",
                      help=f"Market data root (default: env {DATA_ROOT_ENV} or ./data).")
 
@@ -148,6 +150,7 @@ def _run_backtest(args: argparse.Namespace) -> int:
         holding_days=int(args.holding_days),
         stop_loss=(float(args.stop_loss) if args.stop_loss > 0 else None),
         take_profit=(float(args.take_profit) if args.take_profit > 0 else None),
+        research_signal_mode=bool(args.research_signal_mode),
     )
     m = result.metrics
     print(f"\nBacktest complete: {result.strategy_name}")

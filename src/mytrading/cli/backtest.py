@@ -38,6 +38,7 @@ def run_backtest(
     holding_days: int = 5,
     stop_loss: float | None = None,
     take_profit: float | None = None,
+    research_signal_mode: bool = False,
     strategy_params: dict | None = None,
 ) -> BacktestResult:
     """
@@ -71,6 +72,8 @@ def run_backtest(
         止损比例
     take_profit : float | None
         止盈比例
+    research_signal_mode : bool
+        信号研究模式：不限制持仓数，不因现金不足跳过信号
     strategy_params : dict | None
         策略参数
 
@@ -99,6 +102,7 @@ def run_backtest(
         holding_days=holding_days,
         stop_loss=stop_loss,
         take_profit=take_profit,
+        research_signal_mode=research_signal_mode,
     )
 
     # 运行回测

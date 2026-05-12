@@ -15,6 +15,7 @@ import pandas as pd
 
 from mytrading.backtest.engine_trading import execute_buy, execute_sell
 from mytrading.backtest.exit_rules import ExitDecision
+from mytrading.backtest.research_mode import has_position_capacity
 from mytrading.backtest.signal_cache import filter_by_date
 
 if TYPE_CHECKING:
@@ -94,7 +95,7 @@ def execute_pending_buys(
     positions = trading_ctx.get("positions")
     price_col = "close" if use_close else "open"
     for code, decision_date in pending:
-        if len(positions) >= max_positions:
+        if not has_position_capacity(len(positions), 0, trading_ctx["config"]):
             break
         if any(p.code == code for p in positions):
             continue

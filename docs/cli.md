@@ -339,6 +339,7 @@ uv run python -m mytrading backtest [options]
 | `--holding-days` | 持仓天数 | 5 |
 | `--stop-loss` | 止损比例 | 0 (不止损) |
 | `--take-profit` | 止盈比例 | 0 (不止盈) |
+| `--research-signal-mode` | 信号研究模式：不限制持仓数，不因现金不足跳过信号 | 关闭 |
 | `--data-root` | 数据根目录 | ./data |
 
 ### 示例
@@ -373,6 +374,13 @@ uv run python -m mytrading backtest \
     --start 2024-01-01 \
     --end 2024-06-30 \
     --limit 50
+
+# 信号研究模式（自动优化优先使用）
+uv run python -m mytrading backtest \
+    --strategy bbi_kdj \
+    --start 2024-01-01 \
+    --end 2024-06-30 \
+    --research-signal-mode
 ```
 
 ### 输出
