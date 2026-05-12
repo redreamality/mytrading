@@ -103,6 +103,8 @@ def fetch_kline_akshare(*, code: str, start: str, end: str, adjust: str) -> pd.D
         "最低": "low",
         "收盘": "close",
         "成交量": "volume",
+        "成交额": "amount",
+        "换手率": "turnover_rate",
     }
     raw = raw.rename(columns=col_map)
     df = standardize_kline_df(raw)

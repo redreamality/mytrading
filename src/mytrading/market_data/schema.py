@@ -6,6 +6,7 @@ import pandas as pd
 
 
 KLINE_COLUMNS = ["date", "open", "high", "low", "close", "volume"]
+KLINE_OPTIONAL_COLUMNS = ["amount", "turnover_rate", "free_float_shares"]
 
 
 def standardize_kline_df(df: pd.DataFrame) -> pd.DataFrame:
@@ -31,6 +32,10 @@ def standardize_kline_df(df: pd.DataFrame) -> pd.DataFrame:
             raise ValueError(f"missing column: {c}")
         df[c] = pd.to_numeric(df[c], errors="coerce")
 
+    for c in KLINE_OPTIONAL_COLUMNS:
+        if c in df.columns:
+            df[c] = pd.to_numeric(df[c], errors="coerce")
+
     df = df.dropna(subset=["date", "close"]).copy()
     df = df.drop_duplicates(subset=["date"], keep="last").sort_values("date").reset_index(drop=True)
 
@@ -38,5 +43,5 @@ def standardize_kline_df(df: pd.DataFrame) -> pd.DataFrame:
     if not df.empty and not isinstance(df.loc[df.index[0], "date"], date):
         df["date"] = pd.to_datetime(df["date"], errors="coerce").dt.date
 
-    return df[KLINE_COLUMNS]
-
+    out_cols = KLINE_COLUMNS + [c for c in KLINE_OPTIONAL_COLUMNS if c in df.columns]
+    return df[out_cols]
