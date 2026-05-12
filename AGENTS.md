@@ -103,3 +103,5 @@
 - `Get-CimInstance Win32_Process` 在 Python/uv 进程较多时 10 秒可能超时；排查残留进程先用 `Get-Process` 快速筛查，必须看命令行时给 shell 命令更长 timeout。
 - `git rebase --show-current-patch` 不能和 `--stat` 组合使用；查看当前冲突补丁时直接运行 `git rebase --show-current-patch`，需要文件概览再单独跑 `git status --short`。
 - 新建或本地未推送分支可能没有 upstream；执行 `git rev-parse ... '@{u}'` 前先用 `git status --short --branch` 或 `git branch -vv` 确认，上游缺失时直接 `git push -u origin HEAD`。
+- `gh pr merge --delete-branch` 可能已完成远端合并与远端分支删除，但本地同步因临时代理报 `Failed to connect to localhost port <port>` 或 `not possible to fast-forward`；遇到时先用 `gh pr view <id> --json state,mergedAt,mergeCommit` 确认 PR 状态，不要重复 merge。
+- 直接推送 `main` 若报 `! [rejected] main -> main (fetch first)`，说明远端已有本地没有的新提交；不要 force push，先 `git fetch origin` 再 `git rebase origin/main`，若 `AGENTS.md` 冲突则保留双方新增避坑条目后继续。
