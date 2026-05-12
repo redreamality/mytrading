@@ -22,13 +22,14 @@ v1 跑了 15 轮实验只产出 1 个 keep，复盘后定位了 9 个流程问�
 
 由 LLM 与人类合作完成：
 
-1. **选目标策略**：从 `bbi_kdj`/`peak_kdj`/`bbi_short_long`/`breakout_volume`/`big_bullish`/`super_b1`/`inst_accumulation`/`zhixing_b2`/`zhixing_b2_parallel`(若已注册)/`zhixing_b3_basic`/`zhixing_pull_ticket`/`zhixing_brick_turn` 任选一个。
+1. **选目标策略/因子方向**：从 `bbi_kdj`/`peak_kdj`/`bbi_short_long`/`breakout_volume`/`big_bullish`/`super_b1`/`inst_accumulation`/`zhixing_b2`/`zhixing_b2_parallel`(若已注册)/`zhixing_b3_basic`/`zhixing_pull_ticket`/`zhixing_brick_turn` 任选一个；也可以从 `C:\Users\Remy\sensedeal\code\projects\personal\【investment\quant-notes\wiki` 的 `因子-*`、`策略-*` 页面选择一个可日线量化的公共因子方向。
 2. **约定 run tag**：基于日期（如 `may7-zhixingb2`）。分支 `autoresearch/<tag>` 必须不存在。
 3. **建分支**：`git checkout -b autoresearch/<tag>` 自当前 main。
 4. **必读文件**：
    - `CLAUDE.md` — 项目硬约束（200/400 行、SRP、中文）。
    - `docs/strategies.md` — 策略说明。
    - `docs/domain/战法笔记/` 中目标策略对应战法笔记。
+   - 若做 wiki 因子挖掘，先读 `quant-notes/wiki/索引.md` 和目标 `因子-*` / `策略-*` 页面。
    - 目标策略源码 + 它依赖的因子源码。
    - **本文件 §11 lessons-learned**（避免重复试错）。
 5. **数据就绪**：`uv run python -m mytrading data sync --daily` 至少完成过一次。
@@ -40,6 +41,8 @@ v1 跑了 15 轮实验只产出 1 个 keep，复盘后定位了 9 个流程问�
 主指标：**sharpe_ratio**，副指标：**total_return**，约束：**max_drawdown ≤ baseline 1.5×**。
 
 自动优化阶段必须先使用 `--research-signal-mode`：放开持仓数量限制，并允许现金为负，避免 `max_positions=5` 把大部分信号截断。这个阶段只判断“信号本身 + 持仓/退出逻辑”是否有效；候选保留后，再用正式组合约束复测容量、排序和资金效率。
+
+允许交易次数明显低于 baseline，前提是 Sharpe、回撤和跨窗口一致性更好；不要只因为交易次数下降就否决一个因子。但若 Dev1+Dev2 总交易过低，必须在 TSV/反思里标注统计意义不足，不可直接当作已验证 keep。
 
 不再用单段 IS+OOS。改为 **3 段 walk-forward**，决策基于跨段中位数与一致性。
 
@@ -105,7 +108,7 @@ grep -E "Sharpe Ratio|Total Return|Max Drawdown|Total Trades|Win Rate" run_dev1.
 - `sharpe_min < baseline.sharpe_min - 0.15`
 - `sharpe_med < baseline.sharpe_med - 0.10`
 - `dd_max > baseline.dd_max × 1.5`
-- `total_trades < 50`（信号过少，无统计意义）
+- `total_trades < 20` 且没有明显高 Sharpe/低回撤优势（信号过少，无统计意义）
 - holdout 退化超阈值
 
 ## 5. TSV 格式（11 列）
@@ -135,6 +138,13 @@ commit  sharpe_med  sharpe_min  return_med  dd_max  pf_med  win_rate_med  trades
 
 其它策略类比。**只能改本轮选定策略涉及的文件**。
 
+### Wiki 因子挖掘补充
+
+- 新因子必须先落在 `src/mytrading/factors/`，形成可复用 snapshot/builder，并补 focused 单元测试。
+- 因子验证通过后，再新增或调整 `src/mytrading/strategies/` 下的策略组合候选；不要把跨层逻辑塞进因子。
+- 每实现一个独立因子或策略组合就单独 commit。策略回测不理想时，公共因子可以保留；未验证通过的策略默认保持 `configs/strategies.json` 中 `enabled=false`。
+- 修改策略行为、卖出信号或预计算路径时，必须加对应测试；`tests/**` 允许做与本轮实现直接相关的 focused 测试修改。
+
 ### 黑名单（不能改）
 
 - `src/mytrading/backtest/engine*.py` / `metrics.py` / `daily_recorder.py` 等回测核心 — 评估 ground truth
@@ -162,7 +172,7 @@ commit  sharpe_med  sharpe_min  return_med  dd_max  pf_med  win_rate_med  trades
 LOOP FOREVER:
 
 1. 看 git 状态。
-2. 在白名单文件里改一个有想法的实验。**先查 §11 lessons-learned，不要重复已知无效改动。**
+2. 在白名单文件里改一个有想法的实验。**先查 §11 lessons-learned，不要重复已知无效改动。** Wiki 因子方向优先遵循“公共因子 → 策略组合 → 回测”的顺序，而不是只改参数。
 3. `uv run pytest -q` —— 必须全绿。
 4. `git commit -am "<short description>"`。
 5. 跑 Dev1 + Dev2（约 12-15 分钟）：
