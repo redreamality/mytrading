@@ -135,6 +135,11 @@
     "description": "知行B2跃跃欲试 + 双30 + 活跃市值",
     "params": {}
   },
+  "zhixing_b2_quality_suite": {
+    "enabled": false,
+    "description": "知行B2质量组合：跃跃欲试双30或灾后重建",
+    "params": {}
+  },
   "zhixing_b3_basic": {
     "enabled": false,
     "description": "知行B3基础版：大阳到场 + 缩量承接",

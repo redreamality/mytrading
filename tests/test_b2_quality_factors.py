@@ -10,6 +10,7 @@ from mytrading.strategies import (
     ZhixingB2EagerActiveMarketStrategy,
     ZhixingB2EagerDouble30ActiveStrategy,
     ZhixingB2EagerDouble30Strategy,
+    ZhixingB2QualitySuiteStrategy,
     get_strategy,
 )
 
@@ -67,6 +68,21 @@ def test_b2_quality_strategies_are_registered_and_precomputed() -> None:
     assert combo.precompute_signals({"hit": df}, [previous, day]) == {"hit": [day]}
 
 
+def test_b2_quality_suite_accepts_eager_double30_or_disaster_rebuild() -> None:
+    eager = _with_turnover(_make_eager_move_frame(), turnover=3.0)
+    disaster = _with_turnover(_make_disaster_rebuild_frame(), turnover=3.0)
+    eager_day = eager["date"].iloc[-1].date()
+    disaster_day = disaster["date"].iloc[-1].date()
+    strategy = get_strategy("zhixing_b2_quality_suite")
+
+    assert isinstance(strategy, ZhixingB2QualitySuiteStrategy)
+    strategy.require_red_layer_uptrend = False
+    assert strategy.precompute_signals(
+        {"eager": eager, "disaster": disaster},
+        [eager_day, disaster_day],
+    ) == {"eager": [eager_day], "disaster": [disaster_day]}
+
+
 def _with_turnover(df: pd.DataFrame, *, turnover: float, amount: float = 1000.0) -> pd.DataFrame:
     out = df.copy()
     out["turnover_rate"] = turnover
@@ -92,7 +108,25 @@ def _make_eager_move_frame() -> pd.DataFrame:
     return _frame_from_closes(closes, platform_start=len(closes) - 31)
 
 
-def _frame_from_closes(closes: list[float], *, platform_start: int) -> pd.DataFrame:
+def _make_disaster_rebuild_frame() -> pd.DataFrame:
+    closes: list[float] = []
+    price = 10.0
+    for _ in range(125):
+        price *= 1.002
+        closes.append(round(price, 4))
+    closes.append(round(closes[-1] * 1.055, 4))
+    for mult in [0.985, 0.982, 0.98, 0.988, 0.992, 0.996, 1.0, 1.005]:
+        closes.append(round(closes[-1] * mult, 4))
+    closes.append(round(closes[-1] * 1.045, 4))
+    return _frame_from_closes(closes, first_bull_idx=125)
+
+
+def _frame_from_closes(
+    closes: list[float],
+    *,
+    platform_start: int | None = None,
+    first_bull_idx: int | None = None,
+) -> pd.DataFrame:
     dates = pd.date_range("2024-01-01", periods=len(closes), freq="D")
     opens = [round(value * 0.999, 4) for value in closes]
     highs = [round(value * 1.004, 4) for value in closes]
@@ -102,9 +136,18 @@ def _frame_from_closes(closes: list[float], *, platform_start: int) -> pd.DataFr
     opens[today] = round(closes[today - 1] * 1.001, 4)
     highs[today] = round(closes[today] * 1.005, 4)
     lows[today] = round(opens[today] - 0.04, 4)
-    volumes[today] = 18_000.0
-    for idx in range(platform_start, today):
-        volumes[idx] = 13_000.0 if closes[idx] >= opens[idx] else 7_000.0
+    signal_indices = [today] if first_bull_idx is None else [first_bull_idx, today]
+    for idx in signal_indices:
+        opens[idx] = round(closes[idx - 1] * 1.001, 4)
+        highs[idx] = round(closes[idx] * 1.005, 4)
+        lows[idx] = round(opens[idx] - 0.04, 4)
+        volumes[idx] = 18_000.0
+    if first_bull_idx is not None:
+        for idx in range(first_bull_idx + 1, today):
+            volumes[idx] = 7_000.0
+    if platform_start is not None:
+        for idx in range(platform_start, today):
+            volumes[idx] = 13_000.0 if closes[idx] >= opens[idx] else 7_000.0
     return pd.DataFrame(
         {"date": dates, "open": opens, "high": highs, "low": lows, "close": closes, "volume": volumes}
     )

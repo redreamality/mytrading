@@ -17,6 +17,7 @@ def test_b2_quality_research_strategies_are_configured_disabled() -> None:
         "zhixing_b2_eager_double30",
         "zhixing_b2_eager_active_market",
         "zhixing_b2_eager_double30_active",
+        "zhixing_b2_quality_suite",
     }
 
     assert names <= set(config)
