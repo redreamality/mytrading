@@ -33,6 +33,11 @@ from mytrading.strategies.zhixing_b2_structure_strategies import (
     ZhixingB2DisasterRebuildStrategy,
     ZhixingB2EagerMoveStrategy,
 )
+from mytrading.strategies.zhixing_b2_quality_strategies import (
+    ZhixingB2EagerActiveMarketStrategy,
+    ZhixingB2EagerDouble30ActiveStrategy,
+    ZhixingB2EagerDouble30Strategy,
+)
 from mytrading.strategies.zhixing_brick_turn import ZhixingBrickTurnStrategy
 from mytrading.strategies.zhixing_key_k import ZhixingB2KeyKStrategy, ZhixingKeyKBreakoutStrategy
 
@@ -57,6 +62,9 @@ __all__ = [
     "ZhixingB2Strategy",
     "ZhixingB2DisasterRebuildStrategy",
     "ZhixingB2EagerMoveStrategy",
+    "ZhixingB2EagerActiveMarketStrategy",
+    "ZhixingB2EagerDouble30ActiveStrategy",
+    "ZhixingB2EagerDouble30Strategy",
     "ZhixingB2ThreeQuarterExitStrategy",
     "ZhixingB3BasicStrategy",
     "ZhixingPullTicketStrategy",
