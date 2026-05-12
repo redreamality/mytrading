@@ -96,3 +96,4 @@
 - 新 B2/知行策略变体做全市场回测前先确认有等价 `precompute_signals`；无预计算会走逐日全市场慢路径，15 分钟可能仍跑不完并留下 `python.exe` 子进程，超时后用 `Get-CimInstance Win32_Process -Filter "name = 'python.exe'"` 核对命令行，只清理本次回测对应 PID。
 - PowerShell 里 `rg -n "a|b|含\"引号" file` 这类混合双引号和转义容易触发解析错误；复杂 pattern 优先用单引号包裹（如 `rg -n 'a|b|已知' file`），或拆成多个简单 `rg` 命令。
 - PowerShell 里不要把 `foreach (...) { ... }` 语句块直接接管道；这会被解析成空管道元素。需要管道处理时用 `$items | ForEach-Object { ... } | Sort-Object`，或先把 `foreach` 结果赋给变量再管道。
+- 用 `data enrich-kline` 补成交额/换手率时，Eastmoney/akshare 可能返回 `RemoteDisconnected`；不要让单票失败中断全量任务，优先小批量、低并发（`--workers 1` 或 `2`，配合 `--offset/--limit`）重试，并检查 `failed` 数与样本 CSV。

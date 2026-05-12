@@ -16,6 +16,7 @@ def add_enrich_kline_args(data_sub: argparse._SubParsersAction) -> None:
     parser.add_argument("--workers", type=int, default=3, help="Concurrency for per-stock enrichment.")
     parser.add_argument("--force", action="store_true", help="Overwrite existing optional fields.")
     parser.add_argument("--codes", default="", help="Comma-separated stock codes; default is all cached daily CSVs.")
+    parser.add_argument("--offset", type=int, default=0, help="Skip this many codes before applying --limit.")
     parser.add_argument("--limit", type=int, default=0, help="Limit number of codes to enrich (0 = no limit).")
     parser.add_argument(
         "--data-root",
@@ -33,6 +34,8 @@ def run_enrich_kline(args: argparse.Namespace) -> int:
         codes = [code.strip() for code in args.codes.split(",") if code.strip()]
     else:
         codes = list_existing_kline_codes(paths, adjust=args.adjust)
+    if args.offset and int(args.offset) > 0:
+        codes = codes[int(args.offset):]
     if args.limit and int(args.limit) > 0:
         codes = codes[: int(args.limit)]
 

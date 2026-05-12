@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
+import time
 
 import pandas as pd
 
@@ -52,7 +53,7 @@ def load_free_float_reports(paths: MarketDataPaths) -> pd.DataFrame:
             {
                 "code": df["code"].astype(str).str.zfill(6),
                 "report_date": report_date,
-                "free_float_shares": pd.to_numeric(df["float_a_shares"], errors="coerce") * 10000,
+                "free_float_shares": pd.to_numeric(df["float_a_shares"], errors="coerce"),
             }
         )
         frames.append(part.dropna(subset=["free_float_shares"]))
@@ -87,23 +88,25 @@ def enrich_one_kline(
         raise ValueError("start must be <= end")
 
     market_updates = 0
+    market_error = ""
     if _needs_market_fields(base, start_d, end_d, force):
-        fresh = fetch_kline_akshare(
-            code=code,
-            start=to_yyyymmdd(start_d),
-            end=to_yyyymmdd(end_d),
-            adjust=adjust,
+        fresh, market_error = _fetch_market_fields(
+            code=code, start=to_yyyymmdd(start_d), end=to_yyyymmdd(end_d), adjust=adjust,
         )
         base, market_updates = _merge_market_fields(base, fresh, force)
 
     reports = free_float_reports if free_float_reports is not None else load_free_float_reports(paths)
     base, float_updates = _merge_free_float(base, reports, code, force)
     if market_updates == 0 and float_updates == 0:
+        if market_error:
+            return EnrichKlineResult(code, False, False, market_error, rows=len(base))
         return EnrichKlineResult(code, True, False, "already enriched", rows=len(base))
 
     write_kline_csv(path, standardize_kline_df(base))
+    ok = not market_error
+    reason = "updated" if ok else f"updated partially; {market_error}"
     return EnrichKlineResult(
-        code, True, True, "updated", len(base), market_updates, float_updates,
+        code, ok, True, reason, len(base), market_updates, float_updates,
     )
 
 
@@ -125,7 +128,11 @@ def enrich_kline_batch(
     kwargs = dict(paths=paths, adjust=adjust, start=start, end=end, force=force, free_float_reports=reports)
     results: list[EnrichKlineResult] = []
     if int(workers or 1) <= 1 or len(clean_codes) <= 1:
-        results = [enrich_one_kline(code=code, **kwargs) for code in clean_codes]
+        for code in clean_codes:
+            try:
+                results.append(enrich_one_kline(code=code, **kwargs))
+            except Exception as exc:
+                results.append(EnrichKlineResult(code, False, False, str(exc)))
     else:
         with ThreadPoolExecutor(max_workers=max(1, int(workers))) as executor:
             futures = {executor.submit(enrich_one_kline, code=code, **kwargs): code for code in clean_codes}
@@ -136,6 +143,18 @@ def enrich_kline_batch(
                     results.append(EnrichKlineResult(futures[future], False, False, str(exc)))
     failed = sorted({result.code for result in results if not result.ok})
     return results, failed
+
+
+def _fetch_market_fields(*, code: str, start: str, end: str, adjust: str) -> tuple[pd.DataFrame, str]:
+    last_error = ""
+    for attempt in range(1, 4):
+        try:
+            return fetch_kline_akshare(code=code, start=start, end=end, adjust=adjust), ""
+        except Exception as exc:
+            last_error = f"market fetch failed: {type(exc).__name__}: {exc}"
+            if attempt < 3:
+                time.sleep(0.8 * attempt)
+    return pd.DataFrame(), last_error
 
 
 def _needs_market_fields(base: pd.DataFrame, start_d, end_d, force: bool) -> bool:
