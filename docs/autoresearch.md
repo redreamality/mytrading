@@ -22,13 +22,14 @@ v1 跑了 15 轮实验只产出 1 个 keep，复盘后定位了 9 个流程问�
 
 由 LLM 与人类合作完成：
 
-1. **选目标策略**：从 `bbi_kdj`/`peak_kdj`/`bbi_short_long`/`breakout_volume`/`big_bullish`/`super_b1`/`inst_accumulation`/`zhixing_b2`/`zhixing_b2_parallel`(若已注册)/`zhixing_b3_basic`/`zhixing_pull_ticket`/`zhixing_brick_turn` 任选一个。
+1. **选目标策略/因子方向**：从 `bbi_kdj`/`peak_kdj`/`bbi_short_long`/`breakout_volume`/`big_bullish`/`super_b1`/`inst_accumulation`/`zhixing_b2`/`zhixing_b2_parallel`(若已注册)/`zhixing_b3_basic`/`zhixing_pull_ticket`/`zhixing_brick_turn` 任选一个；也可以从 `C:\Users\Remy\sensedeal\code\projects\personal\【investment\quant-notes\wiki` 的 `因子-*`、`策略-*` 页面选择一个可日线量化的公共因子方向。
 2. **约定 run tag**：基于日期（如 `may7-zhixingb2`）。分支 `autoresearch/<tag>` 必须不存在。
 3. **建分支**：`git checkout -b autoresearch/<tag>` 自当前 main。
 4. **必读文件**：
    - `CLAUDE.md` — 项目硬约束（200/400 行、SRP、中文）。
    - `docs/strategies.md` — 策略说明。
    - `docs/domain/战法笔记/` 中目标策略对应战法笔记。
+   - 若做 wiki 因子挖掘，先读 `quant-notes/wiki/索引.md` 和目标 `因子-*` / `策略-*` 页面。
    - 目标策略源码 + 它依赖的因子源码。
    - **本文件 §11 lessons-learned**（避免重复试错）。
 5. **数据就绪**：`uv run python -m mytrading data sync --daily` 至少完成过一次。
@@ -40,6 +41,8 @@ v1 跑了 15 轮实验只产出 1 个 keep，复盘后定位了 9 个流程问�
 主指标：**sharpe_ratio**，副指标：**total_return**，约束：**max_drawdown ≤ baseline 1.5×**。
 
 自动优化阶段必须先使用 `--research-signal-mode`：放开持仓数量限制，并允许现金为负，避免 `max_positions=5` 把大部分信号截断。这个阶段只判断“信号本身 + 持仓/退出逻辑”是否有效；候选保留后，再用正式组合约束复测容量、排序和资金效率。
+
+允许交易次数明显低于 baseline，前提是 Sharpe、回撤和跨窗口一致性更好；不要只因为交易次数下降就否决一个因子。但若 Dev1+Dev2 总交易过低，必须在 TSV/反思里标注统计意义不足，不可直接当作已验证 keep。
 
 不再用单段 IS+OOS。改为 **3 段 walk-forward**，决策基于跨段中位数与一致性。
 
@@ -105,7 +108,7 @@ grep -E "Sharpe Ratio|Total Return|Max Drawdown|Total Trades|Win Rate" run_dev1.
 - `sharpe_min < baseline.sharpe_min - 0.15`
 - `sharpe_med < baseline.sharpe_med - 0.10`
 - `dd_max > baseline.dd_max × 1.5`
-- `total_trades < 50`（信号过少，无统计意义）
+- `total_trades < 20` 且没有明显高 Sharpe/低回撤优势（信号过少，无统计意义）
 - holdout 退化超阈值
 
 ## 5. TSV 格式（11 列）
@@ -135,6 +138,13 @@ commit  sharpe_med  sharpe_min  return_med  dd_max  pf_med  win_rate_med  trades
 
 其它策略类比。**只能改本轮选定策略涉及的文件**。
 
+### Wiki 因子挖掘补充
+
+- 新因子必须先落在 `src/mytrading/factors/`，形成可复用 snapshot/builder，并补 focused 单元测试。
+- 因子验证通过后，再新增或调整 `src/mytrading/strategies/` 下的策略组合候选；不要把跨层逻辑塞进因子。
+- 每实现一个独立因子或策略组合就单独 commit。策略回测不理想时，公共因子可以保留；未验证通过的策略默认保持 `configs/strategies.json` 中 `enabled=false`。
+- 修改策略行为、卖出信号或预计算路径时，必须加对应测试；`tests/**` 允许做与本轮实现直接相关的 focused 测试修改。
+
 ### 黑名单（不能改）
 
 - `src/mytrading/backtest/engine*.py` / `metrics.py` / `daily_recorder.py` 等回测核心 — 评估 ground truth
@@ -162,7 +172,7 @@ commit  sharpe_med  sharpe_min  return_med  dd_max  pf_med  win_rate_med  trades
 LOOP FOREVER:
 
 1. 看 git 状态。
-2. 在白名单文件里改一个有想法的实验。**先查 §11 lessons-learned，不要重复已知无效改动。**
+2. 在白名单文件里改一个有想法的实验。**先查 §11 lessons-learned，不要重复已知无效改动。** Wiki 因子方向优先遵循“公共因子 → 策略组合 → 回测”的顺序，而不是只改参数。
 3. `uv run pytest -q` —— 必须全绿。
 4. `git commit -am "<short description>"`。
 5. 跑 Dev1 + Dev2（约 12-15 分钟）：
@@ -243,14 +253,19 @@ LOOP FOREVER:
   - 8%/5% 是 v1 EXP10 找到的甜蜜点（IS sharpe -0.82 → -0.52, OOS 0.94 → 0.85）
   - 10%/6% 太宽（return -40%）
 - `big_bullish` 候选排序是真实有效杠杆：保留原长阳放量入口，但 `get_signal_score` 复用公共暴力 K 因子，加入当日暴力 K 强度 + “底部暴力 K 后缩量回调、不破低点、无放量长阴”的二次确认加分后，Dev1/Dev2/Holdout sharpe `-0.45/0.35/0.54`，相对 baseline `-2.53/1.28/-1.37`，Dev 中位数 `-0.62 → -0.05` 且 Holdout 转正。
+- `zhixing_b2_eager_move`（横盘平台 + 红肥绿瘦 + B2确认）是当前 wiki 因子挖掘里最稳定的 B2 子图形：Dev1 `-0.01`、Dev2 `1.09`、Holdout `1.11`，回撤分别约 `10.93%/10.61%/5.38%`，交易数 `105/115/155`，优先继续围绕该子图形做择时/仓位优化。
+- `zhixing_b2_eager_double30`（B2 预动 + 双 30 建仓波质量）是当前数据 ready 的 wiki 公共因子组合里最值得 keep 的变体：Dev1/Dev2/Holdout Sharpe `0.42/1.10/1.70`，收益 `4.69%/11.59%/15.44%`，回撤 `4.76%/7.40%/6.02%`，交易数 `67/52/96`。相比 `zhixing_b2_eager_move`，三段回撤都更低，Holdout Sharpe 提升明显；后续优先围绕它做红色层择时和仓位组合。
 
 ### 已知"看似改进实则过拟合"模式
 
 - 任何"加严入场过滤"（min_volume_ratio↑、max_j_value↓、close>white_line 等）在 zhixing_b2 上都是 IS 改善 + OOS collapse。原因：2024 震荡市 vs 2025 单边牛市，被砍掉的"弱信号"在 OOS 是赚钱的。**触发即视为高概率过拟合，跑 holdout 验证前先怀疑。**
 - `zhixing_b2_parallel` 纯平行重炮形态在全市场多窗口不稳：`max_positions=5` 时 2024 Dev1 sharpe -4.93、Dev2 -0.66；按 B2 精选原则改 `max_positions=1` 后 Dev2/Holdout 转正（0.63/0.76），但 Dev1 仍 -2.77，2022/2023/2026 也为负。**没有红色层市场择时前，不要把平行重炮作为可用策略 keep。**
 - B2"灾后重建"原型（放量 B2 前 5 日缩量回踩黄线）在 `max_positions=1` 下 Dev2 有效（sharpe 0.93），但 Dev1 -1.92、Holdout -2.67。**黄线回踩过滤单独不足以解决市场环境错配，继续做前必须先补红色层择时。**
+- B2"灾后重建"OHLCV 结构版（首波放量 + 缩量回踩黄线 + B2再确认，`max_positions=5`）：Dev1 `-4.32`、Dev2 `0.61`、Holdout `-0.18`；相对普通 B2 有改善但跨窗口不稳。**不要单独 keep，可作为子因子继续叠加市场择时或更严格平台质量。**
 - B2 上影线实验（`max_positions=1`，Dev1/Dev2/Holdout，全市场）：全局放宽到 4% 让 holdout 变好（-0.06→0.22）但 Dev 更差（sharpe_med -2.03→-2.28）；仅特殊形态放宽到 4% 同样不改善；特殊形态放宽到 5% 改善 Dev（sharpe_med -1.06）但 holdout collapse（-1.22）。**不要直接放宽 B2 上影线；若要覆盖教学案例，应拆成更精确的子形态并单独过 walk-forward。**
 - `big_bullish` 把“底部暴力 K 后缩量回调/不破位”做成硬过滤会显著降低交易数或损害 Holdout：loose/strict/no-bottom 过滤变体 Dev 交易数 45/15/49，低于 50；key-low-only Dev 中位 sharpe `-0.24` 但 Holdout `-2.06`。**该实践更适合作为拥挤候选排序加分，不适合直接砍信号。**
+- `zhixing_b2_eager_active_market`（B2 预动 + 全市场成交额活跃）跨窗口不稳：Dev1/Dev2/Holdout Sharpe `-0.39/1.23/0.89`，Dev1 与 Holdout 都弱于双 30。全市场成交额状态可以保留为红色层候选，但不要单独替代双 30。
+- `zhixing_b2_eager_double30_active` 回撤最低但过滤过重：Dev1/Dev2/Holdout Sharpe `-0.11/0.85/1.66`，回撤 `4.90%/2.61%/3.79%`，交易数 `43/23/62`。它适合做防守型候选，不作为当前主 keep；继续优化时不要只追求低交易数，先保证 Dev1 不塌。
 
 ### 已知关键基础设施（不要随便关）
 

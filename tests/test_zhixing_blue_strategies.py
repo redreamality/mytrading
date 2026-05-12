@@ -52,6 +52,21 @@ def test_b2_parallel_precompute_matches_red_layer_gate() -> None:
     assert signals == {"good": [day]}
 
 
+def test_b2_precompute_matches_red_layer_gate() -> None:
+    good = _make_b2_parallel_frame()
+    day = good["date"].iloc[-1].date()
+    strategy = ZhixingB2Strategy()
+    signals = strategy.precompute_signals(
+        {
+            "good": good,
+            "blocked": _make_b2_parallel_downtrend_frame(),
+        },
+        [day],
+    )
+
+    assert signals == {"good": [day]}
+
+
 def _passed_parallel_snapshot() -> SimpleNamespace:
     return SimpleNamespace(
         passed=True,

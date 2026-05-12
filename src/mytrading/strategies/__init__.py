@@ -28,7 +28,18 @@ from mytrading.strategies.zhixing_blue_factor_strategies import (
     ZhixingB3BasicStrategy,
     ZhixingPullTicketStrategy,
 )
+from mytrading.strategies.zhixing_b2_three_quarter_exit import ZhixingB2ThreeQuarterExitStrategy
+from mytrading.strategies.zhixing_b2_structure_strategies import (
+    ZhixingB2DisasterRebuildStrategy,
+    ZhixingB2EagerMoveStrategy,
+)
+from mytrading.strategies.zhixing_b2_quality_strategies import (
+    ZhixingB2EagerActiveMarketStrategy,
+    ZhixingB2EagerDouble30ActiveStrategy,
+    ZhixingB2EagerDouble30Strategy,
+)
 from mytrading.strategies.zhixing_brick_turn import ZhixingBrickTurnStrategy
+from mytrading.strategies.zhixing_key_k import ZhixingB2KeyKStrategy, ZhixingKeyKBreakoutStrategy
 
 __all__ = [
     # Base
@@ -49,7 +60,15 @@ __all__ = [
     "InstAccumulationStrategy",
     "ZhixingB2ParallelStrategy",
     "ZhixingB2Strategy",
+    "ZhixingB2DisasterRebuildStrategy",
+    "ZhixingB2EagerMoveStrategy",
+    "ZhixingB2EagerActiveMarketStrategy",
+    "ZhixingB2EagerDouble30ActiveStrategy",
+    "ZhixingB2EagerDouble30Strategy",
+    "ZhixingB2ThreeQuarterExitStrategy",
     "ZhixingB3BasicStrategy",
     "ZhixingPullTicketStrategy",
     "ZhixingBrickTurnStrategy",
+    "ZhixingB2KeyKStrategy",
+    "ZhixingKeyKBreakoutStrategy",
 ]

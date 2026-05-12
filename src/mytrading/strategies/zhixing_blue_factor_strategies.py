@@ -17,6 +17,7 @@ from mytrading.factors import (
 from mytrading.strategies.base import StrategyBase
 from mytrading.strategies.base_methods import base_get_entry_context
 from mytrading.strategies.registry import register
+from mytrading.strategies.zhixing_b2_precompute import precompute_b2_confirmation_signals
 from mytrading.strategies.zhixing_b2_parallel_precompute import precompute_b2_parallel_signals
 
 
@@ -97,6 +98,17 @@ class ZhixingB2Strategy(BlueFactorStrategyBase):
 
     def _build_snapshot(self, hist: pd.DataFrame):
         return build_b2_confirmation_snapshot(hist)
+
+    def precompute_signals(
+        self,
+        data: dict[str, pd.DataFrame],
+        trading_days: list[date],
+    ) -> dict[str, list[date]] | None:
+        return precompute_b2_confirmation_signals(
+            data,
+            trading_days,
+            require_red_layer_uptrend=self.require_red_layer_uptrend,
+        )
 
     def _score_snapshot(self, snapshot) -> float:
         return snapshot.pct_change * 100 + snapshot.volume_ratio * 5 + max(0.0, 55 - snapshot.j_value)

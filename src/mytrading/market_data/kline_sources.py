@@ -86,13 +86,19 @@ def fetch_kline_akshare(*, code: str, start: str, end: str, adjust: str) -> pd.D
 
     import akshare as ak
 
-    raw = ak.stock_zh_a_hist(
-        symbol=code,
-        period="daily",
-        start_date=start,
-        end_date=end,
-        adjust=ak_adjust,
-    )
+    try:
+        raw = ak.stock_zh_a_hist(
+            symbol=code,
+            period="daily",
+            start_date=start,
+            end_date=end,
+            adjust=ak_adjust,
+        )
+    except Exception:
+        try:
+            return fetch_kline_eastmoney(code=code, start=start, end=end, adjust=adjust)
+        except Exception:
+            return fetch_kline_sina_daily(code=code, start=start, end=end, adjust=adjust)
     if raw is None or len(raw) == 0:
         return pd.DataFrame()
 
@@ -103,7 +109,84 @@ def fetch_kline_akshare(*, code: str, start: str, end: str, adjust: str) -> pd.D
         "最低": "low",
         "收盘": "close",
         "成交量": "volume",
+        "成交额": "amount",
+        "换手率": "turnover_rate",
     }
     raw = raw.rename(columns=col_map)
     df = standardize_kline_df(raw)
     return df
+
+
+def fetch_kline_eastmoney(*, code: str, start: str, end: str, adjust: str) -> pd.DataFrame:
+    code = normalize_cn_equity_code(code)
+    adjust = normalize_adjust(adjust)
+    secid = f"{1 if code.startswith(('5', '6', '9')) else 0}.{code}"
+    fqt = {"none": "0", "qfq": "1", "hfq": "2"}[adjust]
+
+    import requests
+
+    response = requests.get(
+        "https://push2his.eastmoney.com/api/qt/stock/kline/get",
+        params={
+            "secid": secid,
+            "ut": "fa5fd1943c7b386f172d6893dbfba10b",
+            "fields1": "f1,f2,f3,f4,f5,f6",
+            "fields2": "f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61",
+            "klt": "101",
+            "fqt": fqt,
+            "beg": start,
+            "end": end,
+        },
+        headers={
+            "User-Agent": "Mozilla/5.0",
+            "Referer": "https://quote.eastmoney.com/",
+        },
+        timeout=20,
+    )
+    response.raise_for_status()
+    payload = response.json().get("data") or {}
+    rows = []
+    for item in payload.get("klines") or []:
+        parts = str(item).split(",")
+        if len(parts) < 11:
+            continue
+        rows.append(
+            {
+                "date": parts[0],
+                "open": parts[1],
+                "close": parts[2],
+                "high": parts[3],
+                "low": parts[4],
+                "volume": parts[5],
+                "amount": parts[6],
+                "turnover_rate": parts[10],
+            }
+        )
+    if not rows:
+        return pd.DataFrame()
+    return standardize_kline_df(pd.DataFrame(rows))
+
+
+def fetch_kline_sina_daily(*, code: str, start: str, end: str, adjust: str) -> pd.DataFrame:
+    code = normalize_cn_equity_code(code)
+    adjust = normalize_adjust(adjust)
+    market = "sh" if code.startswith(("5", "6", "9")) else "sz"
+    ak_adjust = "" if adjust == "none" else adjust
+
+    import akshare as ak
+
+    raw = ak.stock_zh_a_daily(
+        symbol=f"{market}{code}",
+        start_date=start,
+        end_date=end,
+        adjust=ak_adjust,
+    )
+    if raw is None or len(raw) == 0:
+        return pd.DataFrame()
+
+    raw = raw.rename(columns={"turnover": "turnover_rate"})
+    if "volume" in raw.columns:
+        raw["volume"] = pd.to_numeric(raw["volume"], errors="coerce") / 100
+    if "turnover_rate" in raw.columns:
+        raw["turnover_rate"] = pd.to_numeric(raw["turnover_rate"], errors="coerce") * 100
+    return standardize_kline_df(raw)

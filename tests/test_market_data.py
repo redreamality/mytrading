@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import os
+import sys
+import types
 from pathlib import Path
 
 import pandas as pd
@@ -35,6 +37,174 @@ def test_standardize_kline_df_sorts_and_dedupes() -> None:
     # keep last duplicate
     assert float(df.iloc[0]["close"]) == 9.0
     assert "volume" in df.columns
+
+
+def test_standardize_kline_df_preserves_optional_fields() -> None:
+    raw = pd.DataFrame(
+        {
+            "date": ["2020-01-01"],
+            "open": [1],
+            "high": [1],
+            "low": [1],
+            "close": [1],
+            "volume": [10],
+            "amount": ["12345.6"],
+            "turnover_rate": ["1.23"],
+            "free_float_shares": ["1000000"],
+        }
+    )
+    df = standardize_kline_df(raw)
+    assert df.columns.tolist() == [
+        "date",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume",
+        "amount",
+        "turnover_rate",
+        "free_float_shares",
+    ]
+    assert float(df.iloc[0]["amount"]) == 12345.6
+
+
+def test_fetch_kline_akshare_maps_amount_and_turnover(monkeypatch) -> None:
+    from mytrading.market_data.kline_sources import fetch_kline_akshare
+
+    def fake_hist(**_: object) -> pd.DataFrame:
+        return pd.DataFrame(
+            {
+                "日期": ["2020-01-01"],
+                "开盘": [1],
+                "最高": [2],
+                "最低": [1],
+                "收盘": [2],
+                "成交量": [10],
+                "成交额": [12345.6],
+                "换手率": [1.23],
+            }
+        )
+
+    monkeypatch.setitem(sys.modules, "akshare", types.SimpleNamespace(stock_zh_a_hist=fake_hist))
+    df = fetch_kline_akshare(code="1", start="20200101", end="20200101", adjust="qfq")
+    assert float(df.iloc[0]["amount"]) == 12345.6
+    assert float(df.iloc[0]["turnover_rate"]) == 1.23
+
+
+def test_fetch_kline_eastmoney_parses_amount_and_turnover(monkeypatch) -> None:
+    import requests
+
+    from mytrading.market_data.kline_sources import fetch_kline_eastmoney
+
+    class FakeResponse:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return {"data": {"klines": ["2020-01-01,1,2,3,0.5,10,12345.6,1.0,2.0,0.1,1.23"]}}
+
+    def fake_get(*_: object, **__: object) -> FakeResponse:
+        return FakeResponse()
+
+    monkeypatch.setattr(requests, "get", fake_get)
+    df = fetch_kline_eastmoney(code="000001", start="20200101", end="20200101", adjust="qfq")
+    assert float(df.iloc[0]["amount"]) == 12345.6
+    assert float(df.iloc[0]["turnover_rate"]) == 1.23
+    assert float(df.iloc[0]["high"]) == 3.0
+
+
+def test_fetch_kline_sina_daily_normalizes_turnover_and_volume(monkeypatch) -> None:
+    from mytrading.market_data.kline_sources import fetch_kline_sina_daily
+
+    def fake_daily(**_: object) -> pd.DataFrame:
+        return pd.DataFrame(
+            {
+                "date": ["2020-01-01"],
+                "open": [1],
+                "high": [2],
+                "low": [1],
+                "close": [2],
+                "volume": [1000],
+                "amount": [12345.6],
+                "turnover": [0.0123],
+            }
+        )
+
+    monkeypatch.setitem(sys.modules, "akshare", types.SimpleNamespace(stock_zh_a_daily=fake_daily))
+    df = fetch_kline_sina_daily(code="000001", start="20200101", end="20200101", adjust="qfq")
+    assert float(df.iloc[0]["volume"]) == 10.0
+    assert float(df.iloc[0]["turnover_rate"]) == 1.23
+
+
+def test_enrich_one_kline_merges_market_fields_and_free_float(monkeypatch, tmp_path: Path) -> None:
+    from mytrading.market_data import kline_enrichment as mod
+
+    paths = MarketDataPaths(tmp_path / "data")
+    out_path = paths.kline_day_path(code="000001", adjust="qfq")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(
+        {
+            "date": ["2025-09-29", "2025-10-01"],
+            "open": [1, 1],
+            "high": [1, 1],
+            "low": [1, 1],
+            "close": [1, 1],
+            "volume": [10, 10],
+        }
+    ).to_csv(out_path, index=False, encoding="utf-8-sig")
+    paths.financial_dir.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(
+        {"code": ["000001"], "report_date": ["20250930"], "float_a_shares": [123000.0]}
+    ).to_csv(paths.financial_report_path(report_date="20250930"), index=False, encoding="utf-8-sig")
+
+    def fake_fetch(**_: object) -> pd.DataFrame:
+        return standardize_kline_df(
+            pd.DataFrame(
+                {
+                    "date": ["2025-09-29", "2025-10-01"],
+                    "open": [1, 1],
+                    "high": [1, 1],
+                    "low": [1, 1],
+                    "close": [1, 1],
+                    "volume": [10, 10],
+                    "amount": [1000, 2000],
+                    "turnover_rate": [1.1, 2.2],
+                }
+            )
+        )
+
+    monkeypatch.setattr(mod, "fetch_kline_sina_daily", fake_fetch)
+    result = mod.enrich_one_kline(code="000001", paths=paths, adjust="qfq")
+    merged = pd.read_csv(out_path, encoding="utf-8-sig")
+    assert result.updated is True
+    assert merged["amount"].tolist() == [1000, 2000]
+    assert merged["turnover_rate"].tolist() == [1.1, 2.2]
+    assert pd.isna(merged.loc[0, "free_float_shares"])
+    assert float(merged.loc[1, "free_float_shares"]) == 123000.0
+
+
+def test_enrich_one_kline_reports_market_fetch_failure(monkeypatch, tmp_path: Path) -> None:
+    from mytrading.market_data import kline_enrichment as mod
+
+    paths = MarketDataPaths(tmp_path / "data")
+    out_path = paths.kline_day_path(code="000001", adjust="qfq")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(
+        {
+            "date": ["2025-10-01"],
+            "open": [1],
+            "high": [1],
+            "low": [1],
+            "close": [1],
+            "volume": [10],
+        }
+    ).to_csv(out_path, index=False, encoding="utf-8-sig")
+
+    monkeypatch.setattr(mod, "fetch_kline_sina_daily", lambda **_: (_ for _ in ()).throw(ConnectionError("closed")))
+    result = mod.enrich_one_kline(code="000001", paths=paths, adjust="qfq")
+    assert result.ok is False
+    assert result.updated is False
+    assert "market fetch failed" in result.reason
 
 
 def test_fetch_one_kline_cache_hit(tmp_path: Path) -> None:
@@ -169,4 +339,3 @@ def test_failed_list_written_on_empty_fetch(monkeypatch, tmp_path: Path) -> None
     )
     assert r.ok is False
     assert load_failed_codes(paths) == ["000001"]
-
