@@ -94,3 +94,4 @@
 - PowerShell 里用 `uv run ... > log 2>&1` 跑回测时，`uv`/logging 写 stderr 可能被封装成 `NativeCommandError`，即使回测已生成 JSON/HTML；遇到此类非零先检查日志和产物，正式捕获日志优先用 `Start-Process -RedirectStandardOutput/-RedirectStandardError -Wait -PassThru` 看真实 ExitCode。
 - 临时 Python 片段不要直接 `import tests.test_xxx`；`tests` 目录不是可导入包。需要复用测试 fixture 时设置 `PYTHONPATH=tests` 后按文件名导入（如 `from test_xxx import ...`），或把可复用构造器放到 `tests/conftest.py`。
 - 新 B2/知行策略变体做全市场回测前先确认有等价 `precompute_signals`；无预计算会走逐日全市场慢路径，15 分钟可能仍跑不完并留下 `python.exe` 子进程，超时后用 `Get-CimInstance Win32_Process -Filter "name = 'python.exe'"` 核对命令行，只清理本次回测对应 PID。
+- PowerShell 里 `rg -n "a|b|含\"引号" file` 这类混合双引号和转义容易触发解析错误；复杂 pattern 优先用单引号包裹（如 `rg -n 'a|b|已知' file`），或拆成多个简单 `rg` 命令。

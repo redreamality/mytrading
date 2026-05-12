@@ -253,12 +253,14 @@ LOOP FOREVER:
   - 8%/5% 是 v1 EXP10 找到的甜蜜点（IS sharpe -0.82 → -0.52, OOS 0.94 → 0.85）
   - 10%/6% 太宽（return -40%）
 - `big_bullish` 候选排序是真实有效杠杆：保留原长阳放量入口，但 `get_signal_score` 复用公共暴力 K 因子，加入当日暴力 K 强度 + “底部暴力 K 后缩量回调、不破低点、无放量长阴”的二次确认加分后，Dev1/Dev2/Holdout sharpe `-0.45/0.35/0.54`，相对 baseline `-2.53/1.28/-1.37`，Dev 中位数 `-0.62 → -0.05` 且 Holdout 转正。
+- `zhixing_b2_eager_move`（横盘平台 + 红肥绿瘦 + B2确认）是当前 wiki 因子挖掘里最稳定的 B2 子图形：Dev1 `-0.01`、Dev2 `1.09`、Holdout `1.11`，回撤分别约 `10.93%/10.61%/5.38%`，交易数 `105/115/155`，优先继续围绕该子图形做择时/仓位优化。
 
 ### 已知"看似改进实则过拟合"模式
 
 - 任何"加严入场过滤"（min_volume_ratio↑、max_j_value↓、close>white_line 等）在 zhixing_b2 上都是 IS 改善 + OOS collapse。原因：2024 震荡市 vs 2025 单边牛市，被砍掉的"弱信号"在 OOS 是赚钱的。**触发即视为高概率过拟合，跑 holdout 验证前先怀疑。**
 - `zhixing_b2_parallel` 纯平行重炮形态在全市场多窗口不稳：`max_positions=5` 时 2024 Dev1 sharpe -4.93、Dev2 -0.66；按 B2 精选原则改 `max_positions=1` 后 Dev2/Holdout 转正（0.63/0.76），但 Dev1 仍 -2.77，2022/2023/2026 也为负。**没有红色层市场择时前，不要把平行重炮作为可用策略 keep。**
 - B2"灾后重建"原型（放量 B2 前 5 日缩量回踩黄线）在 `max_positions=1` 下 Dev2 有效（sharpe 0.93），但 Dev1 -1.92、Holdout -2.67。**黄线回踩过滤单独不足以解决市场环境错配，继续做前必须先补红色层择时。**
+- B2"灾后重建"OHLCV 结构版（首波放量 + 缩量回踩黄线 + B2再确认，`max_positions=5`）：Dev1 `-4.32`、Dev2 `0.61`、Holdout `-0.18`；相对普通 B2 有改善但跨窗口不稳。**不要单独 keep，可作为子因子继续叠加市场择时或更严格平台质量。**
 - B2 上影线实验（`max_positions=1`，Dev1/Dev2/Holdout，全市场）：全局放宽到 4% 让 holdout 变好（-0.06→0.22）但 Dev 更差（sharpe_med -2.03→-2.28）；仅特殊形态放宽到 4% 同样不改善；特殊形态放宽到 5% 改善 Dev（sharpe_med -1.06）但 holdout collapse（-1.22）。**不要直接放宽 B2 上影线；若要覆盖教学案例，应拆成更精确的子形态并单独过 walk-forward。**
 - `big_bullish` 把“底部暴力 K 后缩量回调/不破位”做成硬过滤会显著降低交易数或损害 Holdout：loose/strict/no-bottom 过滤变体 Dev 交易数 45/15/49，低于 50；key-low-only Dev 中位 sharpe `-0.24` 但 Holdout `-2.06`。**该实践更适合作为拥挤候选排序加分，不适合直接砍信号。**
 
