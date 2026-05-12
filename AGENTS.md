@@ -88,3 +88,6 @@
 - 已删除文件参与同一提交时，不要用普通 pathspec 单独 `git add <deleted-file>`；PowerShell/Git 会报 `pathspec ... did not match any files`，应使用 `git add -A` 或 `git add -u` 同步删除状态。
 - PowerShell 中执行 Git 上游引用命令时要给 `@{u}` 加引号，例如 `git rev-parse --abbrev-ref --symbolic-full-name '@{u}'`，否则会被解析成 PowerShell 哈希字面量并报 `Missing '=' operator after key in hash literal`。
 - 非交互 rebase 解决冲突后继续时，先设置 `$env:GIT_EDITOR='true'` 再执行 `git rebase --continue`，避免 Git 尝试打开编辑器卡住；若冲突集中在 `AGENTS.md` 避坑区，保留双方新增条目后再继续。
+- Windows 临时 worktree 里给 `data/` 建目录链接时，`New-Item -ItemType SymbolicLink` 可能因缺少管理员权限报 `NewItemSymbolicLinkElevationRequired`；无提权环境优先用 `New-Item -ItemType Junction -Path data -Target <主工作树data>`，再用 `Test-Path data\kline` 验证。
+- PowerShell `Get-ChildItem` 传多个根路径时不要直接写成多个位置参数（如 `Get-ChildItem -Recurse -File a b`），会报 `A positional parameter cannot be found`；应使用数组参数：`Get-ChildItem -Path @('a','b') -Recurse -File`。
+- 全市场对比默认回测与 `--research-signal-mode` 时不要在同一临时 Python 片段里连续跑多套 BBI-KDJ 全量回测；即使只取少数交易日也可能因每轮全市场预计算指标而超过 5 分钟。先用已知信号股票子集或单套 CLI 验证，超时后检查并清理残留 `python -` 进程。

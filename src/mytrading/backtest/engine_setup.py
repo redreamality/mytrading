@@ -9,6 +9,7 @@ from datetime import date, datetime
 from mytrading.backtest.costs import CostCalculator
 from mytrading.backtest.metrics import BacktestMetrics
 from mytrading.backtest.models import BacktestConfig, BacktestResult
+from mytrading.backtest.research_mode import risk_config_max_positions
 from mytrading.portfolio import Portfolio, RiskConfig, RiskManager
 from mytrading.position import KellyPositionSizer
 
@@ -31,7 +32,7 @@ def make_portfolio(
     position_sizer: KellyPositionSizer,
 ) -> Portfolio:
     risk_config = config.risk_config or RiskConfig(
-        max_positions=config.max_positions,
+        max_positions=risk_config_max_positions(config),
         max_position_weight=config.position_size,
     )
     return Portfolio(

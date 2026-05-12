@@ -30,10 +30,10 @@ def test_mytrading_select_defaults_use_artifacts_paths(monkeypatch) -> None:
 
 
 def test_mytrading_backtest_defaults_use_artifacts_paths(monkeypatch) -> None:
-    captured: dict[str, Path] = {}
+    captured: dict[str, object] = {}
 
     def fake_run_backtest(**kwargs):
-        captured["output_dir"] = kwargs["output_dir"]
+        captured.update(kwargs)
         metrics = SimpleNamespace(
             total_return=0.0,
             annualized_return=0.0,
@@ -55,6 +55,36 @@ def test_mytrading_backtest_defaults_use_artifacts_paths(monkeypatch) -> None:
         ["backtest", "--strategy", "bbi_kdj", "--start", "2024-01-01", "--end", "2024-01-31"]
     ) == 0
     assert captured["output_dir"] == Path("artifacts/backtest")
+    assert captured["research_signal_mode"] is False
+
+
+def test_mytrading_backtest_passes_research_signal_mode(monkeypatch) -> None:
+    captured: dict[str, object] = {}
+
+    def fake_run_backtest(**kwargs):
+        captured.update(kwargs)
+        metrics = SimpleNamespace(
+            total_return=0.0,
+            annualized_return=0.0,
+            win_rate=0.0,
+            max_drawdown=0.0,
+            sharpe_ratio=0.0,
+            total_trades=0,
+        )
+        return SimpleNamespace(
+            strategy_name=kwargs["strategy_name"],
+            start_date=kwargs["start_date"],
+            end_date=kwargs["end_date"],
+            metrics=metrics,
+        )
+
+    monkeypatch.setattr(mytrading_cli, "run_backtest", fake_run_backtest)
+
+    assert mytrading_cli.main([
+        "backtest", "--strategy", "bbi_kdj", "--start", "2024-01-01",
+        "--end", "2024-01-31", "--research-signal-mode",
+    ]) == 0
+    assert captured["research_signal_mode"] is True
 
 
 def test_mytrading_web_command_is_removed() -> None:
