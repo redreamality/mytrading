@@ -102,3 +102,4 @@
 - PowerShell `Get-Content -LiteralPath` 不支持通配符；读取一批日志不要写 `Get-Content -LiteralPath artifacts\data\...\*.log`，应先 `Get-ChildItem -Path ... -Filter *.log | ForEach-Object { Get-Content -LiteralPath $_.FullName }`。
 - `Get-CimInstance Win32_Process` 在 Python/uv 进程较多时 10 秒可能超时；排查残留进程先用 `Get-Process` 快速筛查，必须看命令行时给 shell 命令更长 timeout。
 - `git rebase --show-current-patch` 不能和 `--stat` 组合使用；查看当前冲突补丁时直接运行 `git rebase --show-current-patch`，需要文件概览再单独跑 `git status --short`。
+- 新建或本地未推送分支可能没有 upstream；执行 `git rev-parse ... '@{u}'` 前先用 `git status --short --branch` 或 `git branch -vv` 确认，上游缺失时直接 `git push -u origin HEAD`。
