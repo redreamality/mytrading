@@ -63,6 +63,10 @@ jobs:
             uv run python -m mytrading decision --date today --strategy "${{ inputs.strategy }}"
           fi
 
+      # 指数调入研究：仅在配置的触发日期运行，其他日期快速跳过
+      - name: Run index addition research trigger
+        run: uv run python scripts/research/index_addition_trigger.py --run-date today
+
       # 上传结果
       - uses: actions/upload-artifact@v4
         with:
