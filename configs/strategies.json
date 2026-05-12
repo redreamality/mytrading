@@ -110,6 +110,16 @@
     "description": "知行B2平行重炮：一门长阳 + 缩量调整 + 二门确认（研究候选，当前回测未通过）",
     "params": {}
   },
+  "zhixing_b2_disaster_rebuild": {
+    "enabled": false,
+    "description": "知行B2灾后重建：首波放量 + 缩量回踩黄线 + B2再确认",
+    "params": {}
+  },
+  "zhixing_b2_eager_move": {
+    "enabled": false,
+    "description": "知行B2跃跃欲试：横盘平台 + 红肥绿瘦 + B2确认",
+    "params": {}
+  },
   "zhixing_b3_basic": {
     "enabled": false,
     "description": "知行B3基础版：大阳到场 + 缩量承接",

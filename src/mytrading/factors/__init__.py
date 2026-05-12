@@ -19,6 +19,12 @@ from mytrading.factors.b2_parallel import (
     B2ParallelSnapshot,
     build_b2_parallel_snapshot,
 )
+from mytrading.factors.b2_structure import (
+    B2DisasterRebuildSnapshot,
+    B2EagerMoveSnapshot,
+    build_b2_disaster_rebuild_snapshot,
+    build_b2_eager_move_snapshot,
+)
 from mytrading.factors.b3_basic import B3BasicSnapshot, build_b3_basic_snapshot
 from mytrading.factors.brick_turn import BrickTurnParams, BrickTurnSnapshot, build_brick_turn_snapshot
 from mytrading.factors.bullish_breakout import (
@@ -78,6 +84,8 @@ from mytrading.factors.zhixing_lines import (
 __all__ = [
     "B1SetupSnapshot",
     "B2ConfirmationSnapshot",
+    "B2DisasterRebuildSnapshot",
+    "B2EagerMoveSnapshot",
     "B2ParallelSnapshot",
     "B3BasicSnapshot",
     "BrickTurnParams",
@@ -102,6 +110,8 @@ __all__ = [
     "ZhixingUptrendSnapshot",
     "build_b1_setup_snapshot",
     "build_b2_confirmation_snapshot",
+    "build_b2_disaster_rebuild_snapshot",
+    "build_b2_eager_move_snapshot",
     "build_b2_parallel_snapshot",
     "build_b3_basic_snapshot",
     "build_brick_turn_snapshot",
