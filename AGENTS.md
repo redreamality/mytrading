@@ -99,3 +99,5 @@
 - 用 `data enrich-kline` 补成交额/换手率时，Eastmoney/akshare 可能返回 `RemoteDisconnected`；不要让单票失败中断全量任务，优先小批量、低并发（`--workers 1` 或 `2`，配合 `--offset/--limit`）重试，并检查 `failed` 数与样本 CSV。
 - `data enrich-kline` 走 Sina/akshare 时不要开线程并发；`py_mini_racer` 可能触发 `Check failed: !IsConfigurablePoolInitialized()` 原生崩溃。先用 `--workers 1` 分批跑，必要时再做进程级分片。
 - PowerShell `Select-Object -Index` 不接受裸字符串形式的范围参数；不要写 `Select-Object -Index 1..180`，需要用括号 `Select-Object -Index (1..180)`，或先赋值给数组再传入。
+- PowerShell `Get-Content -LiteralPath` 不支持通配符；读取一批日志不要写 `Get-Content -LiteralPath artifacts\data\...\*.log`，应先 `Get-ChildItem -Path ... -Filter *.log | ForEach-Object { Get-Content -LiteralPath $_.FullName }`。
+- `Get-CimInstance Win32_Process` 在 Python/uv 进程较多时 10 秒可能超时；排查残留进程先用 `Get-Process` 快速筛查，必须看命令行时给 shell 命令更长 timeout。

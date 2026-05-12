@@ -254,6 +254,7 @@ LOOP FOREVER:
   - 10%/6% 太宽（return -40%）
 - `big_bullish` 候选排序是真实有效杠杆：保留原长阳放量入口，但 `get_signal_score` 复用公共暴力 K 因子，加入当日暴力 K 强度 + “底部暴力 K 后缩量回调、不破低点、无放量长阴”的二次确认加分后，Dev1/Dev2/Holdout sharpe `-0.45/0.35/0.54`，相对 baseline `-2.53/1.28/-1.37`，Dev 中位数 `-0.62 → -0.05` 且 Holdout 转正。
 - `zhixing_b2_eager_move`（横盘平台 + 红肥绿瘦 + B2确认）是当前 wiki 因子挖掘里最稳定的 B2 子图形：Dev1 `-0.01`、Dev2 `1.09`、Holdout `1.11`，回撤分别约 `10.93%/10.61%/5.38%`，交易数 `105/115/155`，优先继续围绕该子图形做择时/仓位优化。
+- `zhixing_b2_eager_double30`（B2 预动 + 双 30 建仓波质量）是当前数据 ready 的 wiki 公共因子组合里最值得 keep 的变体：Dev1/Dev2/Holdout Sharpe `0.42/1.10/1.70`，收益 `4.69%/11.59%/15.44%`，回撤 `4.76%/7.40%/6.02%`，交易数 `67/52/96`。相比 `zhixing_b2_eager_move`，三段回撤都更低，Holdout Sharpe 提升明显；后续优先围绕它做红色层择时和仓位组合。
 
 ### 已知"看似改进实则过拟合"模式
 
@@ -263,6 +264,8 @@ LOOP FOREVER:
 - B2"灾后重建"OHLCV 结构版（首波放量 + 缩量回踩黄线 + B2再确认，`max_positions=5`）：Dev1 `-4.32`、Dev2 `0.61`、Holdout `-0.18`；相对普通 B2 有改善但跨窗口不稳。**不要单独 keep，可作为子因子继续叠加市场择时或更严格平台质量。**
 - B2 上影线实验（`max_positions=1`，Dev1/Dev2/Holdout，全市场）：全局放宽到 4% 让 holdout 变好（-0.06→0.22）但 Dev 更差（sharpe_med -2.03→-2.28）；仅特殊形态放宽到 4% 同样不改善；特殊形态放宽到 5% 改善 Dev（sharpe_med -1.06）但 holdout collapse（-1.22）。**不要直接放宽 B2 上影线；若要覆盖教学案例，应拆成更精确的子形态并单独过 walk-forward。**
 - `big_bullish` 把“底部暴力 K 后缩量回调/不破位”做成硬过滤会显著降低交易数或损害 Holdout：loose/strict/no-bottom 过滤变体 Dev 交易数 45/15/49，低于 50；key-low-only Dev 中位 sharpe `-0.24` 但 Holdout `-2.06`。**该实践更适合作为拥挤候选排序加分，不适合直接砍信号。**
+- `zhixing_b2_eager_active_market`（B2 预动 + 全市场成交额活跃）跨窗口不稳：Dev1/Dev2/Holdout Sharpe `-0.39/1.23/0.89`，Dev1 与 Holdout 都弱于双 30。全市场成交额状态可以保留为红色层候选，但不要单独替代双 30。
+- `zhixing_b2_eager_double30_active` 回撤最低但过滤过重：Dev1/Dev2/Holdout Sharpe `-0.11/0.85/1.66`，回撤 `4.90%/2.61%/3.79%`，交易数 `43/23/62`。它适合做防守型候选，不作为当前主 keep；继续优化时不要只追求低交易数，先保证 Dev1 不塌。
 
 ### 已知关键基础设施（不要随便关）
 
