@@ -95,7 +95,10 @@ def fetch_kline_akshare(*, code: str, start: str, end: str, adjust: str) -> pd.D
             adjust=ak_adjust,
         )
     except Exception:
-        return fetch_kline_eastmoney(code=code, start=start, end=end, adjust=adjust)
+        try:
+            return fetch_kline_eastmoney(code=code, start=start, end=end, adjust=adjust)
+        except Exception:
+            return fetch_kline_sina_daily(code=code, start=start, end=end, adjust=adjust)
     if raw is None or len(raw) == 0:
         return pd.DataFrame()
 
@@ -162,3 +165,28 @@ def fetch_kline_eastmoney(*, code: str, start: str, end: str, adjust: str) -> pd
     if not rows:
         return pd.DataFrame()
     return standardize_kline_df(pd.DataFrame(rows))
+
+
+def fetch_kline_sina_daily(*, code: str, start: str, end: str, adjust: str) -> pd.DataFrame:
+    code = normalize_cn_equity_code(code)
+    adjust = normalize_adjust(adjust)
+    market = "sh" if code.startswith(("5", "6", "9")) else "sz"
+    ak_adjust = "" if adjust == "none" else adjust
+
+    import akshare as ak
+
+    raw = ak.stock_zh_a_daily(
+        symbol=f"{market}{code}",
+        start_date=start,
+        end_date=end,
+        adjust=ak_adjust,
+    )
+    if raw is None or len(raw) == 0:
+        return pd.DataFrame()
+
+    raw = raw.rename(columns={"turnover": "turnover_rate"})
+    if "volume" in raw.columns:
+        raw["volume"] = pd.to_numeric(raw["volume"], errors="coerce") / 100
+    if "turnover_rate" in raw.columns:
+        raw["turnover_rate"] = pd.to_numeric(raw["turnover_rate"], errors="coerce") * 100
+    return standardize_kline_df(raw)

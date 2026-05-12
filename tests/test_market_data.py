@@ -113,6 +113,29 @@ def test_fetch_kline_eastmoney_parses_amount_and_turnover(monkeypatch) -> None:
     assert float(df.iloc[0]["high"]) == 3.0
 
 
+def test_fetch_kline_sina_daily_normalizes_turnover_and_volume(monkeypatch) -> None:
+    from mytrading.market_data.kline_sources import fetch_kline_sina_daily
+
+    def fake_daily(**_: object) -> pd.DataFrame:
+        return pd.DataFrame(
+            {
+                "date": ["2020-01-01"],
+                "open": [1],
+                "high": [2],
+                "low": [1],
+                "close": [2],
+                "volume": [1000],
+                "amount": [12345.6],
+                "turnover": [0.0123],
+            }
+        )
+
+    monkeypatch.setitem(sys.modules, "akshare", types.SimpleNamespace(stock_zh_a_daily=fake_daily))
+    df = fetch_kline_sina_daily(code="000001", start="20200101", end="20200101", adjust="qfq")
+    assert float(df.iloc[0]["volume"]) == 10.0
+    assert float(df.iloc[0]["turnover_rate"]) == 1.23
+
+
 def test_enrich_one_kline_merges_market_fields_and_free_float(monkeypatch, tmp_path: Path) -> None:
     from mytrading.market_data import kline_enrichment as mod
 
