@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import date
+
 import pandas as pd
 
 from mytrading.backtest import BacktestConfig, BacktestEngine
@@ -69,3 +71,23 @@ def test_default_backtest_keeps_position_limit() -> None:
     )
 
     assert len({trade.code for trade in result.trades}) == 1
+
+
+def test_engine_uses_supplied_signal_index_without_precompute() -> None:
+    class IndexedStrategy(ThreeSignalStrategy):
+        def precompute_signals(self, _data, _days):
+            raise AssertionError("signal_index should bypass strategy precompute")
+
+        def select(self, _day: pd.Timestamp, _data: dict[str, pd.DataFrame]) -> list[str]:
+            return []
+
+    result = BacktestEngine(BacktestConfig(initial_capital=20_000)).run(
+        IndexedStrategy(),
+        _flat_data(),
+        "2024-01-01",
+        "2024-01-03",
+        trading_days=[date(2024, 1, 1), date(2024, 1, 2), date(2024, 1, 3)],
+        signal_index={date(2024, 1, 1): ["000001"]},
+    )
+
+    assert [trade.code for trade in result.trades] == ["000001"]

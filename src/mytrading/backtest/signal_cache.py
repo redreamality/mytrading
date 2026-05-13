@@ -81,6 +81,13 @@ def filter_by_date(
     ts = pd.Timestamp(target_date)
 
     if pd.api.types.is_datetime64_any_dtype(date_col):
+        if date_col.is_monotonic_increasing:
+            if op == "le":
+                end = date_col.searchsorted(ts, side="right")
+                return df.iloc[:end]
+            left = date_col.searchsorted(ts, side="left")
+            right = date_col.searchsorted(ts, side="right")
+            return df.iloc[left:right]
         if op == "le":
             return df[date_col <= ts]
         return df[date_col == ts]
@@ -106,8 +113,19 @@ def normalize_input_dates(
         if "date" not in df.columns:
             normalized[code] = df
             continue
+        if _already_normalized_dates(df["date"]):
+            normalized[code] = df
+            continue
         out = df.copy()
         out["date"] = pd.to_datetime(out["date"], errors="coerce").dt.normalize()
         out = out.dropna(subset=["date"]).sort_values("date").reset_index(drop=True)
         normalized[code] = out
     return normalized
+
+
+def _already_normalized_dates(date_col: pd.Series) -> bool:
+    if not pd.api.types.is_datetime64_any_dtype(date_col):
+        return False
+    if date_col.isna().any() or not date_col.is_monotonic_increasing:
+        return False
+    return bool(date_col.dt.normalize().equals(date_col))

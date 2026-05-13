@@ -3,11 +3,18 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+from datetime import date
 from pathlib import Path
 from typing import Any
 
+import pandas as pd
+
 from mytrading.backtest import BacktestConfig, BacktestEngine
+from mytrading.backtest.engine_setup import collect_trading_days, parse_date
+from mytrading.backtest.signal_cache import normalize_input_dates
 from mytrading.config import load_strategies_config
+from mytrading.factors.zhixing_lines import ZX_WHITE_COLUMN, ZX_YELLOW_COLUMN
+from mytrading.indicators import compute_zx_lines
 from mytrading.market_data.kline_loader import load_kline_data
 from mytrading.market_data.paths import MarketDataPaths
 
@@ -31,20 +38,29 @@ def main() -> int:
     args = parse_args()
     out_dir = Path(args.output)
     out_dir.mkdir(parents=True, exist_ok=True)
-    data = load_kline_data(
+    data = normalize_input_dates(load_kline_data(
         MarketDataPaths(Path(args.data_root)),
         adjust="qfq",
         limit=(args.limit or None),
-    )
+    ))
     params = load_strategies_config().get("bbi_kdj", {}).get("params", {})
+    start, end = parse_date(args.start), parse_date(args.end)
+    trading_days = collect_trading_days(data, start, end)
+    _add_zhixing_columns(data)
+    signal_table = _precompute_signal_table(data, params, trading_days)
+    signal_index = _build_signal_index(signal_table)
+    signal_count = sum(len(dates) for dates in signal_table.values())
+    print(f"precomputed signals: stocks={len(signal_table)} signals={signal_count}", flush=True)
     rows = []
     for variant in VARIANTS:
         print(f"running {variant}...", flush=True)
         result = BacktestEngine(BacktestConfig()).run(
-            StopVariantStrategy(variant, **params),
+            StopVariantStrategy(variant, signal_table=signal_table, **params),
             data,
             args.start,
             args.end,
+            trading_days=trading_days,
+            signal_index=signal_index,
         )
         row = _summary_row(variant, result)
         rows.append(row)
@@ -52,6 +68,34 @@ def main() -> int:
         _write_trades(out_dir / f"{variant}_trades.csv", result.trades)
     _write_summary(out_dir, rows, args)
     return 0
+
+
+def _add_zhixing_columns(data: dict[str, pd.DataFrame]) -> None:
+    for df in data.values():
+        if df.empty or {ZX_WHITE_COLUMN, ZX_YELLOW_COLUMN}.issubset(df.columns):
+            continue
+        white_line, yellow_line = compute_zx_lines(df)
+        df[ZX_WHITE_COLUMN] = white_line
+        df[ZX_YELLOW_COLUMN] = yellow_line
+
+
+def _precompute_signal_table(
+    data: dict[str, pd.DataFrame],
+    params: dict[str, Any],
+    trading_days: list[date],
+) -> dict[str, list[date]]:
+    if not trading_days:
+        return {}
+    strategy = StopVariantStrategy("tick_close", **params)
+    return strategy.precompute_signals(data, trading_days) or {}
+
+
+def _build_signal_index(signal_table: dict[str, list[date]]) -> dict[date, list[str]]:
+    date_to_codes: dict[date, list[str]] = {}
+    for code, dates in signal_table.items():
+        for signal_date in dates:
+            date_to_codes.setdefault(signal_date, []).append(code)
+    return date_to_codes
 
 
 def _summary_row(variant: str, result) -> dict[str, Any]:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 import pandas as pd
@@ -119,10 +120,22 @@ def _volume_support(history: pd.DataFrame, window: int = 5, ratio: float = 1.0) 
 
 
 class StopVariantStrategy(BBIKDJStrategy):
-    def __init__(self, variant: str, **params: Any) -> None:
+    def __init__(
+        self,
+        variant: str,
+        *,
+        signal_table: dict[str, list[date]] | None = None,
+        **params: Any,
+    ) -> None:
         self.variant = variant
+        self._signal_table = signal_table
         super().__init__(**params)
         self.name = f"bbi_kdj_{variant}"
+
+    def precompute_signals(self, data, trading_days):
+        if self._signal_table is not None:
+            return self._signal_table
+        return super().precompute_signals(data, trading_days)
 
     def get_stop_loss(self):
         if self.variant == "tick_close":

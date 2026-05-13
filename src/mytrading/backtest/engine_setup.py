@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
+import pandas as pd
+
 from mytrading.backtest.costs import CostCalculator
 from mytrading.backtest.metrics import BacktestMetrics
 from mytrading.backtest.models import BacktestConfig, BacktestResult
@@ -24,6 +26,24 @@ def parse_date(date_str: str) -> date:
         except ValueError:
             continue
     raise ValueError(f"Invalid date format: {date_str}")
+
+
+def coerce_trading_day(value) -> date:
+    if isinstance(value, date) and not isinstance(value, datetime):
+        return value
+    return pd.Timestamp(value).date()
+
+
+def collect_trading_days(data: dict, start: date, end: date) -> list[date]:
+    days: set[date] = set()
+    for df in data.values():
+        if "date" not in df.columns:
+            continue
+        for value in df["date"]:
+            day = coerce_trading_day(value)
+            if start <= day <= end:
+                days.add(day)
+    return sorted(days)
 
 
 def make_portfolio(

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import date, datetime
+from datetime import date
 
 import pandas as pd
 from mytrading.backtest.costs import CostCalculator
@@ -11,7 +11,9 @@ from mytrading.backtest.engine_pending import (
     execute_pending_buys, execute_pending_sells,
     execute_same_day_close, liquidate_halts,
 )
-from mytrading.backtest.engine_setup import empty_result, make_portfolio, parse_date
+from mytrading.backtest.engine_setup import (
+    coerce_trading_day, collect_trading_days, empty_result, make_portfolio, parse_date,
+)
 from mytrading.backtest.engine_trading import execute_sell
 from mytrading.backtest.exit_rules import ExitDecision, check_should_sell
 from mytrading.backtest.metrics import compute_metrics
@@ -101,17 +103,20 @@ class BacktestEngine:
 
     def run(
         self, strategy: StrategyBase, data: dict[str, pd.DataFrame],
-        start_date: str, end_date: str,
+        start_date: str, end_date: str, *,
+        trading_days: list[date] | None = None,
+        signal_index: dict[date, list[str]] | None = None,
     ) -> BacktestResult:
         start, end = parse_date(start_date), parse_date(end_date)
         data = normalize_input_dates(data)
 
-        all_dates: set[date] = set()
-        for df in data.values():
-            for d in df["date"]:
-                all_dates.add(pd.Timestamp(d).date() if not isinstance(d, date) else
-                              (d.date() if isinstance(d, (pd.Timestamp, datetime)) else d))
-        trading_days = sorted(d for d in all_dates if start <= d <= end)
+        if trading_days is None:
+            trading_days = collect_trading_days(data, start, end)
+        else:
+            trading_days = sorted(
+                day for day in (coerce_trading_day(value) for value in trading_days)
+                if start <= day <= end
+            )
 
         if not trading_days:
             logger.warning("No trading days in the specified period")
@@ -125,7 +130,9 @@ class BacktestEngine:
         trades_before = 0
         self.equity_curve.append((str(trading_days[0]) + " start", self.config.initial_capital))
 
-        date_to_codes = build_signal_index(strategy, data, trading_days)
+        date_to_codes = signal_index
+        if date_to_codes is None:
+            date_to_codes = build_signal_index(strategy, data, trading_days)
         pending_buys: list[tuple[str, date]] = []
         pending_sells: list[tuple[Position, ExitDecision, date]] = []
 
