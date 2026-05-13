@@ -2,7 +2,7 @@
 
 可用策略：`bbi_kdj`, `peak_kdj`, `bbi_short_long`, `breakout_volume`, `big_bullish`, `inst_accumulation`, `super_b1`
 
-另有一组默认关闭的知行蓝色层因子驱动策略：`zhixing_b2`, `zhixing_b2_parallel`, `zhixing_b3_basic`, `zhixing_pull_ticket`, `zhixing_brick_turn`。
+另有一组默认关闭的知行蓝色层因子驱动策略：`zhixing_b2`, `zhixing_b2_parallel`, `zhixing_b2_eager_move`, `zhixing_b2_eager_double30`, `zhixing_b2_eager_active_market`, `zhixing_b2_eager_double30_active`, `zhixing_b2_quality_suite`, `zhixing_b3_basic`, `zhixing_pull_ticket`, `zhixing_brick_turn`。
 
 ## 策略一览
 
@@ -91,6 +91,11 @@ BBI 上升趋势 + 短期/长期 RSV 满足特定条件 + DIF > 0。
 
 - `zhixing_b2`：B2 确认阳线
 - `zhixing_b2_parallel`：B2 平行重炮（研究候选；当前多窗口回测未通过，默认关闭）
+- `zhixing_b2_eager_move`：横盘平台 + 红肥绿瘦 + B2 确认，用于验证“跃跃欲试”图形。
+- `zhixing_b2_eager_double30`：在跃跃欲试上叠加双30建仓波质量筛，优先验证“健康建仓波才值得追 B2 确认”的假设。
+- `zhixing_b2_eager_active_market`：在跃跃欲试上叠加全市场成交额活跃状态，用于验证红色层择时。
+- `zhixing_b2_eager_double30_active`：双30与活跃市值组合，偏防守候选。
+- `zhixing_b2_quality_suite`：B2 确认后接受“跃跃欲试 + 双30”或“灾后重建”，用于验证多类 B2 教学图形的组合覆盖。
 - `zhixing_b3_basic`：B3 基础版
 - `zhixing_pull_ticket`：补票 / 单针下30
 - `zhixing_brick_turn`：砖型图四块绿后绿转红，要求强红砖、非锤子、量比不过热、距黄线不超过 10%，并由白黄线过滤；持仓按两日不涨、翻绿即走、四块红砖减仓和 6 日上限处理。
