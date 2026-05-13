@@ -105,3 +105,8 @@
 - 新建或本地未推送分支可能没有 upstream；执行 `git rev-parse ... '@{u}'` 前先用 `git status --short --branch` 或 `git branch -vv` 确认，上游缺失时直接 `git push -u origin HEAD`。
 - `gh pr merge --delete-branch` 可能已完成远端合并与远端分支删除，但本地同步因临时代理报 `Failed to connect to localhost port <port>` 或 `not possible to fast-forward`；遇到时先用 `gh pr view <id> --json state,mergedAt,mergeCommit` 确认 PR 状态，不要重复 merge。
 - 直接推送 `main` 若报 `! [rejected] main -> main (fetch first)`，说明远端已有本地没有的新提交；不要 force push，先 `git fetch origin` 再 `git rebase origin/main`，若 `AGENTS.md` 冲突则保留双方新增避坑条目后继续。
+- 关闭临时 worktree 前若建过 Windows junction（如 `data/`），先单独删除 junction；`Remove-Item` 有时会删除成功后仍抛 `NullReferenceException`，应再用 `Test-Path` 验证。`git worktree remove` 可能已移除登记但因目录被占用留下空目录，之后从父目录验证目录为空再单独删除。
+- PowerShell 管道给 Python 的 here-string 中不要硬编码中文文件名（如 `因子-B2.md`）或 wiki 链接名；可能被转成 `??` 并触发 `OSError: Invalid argument`。改用 `Resolve-Path` 写环境变量传根目录，中文文件名在 Python 里用 Unicode 转义或从目录枚举结果匹配。
+- Windows/PowerShell 中不要把含通配符的绝对路径直接传给 `rg`（如 `<wiki>\\标的-*.md`），尤其路径含 `【` 等字符时会报 os error 123；应让 `rg` 搜目录并用 `-g '标的-*.md'` 过滤。
+- `data fetch-kline --codes ...` 可能整体以 0 退出但仍输出 `failed>0` 并写 `data/meta/failed_stocks.txt`；关键标的小池验证前必须解析输出或读取失败清单，不能只看退出码。
+- PowerShell 数组里拼 `$HOME` 路径时不要把 `$HOME` 放在单引号中；单引号不会展开变量，会让 `rg` 等命令查找字面量 `$HOME\...` 并报路径不存在。优先用 `Join-Path $HOME ...` 或双引号。
