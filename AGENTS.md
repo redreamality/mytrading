@@ -8,6 +8,7 @@
 - 文件名必须具体明确，禁止使用 `helpers`、`utils`、`common`、`misc`、`shared`
 - 涉及新能力、破坏性变更、架构调整或提案时，先阅读 `openspec/AGENTS.md`；提案未批准前不要直接实现
 - 市场数据默认根目录是 `data/`
+- 永远不要删除、清空或重建 `data/` 及其子目录；需要释放空间或替换数据时，必须先征得用户明确确认，并优先只追加、覆盖目标数据文件或移除确认过的链接本身
 - 非市场数据输出统一放在 `artifacts/`
 - RQ1 运行工作区固定为 `research/rq1/`；`src/rq1/` 仅表示源码包
 - 当前仓库不包含 `web/` 实现；不要在文档、配置、测试或 CLI 中继续引用 `web/`
@@ -106,7 +107,16 @@
 - `gh pr merge --delete-branch` 可能已完成远端合并与远端分支删除，但本地同步因临时代理报 `Failed to connect to localhost port <port>` 或 `not possible to fast-forward`；遇到时先用 `gh pr view <id> --json state,mergedAt,mergeCommit` 确认 PR 状态，不要重复 merge。
 - 直接推送 `main` 若报 `! [rejected] main -> main (fetch first)`，说明远端已有本地没有的新提交；不要 force push，先 `git fetch origin` 再 `git rebase origin/main`，若 `AGENTS.md` 冲突则保留双方新增避坑条目后继续。
 - 关闭临时 worktree 前若建过 Windows junction（如 `data/`），先单独删除 junction；`Remove-Item` 有时会删除成功后仍抛 `NullReferenceException`，应再用 `Test-Path` 验证。`git worktree remove` 可能已移除登记但因目录被占用留下空目录，之后从父目录验证目录为空再单独删除。
+- 删除临时 worktree 时不能递归删除或清空关联的 `./data` 数据；若 `data/` 是 junction/symlink/reparse point，必须先读取 `LinkType/Target/Attributes`，确认只移除链接本身，禁止对目标数据目录执行 `Remove-Item -Recurse`、`git clean` 或任何清空操作。
 - PowerShell 管道给 Python 的 here-string 中不要硬编码中文文件名（如 `因子-B2.md`）或 wiki 链接名；可能被转成 `??` 并触发 `OSError: Invalid argument`。改用 `Resolve-Path` 写环境变量传根目录，中文文件名在 Python 里用 Unicode 转义或从目录枚举结果匹配。
 - Windows/PowerShell 中不要把含通配符的绝对路径直接传给 `rg`（如 `<wiki>\\标的-*.md`），尤其路径含 `【` 等字符时会报 os error 123；应让 `rg` 搜目录并用 `-g '标的-*.md'` 过滤。
 - `data fetch-kline --codes ...` 可能整体以 0 退出但仍输出 `failed>0` 并写 `data/meta/failed_stocks.txt`；关键标的小池验证前必须解析输出或读取失败清单，不能只看退出码。
 - PowerShell 数组里拼 `$HOME` 路径时不要把 `$HOME` 放在单引号中；单引号不会展开变量，会让 `rg` 等命令查找字面量 `$HOME\...` 并报路径不存在。优先用 `Join-Path $HOME ...` 或双引号。
+- 读取可选研究产物前先用 `Test-Path -LiteralPath ...` 判断是否存在；`Get-Content -ErrorAction SilentlyContinue` 在文件缺失时仍可能让命令返回非零，不能当作无害探测。
+- 解析 Codex session JSONL 时不要假设 `payload.arguments` 一定是字符串或对象；它也可能是列表/嵌套结构。先做类型归一化或递归提取 `command/workdir`，避免 `TypeError: expected string or bytes-like object, got 'list'`。
+- 周线实现文件是 `src/mytrading/market_data/weekly.py`，批量入口是 `src/mytrading/market_data/weekly_batch.py`；不要猜成 `weekly_fetch.py`。
+- PowerShell 内置变量 `$PID` 只读且大小写不敏感；遍历进程号时不要使用 `$pid` 作为循环变量，改用 `$targetPid` 等名称。
+- PowerShell 合并 `Get-Process` 结果时不要直接写 `$uv + $py`，单个 `Process` 对象没有 `op_Addition`；应先用数组包装：`@($uv) + @($py)`。
+- `git fetch`/`git push` 若报 `Failed to connect to localhost port <port>`，通常是 Git 代理配置指向了不可用本地代理；先检查 `git config --show-origin --get-regexp proxy` 和代理环境变量，再用临时 `-c http.proxy= -c https.proxy=` 清理代理重试。
+- 全市场重拉数据时不要直接让 `data sync --all --force-refresh` 跑完整周线阶段；当前周线会先逐票请求外部周线/复权源，5210 只股票可能拖到数小时。日线重建后优先用 `aggregate_daily_to_weekly` 从本地日线批量生成周线，再单独补跑指数、财报、板块。
+- `data fetch-sector` 依赖 Eastmoney push2，可能连续报 `RemoteDisconnected`；多次失败时改用同花顺备用源 `ak.stock_board_industry_name_ths` / `ak.stock_board_concept_name_ths` 写入 `data/sector/industry_list.csv` 和 `data/sector/concept_list.csv`。
