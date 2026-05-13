@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 
 from conftest import make_kline_df
+import mytrading.factors.zhixing_lines as zlines
 from mytrading.factors import (
     build_b2_confirmation_snapshot,
     build_b2_parallel_snapshot,
@@ -29,6 +30,22 @@ def test_zhixing_line_snapshot_matches_indicator_values() -> None:
     assert np.isclose(snapshot.yellow_line, yellow_line.iloc[-1])
     assert snapshot.price_above_white == (snapshot.close_price > snapshot.white_line)
     assert snapshot.white_above_yellow == (snapshot.white_line > snapshot.yellow_line)
+
+
+def test_zhixing_line_snapshot_uses_precomputed_columns(monkeypatch) -> None:
+    df = make_kline_df(20, seed=9, trend="up")
+    df[zlines.ZX_WHITE_COLUMN] = 9.0
+    df[zlines.ZX_YELLOW_COLUMN] = 8.0
+
+    def fail_compute(_df):
+        raise AssertionError("should reuse precomputed ZX columns")
+
+    monkeypatch.setattr(zlines, "compute_zx_lines", fail_compute)
+    snapshot = zlines.build_zhixing_line_snapshot(df)
+
+    assert snapshot is not None
+    assert snapshot.white_line == 9.0
+    assert snapshot.yellow_line == 8.0
 
 
 def test_zhixing_uptrend_passes_for_long_uptrend() -> None:

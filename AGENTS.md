@@ -120,3 +120,7 @@
 - `git fetch`/`git push` 若报 `Failed to connect to localhost port <port>`，通常是 Git 代理配置指向了不可用本地代理；先检查 `git config --show-origin --get-regexp proxy` 和代理环境变量，再用临时 `-c http.proxy= -c https.proxy=` 清理代理重试。
 - 全市场重拉数据时不要直接让 `data sync --all --force-refresh` 跑完整周线阶段；当前周线会先逐票请求外部周线/复权源，5210 只股票可能拖到数小时。日线重建后优先用 `aggregate_daily_to_weekly` 从本地日线批量生成周线，再单独补跑指数、财报、板块。
 - `data fetch-sector` 依赖 Eastmoney push2，可能连续报 `RemoteDisconnected`；多次失败时改用同花顺备用源 `ak.stock_board_industry_name_ths` / `ak.stock_board_concept_name_ths` 写入 `data/sector/industry_list.csv` 和 `data/sector/concept_list.csv`。
+- PowerShell 中不要执行 `uv run python - <<'PY'` 这类 Bash heredoc；会被解析成重定向并报 `Missing file specification after redirection operator`，临时脚本应使用 PowerShell here-string：`@' ... '@ | uv run python -`。
+- 用 `rg` 探测可选配置项时，无匹配会返回退出码 1；若“没有匹配”是可接受结果，应在命令后显式容忍该退出码，避免把正常空结果误判成环境或命令失败。
+- PowerShell `Get-ChildItem Env:NAME1,Env:NAME2 -ErrorAction SilentlyContinue` 在变量都不存在时仍可能返回非零；探测可选代理环境变量时应先用 `Test-Path Env:NAME` 或显式容忍空结果。
+- GitHub HTTPS 直连/代理都失败但 `ssh -T git@github.com` 认证成功时，可不改远端配置，直接用 `git push git@github.com:<owner>/<repo>.git HEAD:refs/heads/<branch>` 推送当前分支。

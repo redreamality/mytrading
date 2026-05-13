@@ -10,6 +10,9 @@ import pandas as pd
 
 from mytrading.indicators import compute_zx_lines
 
+ZX_WHITE_COLUMN = "zx_white"
+ZX_YELLOW_COLUMN = "zx_yellow"
+
 
 @dataclass(frozen=True)
 class ZhixingLineSnapshot:
@@ -33,7 +36,7 @@ def build_zhixing_line_snapshot(
     if pos < 0 or pos >= len(df):
         return None
 
-    white_line, yellow_line = compute_zx_lines(df)
+    white_line, yellow_line = get_zhixing_line_series(df)
     close_price = float(df["close"].iloc[pos])
     white_value = float(white_line.iloc[pos])
     yellow_value = float(yellow_line.iloc[pos])
@@ -64,6 +67,12 @@ def is_price_above_yellow(df: pd.DataFrame, *, pos: int | None = None) -> bool:
 def is_white_above_yellow(df: pd.DataFrame, *, pos: int | None = None) -> bool:
     snapshot = build_zhixing_line_snapshot(df, pos=pos)
     return bool(snapshot and snapshot.white_above_yellow)
+
+
+def get_zhixing_line_series(df: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
+    if ZX_WHITE_COLUMN in df.columns and ZX_YELLOW_COLUMN in df.columns:
+        return df[ZX_WHITE_COLUMN], df[ZX_YELLOW_COLUMN]
+    return compute_zx_lines(df)
 
 
 @dataclass(frozen=True)
