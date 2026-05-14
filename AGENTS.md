@@ -132,3 +132,7 @@
 - `scripts/research/run_strategy_window_matrix.py` 全市场主候选矩阵可能超过 60 分钟；该脚本每个策略结束会重写 summary，命令超时后先检查 `artifacts/backtest/unified_window_matrix/summary.csv` 和残留 `python/uv` 进程，必要时等待正在跑的最后一个策略结束，不要直接判定失败。
 - `validate_stable_lady_stop_signals.py` 全区间信号级验证可能在工具超时边界附近完成并写出完整 `summary.json`；遇到超时先检查目标输出目录和残留进程，若 summary/README/CSV 都齐全，可视为产物有效但命令层面超时。
 - 临时 Python 诊断全市场多策略 `precompute_signals` 时不要把多个策略和多个窗口放在同一个 stdin 片段里跑；可能长时间无输出并留下 `uv run python -` 进程。先单策略单窗口，并对 `print(..., flush=True)`。
+- PowerShell 中用 `rg ... | Select-Object -First N` 截断大量输出时，`rg` 可能因下游提前关闭管道返回非零；大搜索先收窄路径/模式，或把结果写入变量/文件后再截断，不要把已有匹配输出的非零直接当搜索失败。
+- `rg` 查找可选字段（如旧 JSON 是否含 `equity_curve`）没有匹配时会以 1 退出；这表示“未找到”而不是命令不可用，脚本化探测要显式区分 no-match 与真正错误。
+- `Get-Content -LiteralPath` 不展开 `*.py` 这类通配符；读取多个源码文件时先用 `Get-ChildItem -Filter *.py | ForEach-Object { Get-Content -LiteralPath $_.FullName }`，或直接读取 `rg` 定位出的具体文件。
+- `build_zhixing_uptrend_snapshot` 位于 `src/mytrading/factors/zhixing_lines.py`，不要猜成 `zhixing_uptrend.py`；读取因子实现前先 `rg -n "build_zhixing_uptrend_snapshot" src/mytrading/factors` 定位。
