@@ -124,3 +124,11 @@
 - 用 `rg` 探测可选配置项时，无匹配会返回退出码 1；若“没有匹配”是可接受结果，应在命令后显式容忍该退出码，避免把正常空结果误判成环境或命令失败。
 - PowerShell `Get-ChildItem Env:NAME1,Env:NAME2 -ErrorAction SilentlyContinue` 在变量都不存在时仍可能返回非零；探测可选代理环境变量时应先用 `Test-Path Env:NAME` 或显式容忍空结果。
 - GitHub HTTPS 直连/代理都失败但 `ssh -T git@github.com` 认证成功时，可不改远端配置，直接用 `git push git@github.com:<owner>/<repo>.git HEAD:refs/heads/<branch>` 推送当前分支。
+- 不要用 `uv run python -m mytrading.cli_main ...` 执行 CLI；`cli_main.py` 没有模块级 `__main__` 调用，会 0 退出但不执行命令。应使用 `uv run python -m mytrading ...`，或 `uv run python -c "from mytrading.cli_main import main; raise SystemExit(main())" ...`。
+- 全区间运行 `scripts/research/compare_stable_lady_stop_methods.py`（2024~2026YTD、8 个变体）可能 60 分钟仍无法生成 summary；该脚本只在全部变体结束后写总表，扩区间时先分窗口/分变体跑，或先改成每个变体结束后写 partial summary。
+- 用 `rg` 搜可选文件时不要把不存在的 `setup.cfg`、`setup.py` 等路径直接列入参数；`rg` 会因缺失路径返回非零。先用 `Test-Path` 过滤存在的路径，或只搜确定存在的文件。
+- PowerShell 用 `Get-Process -Id ... -ErrorAction SilentlyContinue` 查询已结束 PID 时仍可能返回非零；排查残留进程时把空结果当正常，或用 `Get-CimInstance`/`Where-Object` 过滤现有进程。
+- `git pull` 若报 `OpenSSL SSL_connect: SSL_ERROR_SYSCALL in connection to github.com:443`，先检查 `git config --show-origin --get-regexp proxy`；若全局代理指向不可用 `localhost:<port>`，用临时 `git -c http.proxy= -c https.proxy= pull --ff-only origin main` 重试，不要先改全局配置。
+- `scripts/research/run_strategy_window_matrix.py` 全市场主候选矩阵可能超过 60 分钟；该脚本每个策略结束会重写 summary，命令超时后先检查 `artifacts/backtest/unified_window_matrix/summary.csv` 和残留 `python/uv` 进程，必要时等待正在跑的最后一个策略结束，不要直接判定失败。
+- `validate_stable_lady_stop_signals.py` 全区间信号级验证可能在工具超时边界附近完成并写出完整 `summary.json`；遇到超时先检查目标输出目录和残留进程，若 summary/README/CSV 都齐全，可视为产物有效但命令层面超时。
+- 临时 Python 诊断全市场多策略 `precompute_signals` 时不要把多个策略和多个窗口放在同一个 stdin 片段里跑；可能长时间无输出并留下 `uv run python -` 进程。先单策略单窗口，并对 `print(..., flush=True)`。
