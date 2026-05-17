@@ -136,3 +136,17 @@
 - `rg` 查找可选字段（如旧 JSON 是否含 `equity_curve`）没有匹配时会以 1 退出；这表示“未找到”而不是命令不可用，脚本化探测要显式区分 no-match 与真正错误。
 - `Get-Content -LiteralPath` 不展开 `*.py` 这类通配符；读取多个源码文件时先用 `Get-ChildItem -Filter *.py | ForEach-Object { Get-Content -LiteralPath $_.FullName }`，或直接读取 `rg` 定位出的具体文件。
 - `build_zhixing_uptrend_snapshot` 位于 `src/mytrading/factors/zhixing_lines.py`，不要猜成 `zhixing_uptrend.py`；读取因子实现前先 `rg -n "build_zhixing_uptrend_snapshot" src/mytrading/factors` 定位。
+- PowerShell 中不要把 `README*` 这类通配符作为普通路径参数直接传给 `rg`，尤其工作区路径含 `【` 等特殊字符时可能报 os error 123；先用 `rg --files -g 'README*'` 找到真实文件，或只传确定存在的目录/文件。
+- 轮询后台进程时不要把可能已退出的 PID 直接全部传给 `Get-Process -Id ...`；即使加 `-ErrorAction SilentlyContinue`，全部缺失时仍可能返回非零，应先用 `Get-CimInstance`/`Where-Object` 查现存进程或显式容忍空结果。
+- PowerShell `Start-Process` 不能用 `-RedirectStandardInput 'CONIN$'` 给 `uv run python -` 喂临时脚本；需要 stdin 脚本时用前台 here-string 管道，或先写入临时 `.py` 后再作为文件执行。
+- `uv run python -m mytrading data sync --daily` 可能因少量北交所 `920xxx` 代码 `fetch returned empty` 让 K 线任务失败；不要立刻重跑全市场，先读取 `data/failed_stocks.txt`，用单线程只补抓这些代码，并以最终失败清单和日期覆盖率判断同步是否可用。
+- PowerShell 里用 `rg` 搜含括号和引号的正则时，不要混用未验证的转义片段（如 `add_parser\(\"...`），容易被 shell/regex 双重解析成 `unclosed group`；复杂模式优先用单引号包裹完整正则，或拆成多个简单 `rg`。
+- 校验 `artifacts/selection/selection_result_*.csv` 时不要在 PowerShell here-string 的 Python 片段里硬编码中文表头（如“股票名称”）；会被转成 `????` 并触发 `KeyError`，应使用 `csv.reader` 按列索引读取或执行独立 UTF-8 脚本文件。
+- automation 提示里给出的 memory 路径可能写成 `$CODEX_HOME/...`，但当前 Windows Codex shell 不一定导出 `$env:CODEX_HOME`；拼路径前先判空，缺失时回退到实际 Codex 主目录（如 `C:\Users\Remy\.codex`），否则 `Join-Path`/`Test-Path` 会因 `null` 参数直接失败。
+- `uv run python -m mytrading data sync --daily` 在 5750+ 只股票环境下可能超过 20 分钟，工具超时后 `uv/python` 主进程仍会继续跑并最终把日线/指数补到最新交易日；超时后先检查最新日期与残留 `mytrading data sync --daily` 进程，必要时等待进程退出，不要立刻判定同步失败。
+- 当 `data/failed_stocks.txt` 只剩少量北交所 `920xxx` 代码时，`uv run python -m mytrading data fetch-kline --retry-failed-only --workers 1` 仍可能 10 分钟以上无结论并留下后台 `uv/python` 进程；超时后先比较失败清单是否变化，若主任务（如当日选股）已完成且仍是这批代码，优先终止该补抓进程并保留残余失败说明，不要无限等待。
+- 全市场同步高负载时，不要把并行 `rg`/`Get-Content` 这类源码探测命令的超时设到 10 秒；CPU 被 `sync` worker 占满时很容易误超时。此时优先串行读取，或把单条命令超时抬到 30 秒以上再判断是否真的卡住。
+- 用 `Start-Sleep` 轮询后台任务时，工具超时必须至少比 sleep 时长多留 20 秒余量；例如 `Start-Sleep 30` 再叠加 `Get-Process`/`Get-CimInstance`，在高负载下会轻易冲破 45 秒超时。
+- `Stop-Process` 清理空转 `uv/python` 进程时，即使命令层因工具超时被截断，也可能已经实际清理成功；先用独立的 `Get-Process` 复核 PID 是否还在，不要因为清理命令超时就立刻重复杀进程。
+- `uv run python -m mytrading select --date ...` 若在仅 3 个启用策略下仍明显慢于基线（例如跑超 20 分钟），先检查是否有上一次 `data sync --daily` 遗留的 multiprocessing worker；命令行常见 `spawn_main(parent_pid=...)`。应先清理这些残留进程，再判断选股是否真的性能退化。
+- 使用 `rg --files` 做大范围文件枚举时不要再接 `Select-Object -First N` 截断；下游提前关闭管道会让 `rg` 返回 1。只想预览时先用更窄目录或 `-g` 过滤，或把结果存入变量后再取前 N 条。
