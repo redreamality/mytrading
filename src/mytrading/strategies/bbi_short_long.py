@@ -5,6 +5,8 @@ BBI 上升 + 短/长期 RSV 条件 + DIF > 0 选股策略
 """
 from __future__ import annotations
 
+from datetime import date
+
 import pandas as pd
 
 from mytrading.strategies.base import StrategyBase
@@ -130,6 +132,29 @@ class BBIShortLongStrategy(StrategyBase):
         # 复用 base_select 的日期类型兼容逻辑，避免 datetime64 vs date 比较错误
         from mytrading.strategies.base_methods import base_select
         return base_select(self, date, data)
+
+    def precompute_signals(
+        self,
+        data: dict[str, pd.DataFrame],
+        trading_days: list[date],
+    ) -> dict[str, list[date]] | None:
+        if not trading_days:
+            return {}
+        day_set = set(trading_days)
+        signals: dict[str, list[date]] = {}
+        for code, df in data.items():
+            ordered = df.sort_values("date").reset_index(drop=True)
+            dates = pd.to_datetime(ordered["date"]).dt.date
+            hits = []
+            for idx, day in enumerate(dates):
+                if day not in day_set:
+                    continue
+                hist = self._prepare_history(ordered.iloc[: idx + 1])
+                if self._passes_filters(hist):
+                    hits.append(day)
+            if hits:
+                signals[code] = hits
+        return signals
 
     def _prepare_history(self, hist: pd.DataFrame) -> pd.DataFrame:
         # 预留足够长度：RSV 计算窗口 + BBI 检测窗口 + m

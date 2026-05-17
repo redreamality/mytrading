@@ -1,12 +1,9 @@
 from __future__ import annotations
-
 from abc import abstractmethod
 from dataclasses import asdict
 from datetime import date
 from typing import Any
-
 import pandas as pd
-
 from mytrading.factors import (
     build_b2_confirmation_snapshot,
     build_b2_parallel_snapshot,
@@ -19,7 +16,6 @@ from mytrading.strategies.base_methods import base_get_entry_context
 from mytrading.strategies.registry import register
 from mytrading.strategies.zhixing_b2_precompute import precompute_b2_confirmation_signals
 from mytrading.strategies.zhixing_b2_parallel_precompute import precompute_b2_parallel_signals
-
 
 class BlueFactorStrategyBase(StrategyBase):
     signal_family = "BLUE"
@@ -60,6 +56,19 @@ class BlueFactorStrategyBase(StrategyBase):
 
     def get_factor_snapshots(self, hist: pd.DataFrame) -> dict[str, Any]:
         return {self.signal_family.lower(): asdict(self._build_snapshot(hist))}
+
+    def precompute_signals(self, data: dict[str, pd.DataFrame], trading_days: list[date]) -> dict[str, list[date]] | None:
+        if not trading_days:
+            return {}
+        day_set = set(trading_days)
+        signals: dict[str, list[date]] = {}
+        for code, df in data.items():
+            ordered = df.sort_values("date").reset_index(drop=True)
+            dates = pd.to_datetime(ordered["date"]).dt.date
+            hits = [day for idx, day in enumerate(dates) if day in day_set and self._passes_filters(ordered.iloc[: idx + 1])]
+            if hits:
+                signals[code] = hits
+        return signals
 
     def get_trade_profile(self) -> dict[str, Any]:
         return {

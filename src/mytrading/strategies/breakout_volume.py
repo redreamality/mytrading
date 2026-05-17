@@ -5,6 +5,8 @@ BreakoutVolumeStrategy - TePu战法
 """
 from __future__ import annotations
 
+from datetime import date
+
 import pandas as pd
 
 from mytrading.strategies.base import StrategyBase
@@ -119,6 +121,29 @@ class BreakoutVolumeStrategy(StrategyBase):
             return True  # 满足所有条件
 
         return False
+
+    def precompute_signals(
+        self,
+        data: dict[str, pd.DataFrame],
+        trading_days: list[date],
+    ) -> dict[str, list[date]] | None:
+        if not trading_days:
+            return {}
+        day_set = set(trading_days)
+        signals: dict[str, list[date]] = {}
+        for code, df in data.items():
+            ordered = df.sort_values("date").reset_index(drop=True)
+            dates = pd.to_datetime(ordered["date"]).dt.date
+            hits = []
+            for idx, day in enumerate(dates):
+                if day not in day_set:
+                    continue
+                hist = ordered.iloc[: idx + 1].tail(self.max_window)
+                if self._passes_filters(hist):
+                    hits.append(day)
+            if hits:
+                signals[code] = hits
+        return signals
 
     def select(self, date: pd.Timestamp, data: dict[str, pd.DataFrame]) -> list[str]:
         # 复用 base_select 的日期类型兼容逻辑，避免 datetime64 vs date 比较错误
