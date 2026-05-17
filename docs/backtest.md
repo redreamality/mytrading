@@ -23,8 +23,25 @@ uv run python -m mytrading backtest \
 | `--stop-loss` | 止损比例，如 0.05 表示 5% | 不止损 |
 | `--take-profit` | 止盈比例，如 0.10 表示 10% | 不止盈 |
 | `--research-signal-mode` | 信号研究模式：不限制持仓数，不因现金不足跳过信号 | 关闭 |
+| `--confirm-signals` | 辅助确认策略，逗号分隔，如 `big_bullish,breakout_volume` | 空 |
+| `--confirm-lookback-days` | 确认信号向前查找的交易日数，0 表示同日确认 | 0 |
 | `--output` | 输出目录 | artifacts/backtest |
 | `--limit` | 限制股票数量（调试用） | 不限 |
+
+## 辅助确认信号
+
+`breakout_volume` 与 `big_bullish` 不作为默认独立策略使用；需要验证它们对主策略的过滤效果时，通过正式回测入口叠加：
+
+```bash
+uv run python -m mytrading backtest \
+    --strategy zhixing_b2_key_k \
+    --confirm-signals big_bullish \
+    --confirm-lookback-days 3 \
+    --start 2025-01-01 \
+    --end 2025-06-30
+```
+
+报告会使用组合策略名，例如 `zhixing_b2_key_k_with_big_bullish`。
 
 ## 信号研究模式
 

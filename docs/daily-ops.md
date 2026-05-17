@@ -14,6 +14,10 @@ GitHub Actions 每个工作日收盘后自动执行数据同步、选股和日�
 uv run python -m mytrading data sync --daily
 ```
 
+**非工作日处理：**
+- 周末或法定休市日如果只是例行日更，可以直接跳过，不需要为了 `sync --daily` 手动补跑。
+- 非工作日即使执行 `sync --daily`，通常也只会停留在上一个交易日的数据状态，不会产出新的交易日结果。
+
 **输出物：**
 - `data/kline/cn-equity/day/qfq/` 下约 3400+ 个 CSV 更新到最新交易日
 - `data/index/` 下 7 个指数 CSV 更新到最新交易日

@@ -46,7 +46,7 @@
     }
   },
   "breakout_volume": {
-    "enabled": true,
+    "enabled": false,
     "description": "TePu战法：放量突破 + KDJ超卖 + DIF>0",
     "params": {
       "j_threshold": 0.0,
@@ -59,7 +59,7 @@
     }
   },
   "big_bullish": {
-    "enabled": true,
+    "enabled": false,
     "description": "暴力K战法：长阳 + 放量 + 知行线",
     "params": {
       "up_pct_threshold": 0.04,

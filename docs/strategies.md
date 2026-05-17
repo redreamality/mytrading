@@ -1,6 +1,8 @@
 # 选股策略
 
-可用策略：`bbi_kdj`, `peak_kdj`, `bbi_short_long`, `breakout_volume`, `big_bullish`, `inst_accumulation`, `super_b1`
+可用策略：`bbi_kdj`, `peak_kdj`, `bbi_short_long`, `inst_accumulation`, `super_b1`
+
+`breakout_volume` 与 `big_bullish` 已降级为辅助确认/排序因子，默认不再作为独立策略参与选股；正式回测时通过 `--confirm-signals` 叠加到主策略。
 
 另有一组默认关闭的知行蓝色层因子驱动策略：`zhixing_b2`, `zhixing_b2_parallel`, `zhixing_b2_eager_move`, `zhixing_b2_eager_double30`, `zhixing_b2_eager_active_market`, `zhixing_b2_eager_double30_active`, `zhixing_b2_quality_suite`, `zhixing_b3_basic`, `zhixing_pull_ticket`, `zhixing_brick_turn`。
 
@@ -49,7 +51,7 @@ BBI 上升趋势 + 短期/长期 RSV 满足特定条件 + DIF > 0。
 | `bbi_min_window` | 90 | BBI 上升检测最小窗口 |
 | `max_window` | 150 | 历史数据窗口 |
 
-### 4. Breakout-Volume (TePu战法)
+### 4. Breakout-Volume (TePu战法，辅助确认)
 
 放量突破（成交量显著放大）+ 价格突破近期高点 + KDJ + DIF > 0。
 
@@ -62,9 +64,20 @@ BBI 上升趋势 + 短期/长期 RSV 满足特定条件 + DIF > 0。
 | `max_window` | 120 | 历史数据窗口 |
 | `price_range_pct` | 10.0 | 价格波动范围限制 (%) |
 
-### 5. Big-Bullish (暴力K战法)
+### 5. Big-Bullish (暴力K战法，辅助确认)
 
 出现长阳线（涨幅超阈值）+ 成交量放大 + 上影线较短 + 收盘价低于知行短期线。候选数超过持仓上限时，使用公共暴力 K 因子优先排序“当日暴力 K 强度高、且前置底部暴力 K 后缩量回调不破低点”的标的。
+
+组合确认回测示例：
+
+```bash
+uv run python -m mytrading backtest \
+    --strategy zhixing_b2_key_k \
+    --confirm-signals big_bullish \
+    --confirm-lookback-days 3 \
+    --start 2025-01-01 \
+    --end 2025-06-30
+```
 
 | 参数 | 默认值 | 说明 |
 |------|--------|------|

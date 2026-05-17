@@ -163,6 +163,10 @@ uv run python -m mytrading data sync --all --dry-run
 uv run python -m mytrading data sync --all --force-refresh
 ```
 
+补充说明：
+- `data sync --daily` 面向交易日收盘后的例行同步；周末或法定休市日如果没有补数据需求，可以直接跳过。
+- 非工作日执行 `data sync --daily`，通常也只会复用并停留在上一个交易日的数据状态，不会生成新的交易日数据。
+
 ### 数据更新频率建议
 
 | 数据类型 | 更新频率 | 说明 |
@@ -340,6 +344,8 @@ uv run python -m mytrading backtest [options]
 | `--stop-loss` | 止损比例 | 0 (不止损) |
 | `--take-profit` | 止盈比例 | 0 (不止盈) |
 | `--research-signal-mode` | 信号研究模式：不限制持仓数，不因现金不足跳过信号 | 关闭 |
+| `--confirm-signals` | 辅助确认策略，逗号分隔 | 空 |
+| `--confirm-lookback-days` | 确认信号向前查找的交易日数 | 0 |
 | `--data-root` | 数据根目录 | ./data |
 
 ### 示例
@@ -381,6 +387,14 @@ uv run python -m mytrading backtest \
     --start 2024-01-01 \
     --end 2024-06-30 \
     --research-signal-mode
+
+# 主策略 + 辅助确认因子
+uv run python -m mytrading backtest \
+    --strategy zhixing_b2_key_k \
+    --confirm-signals big_bullish \
+    --confirm-lookback-days 3 \
+    --start 2025-01-01 \
+    --end 2025-06-30
 ```
 
 ### 输出
