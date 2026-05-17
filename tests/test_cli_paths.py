@@ -87,6 +87,33 @@ def test_mytrading_backtest_passes_research_signal_mode(monkeypatch) -> None:
     assert captured["research_signal_mode"] is True
 
 
+def test_mytrading_backtest_passes_confirmation_signals(monkeypatch) -> None:
+    captured: dict[str, object] = {}
+
+    def fake_run_backtest(**kwargs):
+        captured.update(kwargs)
+        metrics = SimpleNamespace(
+            total_return=0.0, annualized_return=0.0, win_rate=0.0,
+            max_drawdown=0.0, sharpe_ratio=0.0, total_trades=0,
+        )
+        return SimpleNamespace(
+            strategy_name=kwargs["strategy_name"],
+            start_date=kwargs["start_date"],
+            end_date=kwargs["end_date"],
+            metrics=metrics,
+        )
+
+    monkeypatch.setattr(mytrading_cli, "run_backtest", fake_run_backtest)
+
+    assert mytrading_cli.main([
+        "backtest", "--strategy", "bbi_kdj", "--start", "2024-01-01",
+        "--end", "2024-01-31", "--confirm-signals", "big_bullish",
+        "--confirm-lookback-days", "3",
+    ]) == 0
+    assert captured["confirm_signals"] == "big_bullish"
+    assert captured["confirm_lookback_days"] == 3
+
+
 def test_mytrading_web_command_is_removed() -> None:
     with pytest.raises(SystemExit):
         mytrading_cli._parse_args(["web"])

@@ -20,6 +20,7 @@ from mytrading.strategies.peak_kdj import PeakKDJStrategy
 from mytrading.strategies.bbi_short_long import BBIShortLongStrategy
 from mytrading.strategies.breakout_volume import BreakoutVolumeStrategy
 from mytrading.strategies.big_bullish import BigBullishStrategy
+from mytrading.strategies.signal_overlay import SignalOverlayStrategy
 from mytrading.strategies.super_b1 import SuperB1Strategy
 from mytrading.strategies.inst_accumulation import InstAccumulationStrategy
 from mytrading.strategies.zhixing_blue_factor_strategies import (
@@ -57,6 +58,7 @@ __all__ = [
     "BBIShortLongStrategy",
     "BreakoutVolumeStrategy",
     "BigBullishStrategy",
+    "SignalOverlayStrategy",
     "SuperB1Strategy",
     "InstAccumulationStrategy",
     "ZhixingB2ParallelStrategy",

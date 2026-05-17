@@ -18,6 +18,7 @@ from mytrading.backtest import (
 from mytrading.market_data.kline_loader import load_kline_data
 from mytrading.market_data.paths import MarketDataPaths
 from mytrading.strategies import get_strategy
+from mytrading.strategies.signal_overlay import SignalOverlayStrategy
 
 
 logger = logging.getLogger(__name__)
@@ -40,6 +41,8 @@ def run_backtest(
     take_profit: float | None = None,
     research_signal_mode: bool = False,
     strategy_params: dict | None = None,
+    confirm_signals: str = "",
+    confirm_lookback_days: int = 0,
 ) -> BacktestResult:
     """
     运行回测
@@ -90,9 +93,13 @@ def run_backtest(
     logger.info(f"Loaded {len(data)} stocks")
 
     # 创建策略
-    strategy_params = strategy_params or {}
-    strategy = get_strategy(strategy_name, **strategy_params)
-    logger.info(f"Using strategy: {strategy_name}")
+    strategy = _build_strategy(
+        strategy_name,
+        strategy_params or {},
+        confirm_signals=confirm_signals,
+        confirm_lookback_days=confirm_lookback_days,
+    )
+    logger.info(f"Using strategy: {strategy.name}")
 
     # 创建回测配置
     config = BacktestConfig(
@@ -115,10 +122,11 @@ def run_backtest(
         output_dir.mkdir(parents=True, exist_ok=True)
 
         # JSON 报告
-        json_path = output_dir / f"{strategy_name}_{start_date}_{end_date}.json"
+        report_name = result.strategy_name
+        json_path = output_dir / f"{report_name}_{start_date}_{end_date}.json"
         generate_json_report(
             metrics=result.metrics,
-            strategy_name=strategy_name,
+            strategy_name=report_name,
             start_date=start_date,
             end_date=end_date,
             trades=[t.to_dict() for t in result.trades],
@@ -128,10 +136,10 @@ def run_backtest(
         logger.info(f"Saved JSON report to {json_path}")
 
         # HTML 报告
-        html_path = output_dir / f"{strategy_name}_{start_date}_{end_date}.html"
+        html_path = output_dir / f"{report_name}_{start_date}_{end_date}.html"
         generate_html_report(
             metrics=result.metrics,
-            strategy_name=strategy_name,
+            strategy_name=report_name,
             start_date=start_date,
             end_date=end_date,
             trades=[t.to_dict() for t in result.trades],
@@ -141,3 +149,18 @@ def run_backtest(
         logger.info(f"Saved HTML report to {html_path}")
 
     return result
+
+
+def _build_strategy(
+    strategy_name: str,
+    strategy_params: dict,
+    *,
+    confirm_signals: str,
+    confirm_lookback_days: int,
+):
+    base = get_strategy(strategy_name, **strategy_params)
+    names = [item.strip() for item in confirm_signals.split(",") if item.strip()]
+    if not names:
+        return base
+    overlays = [get_strategy(name) for name in names]
+    return SignalOverlayStrategy(base, overlays, lookback_days=confirm_lookback_days)
