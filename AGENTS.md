@@ -164,3 +164,4 @@
 - 并行读取多组 wiki/源码大文件时不要把 `rg` 超时设在 30 秒左右；包含大量 Markdown 和特殊字符路径时容易在工具边界超时。改用单文件/小范围搜索，并把单条命令超时提高到 90 秒以上。
 - 用 `rg` 探测可选工具配置（如 `pyproject.toml` 中是否含 ruff/line-length）时，无匹配会返回 1；若无匹配是正常结果，应显式容忍 no-match，或先用确定存在的文件内容读取后再判断。
 - 用 `git apply --cached` 手写暂存补丁时，普通 unified hunk 的行号/行数很容易因手工删上下文而变成 `corrupt patch`；复杂选择性暂存优先拆成多个小补丁，并用 `--unidiff-zero` 或 `--recount` 校验。
+- `git push` 若报 `OpenSSL SSL_connect: SSL_ERROR_SYSCALL in connection to github.com:443`，先检查全局 `http.proxy`/`https.proxy` 是否指向不可用本地代理；可用 `git -c http.proxy= -c https.proxy= push ...` 临时清空代理重试。
