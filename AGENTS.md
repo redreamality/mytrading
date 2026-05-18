@@ -144,9 +144,23 @@
 - 校验 `artifacts/selection/selection_result_*.csv` 时不要在 PowerShell here-string 的 Python 片段里硬编码中文表头（如“股票名称”）；会被转成 `????` 并触发 `KeyError`，应使用 `csv.reader` 按列索引读取或执行独立 UTF-8 脚本文件。
 - automation 提示里给出的 memory 路径可能写成 `$CODEX_HOME/...`，但当前 Windows Codex shell 不一定导出 `$env:CODEX_HOME`；拼路径前先判空，缺失时回退到实际 Codex 主目录（如 `C:\Users\Remy\.codex`），否则 `Join-Path`/`Test-Path` 会因 `null` 参数直接失败。
 - `uv run python -m mytrading data sync --daily` 在 5750+ 只股票环境下可能超过 20 分钟，工具超时后 `uv/python` 主进程仍会继续跑并最终把日线/指数补到最新交易日；超时后先检查最新日期与残留 `mytrading data sync --daily` 进程，必要时等待进程退出，不要立刻判定同步失败。
+- `uv run python -m mytrading data sync --daily` 可能先长时间刷新 kline 再进入 index，前台命令超时不代表任务失败；遇到这种情况先看 `Get-CimInstance Win32_Process` 的进程树和 `data/kline` / `data/index` 的 `LastWriteTime`，确认是否仍在后台继续写盘，再决定是否介入。
 - 当 `data/failed_stocks.txt` 只剩少量北交所 `920xxx` 代码时，`uv run python -m mytrading data fetch-kline --retry-failed-only --workers 1` 仍可能 10 分钟以上无结论并留下后台 `uv/python` 进程；超时后先比较失败清单是否变化，若主任务（如当日选股）已完成且仍是这批代码，优先终止该补抓进程并保留残余失败说明，不要无限等待。
 - 全市场同步高负载时，不要把并行 `rg`/`Get-Content` 这类源码探测命令的超时设到 10 秒；CPU 被 `sync` worker 占满时很容易误超时。此时优先串行读取，或把单条命令超时抬到 30 秒以上再判断是否真的卡住。
 - 用 `Start-Sleep` 轮询后台任务时，工具超时必须至少比 sleep 时长多留 20 秒余量；例如 `Start-Sleep 30` 再叠加 `Get-Process`/`Get-CimInstance`，在高负载下会轻易冲破 45 秒超时。
 - `Stop-Process` 清理空转 `uv/python` 进程时，即使命令层因工具超时被截断，也可能已经实际清理成功；先用独立的 `Get-Process` 复核 PID 是否还在，不要因为清理命令超时就立刻重复杀进程。
 - `uv run python -m mytrading select --date ...` 若在仅 3 个启用策略下仍明显慢于基线（例如跑超 20 分钟），先检查是否有上一次 `data sync --daily` 遗留的 multiprocessing worker；命令行常见 `spawn_main(parent_pid=...)`。应先清理这些残留进程，再判断选股是否真的性能退化。
 - 使用 `rg --files` 做大范围文件枚举时不要再接 `Select-Object -First N` 截断；下游提前关闭管道会让 `rg` 返回 1。只想预览时先用更窄目录或 `-g` 过滤，或把结果存入变量后再取前 N 条。
+- `MarketDataPaths` 的根目录属性名是 `data_root`，不是 `root`；临时脚本写汇总元数据时不要猜 `paths.root`，否则会在长耗时预计算后因 `AttributeError` 失败。
+- Windows 上 `msedge` 可能不在 PATH；验证本地 HTML 时不要只用 `Get-Command msedge` 探测，优先 `Test-Path` 检查 `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe` 等标准安装路径，或显式容忍空结果。
+- PowerShell here-string 生成 HTML/JSON 时不要在脚本里硬编码中文 JSON key 或 UI 标签；可能被写成 `?` 并造成候选字段为空。用 Unicode 转义访问中文 key，生成后检查 HTML 中是否有 `??`、`"code":"000000"` 等乱码/空值特征。
+- Python `re.sub` 的 replacement 参数若拼入 JSON/HTML 且包含 `\u`、路径反斜杠等转义，会被当成替换模板解析并报 `re.error: bad escape \u`；替换大段 JSON 时用函数式 replacement（`lambda _m: text`）或字符串切片，不要直接传拼接字符串。
+- in-app browser 自动化打开较大的本地 file HTML（例如内嵌数十万字节 JSON 的 dashboard）可能在连接或截图阶段超时；先用系统 Edge headless 生成截图校验 HTML，再视情况压缩内嵌数据或分离 JSON 后重试 in-app browser。
+- PowerShell 里用 `rg` 搜多文件多关键词时，不要在一个双引号正则里混入大量转义双引号和文件路径；容易把路径也吞进 pattern 并触发 regex parse error。优先用单引号包裹完整 pattern，或拆成多条简单 `rg`。
+- PowerShell 下不要把 `src/.../*.py` 这类 glob 当作普通路径参数传给 `rg`，尤其工作区路径含特殊字符时可能报 os error 123；应直接搜索目录并用 `-g '*.py'` 过滤，或先用 `rg --files`/`Get-ChildItem -Filter` 枚举真实文件。
+- PowerShell here-string 管道给 Python 解析 CSV/JSON 时不要硬编码中文表头键（如 `策略`、`时间段`）；可能被替换成 `??` 并触发 `KeyError`。对比旧中文报表时优先用列下标或先从 header 动态映射。
+- PowerShell 探测可选路径或环境变量时不要直接用 `Get-ChildItem -LiteralPath <maybe-missing>` 或 `Get-ChildItem Env:NAME`；路径/变量缺失会返回非零。先用 `Test-Path` 判断，或显式把缺失视为正常空结果。
+- Windows PowerShell 旧版 `Format-Hex` 不支持 `-Count` 参数；需要查看文件头字节时用不带 `-Count` 的 `Format-Hex` 再截断输出，或改用 Python 读取少量 bytes，避免参数绑定失败。
+- 并行读取多组 wiki/源码大文件时不要把 `rg` 超时设在 30 秒左右；包含大量 Markdown 和特殊字符路径时容易在工具边界超时。改用单文件/小范围搜索，并把单条命令超时提高到 90 秒以上。
+- 用 `rg` 探测可选工具配置（如 `pyproject.toml` 中是否含 ruff/line-length）时，无匹配会返回 1；若无匹配是正常结果，应显式容忍 no-match，或先用确定存在的文件内容读取后再判断。
+- 用 `git apply --cached` 手写暂存补丁时，普通 unified hunk 的行号/行数很容易因手工删上下文而变成 `corrupt patch`；复杂选择性暂存优先拆成多个小补丁，并用 `--unidiff-zero` 或 `--recount` 校验。

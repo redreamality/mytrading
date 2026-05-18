@@ -213,7 +213,7 @@ uv run python -m mytrading select [options]
 | 策略名 | 中文名 |
 |--------|--------|
 | `bbi_kdj` | 少妇战法 |
-| `peak_kdj` | 填坑战法 |
+| `peak_kdj` | 填坑战法（辅助因子，默认关闭） |
 | `bbi_short_long` | 补票战法 |
 | `breakout_volume` | TePu战法 |
 | `big_bullish` | 暴力K战法 |
@@ -233,7 +233,7 @@ uv run python -m mytrading select
 # 使用指定策略
 uv run python -m mytrading select --strategy bbi_kdj
 
-# 使用多个策略
+# 使用多个策略（显式指定时仍可研究默认关闭策略）
 uv run python -m mytrading select --strategy bbi_kdj,peak_kdj
 
 # 指定日期

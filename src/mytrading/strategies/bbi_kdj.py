@@ -10,6 +10,9 @@ from mytrading.strategies.base import StrategyBase
 from mytrading.strategies.base_methods import base_get_entry_context
 from mytrading.strategies.bbi_kdj_exit import stable_lady_sell_signal
 from mytrading.strategies.bbi_kdj_metadata import (
+    fill_pit_factor_hits,
+    fill_pit_factor_snapshots,
+    fill_pit_score_bonus,
     stable_lady_exit_plan,
     stable_lady_factor_hits,
     stable_lady_trade_profile,
@@ -145,13 +148,13 @@ class BBIKDJStrategy(StrategyBase):
         return summarize_b1_setup(self._build_factor(hist))
 
     def get_signal_score(self, hist: pd.DataFrame) -> float:
-        return score_b1_setup(self._build_factor(hist))
+        return score_b1_setup(self._build_factor(hist)) + fill_pit_score_bonus(hist)
 
     def get_factor_hits(self, hist: pd.DataFrame) -> list[str]:
-        return stable_lady_factor_hits(self._build_factor(hist))
+        return stable_lady_factor_hits(self._build_factor(hist)) + fill_pit_factor_hits(hist)
 
     def get_factor_snapshots(self, hist: pd.DataFrame) -> dict[str, object]:
-        return {"b1_setup": asdict(self._build_factor(hist))}
+        return {"b1_setup": asdict(self._build_factor(hist)), **fill_pit_factor_snapshots(hist)}
 
     def get_trade_profile(self) -> dict[str, object]:
         return stable_lady_trade_profile()

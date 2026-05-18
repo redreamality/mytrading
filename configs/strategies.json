@@ -19,7 +19,7 @@
     }
   },
   "peak_kdj": {
-    "enabled": true,
+    "enabled": false,
     "description": "填坑战法：峰值检测 + 价格回归 + KDJ超卖",
     "params": {
       "j_threshold": -5,

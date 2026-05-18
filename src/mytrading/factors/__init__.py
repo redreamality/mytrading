@@ -45,6 +45,13 @@ from mytrading.factors.active_market import (
     build_active_market_snapshot,
 )
 from mytrading.factors.double_thirty import DoubleThirtySnapshot, build_double_thirty_snapshot
+from mytrading.factors.fill_pit_retest import (
+    FillPitRetestSnapshot,
+    build_fill_pit_retest_snapshot,
+    score_fill_pit_retest,
+    score_fill_pit_retest_signal,
+    summarize_fill_pit_retest,
+)
 from mytrading.factors.key_k_breakout import (
     KeyKBreakoutParams,
     KeyKBreakoutSnapshot,
@@ -102,6 +109,7 @@ __all__ = [
     "ActiveMarketSnapshot",
     "DoubleThirtySnapshot",
     "DripExitSnapshot",
+    "FillPitRetestSnapshot",
     "KDJExtremeSnapshot",
     "KeyKBreakoutParams",
     "KeyKBreakoutSnapshot",
@@ -130,6 +138,7 @@ __all__ = [
     "build_active_market_amount",
     "build_active_market_snapshot",
     "build_double_thirty_snapshot",
+    "build_fill_pit_retest_snapshot",
     "build_kdj_extreme_snapshot",
     "build_key_k_breakout_snapshot",
     "build_market_regime_input",
@@ -149,7 +158,10 @@ __all__ = [
     "is_white_above_yellow",
     "market_regime_from_payload",
     "score_b1_setup",
+    "score_fill_pit_retest",
+    "score_fill_pit_retest_signal",
     "score_violent_kline_retest_signal",
+    "summarize_fill_pit_retest",
     "summarize_b1_setup",
     "update_punch_through_state",
 ]

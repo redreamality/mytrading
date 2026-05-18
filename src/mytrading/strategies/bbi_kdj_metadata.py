@@ -1,5 +1,12 @@
 from __future__ import annotations
 
+from dataclasses import asdict
+
+from mytrading.factors import build_fill_pit_retest_snapshot, score_fill_pit_retest_signal
+
+
+FILL_PIT_BONUS_WEIGHT = 0.05
+
 
 def stable_lady_factor_hits(factor) -> list[str]:
     hits = []
@@ -14,6 +21,20 @@ def stable_lady_factor_hits(factor) -> list[str]:
     if factor.dif_value > 0:
         hits.append("DIF_POSITIVE_SCORE")
     return ["B1_SETUP", *hits] if factor.passed else hits
+
+
+def fill_pit_factor_hits(hist) -> list[str]:
+    snapshot = build_fill_pit_retest_snapshot(hist)
+    return ["FILL_PIT_RETEST"] if snapshot.passed else []
+
+
+def fill_pit_factor_snapshots(hist) -> dict[str, object]:
+    return {"fill_pit_retest": asdict(build_fill_pit_retest_snapshot(hist))}
+
+
+def fill_pit_score_bonus(hist) -> float:
+    return score_fill_pit_retest_signal(hist) * FILL_PIT_BONUS_WEIGHT
+
 
 
 def stable_lady_trade_profile() -> dict[str, object]:

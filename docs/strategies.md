@@ -1,8 +1,8 @@
 # 选股策略
 
-可用策略：`bbi_kdj`, `peak_kdj`, `bbi_short_long`, `inst_accumulation`, `super_b1`
+可用策略：`bbi_kdj`, `bbi_kdj_line_lifecycle`, `bbi_short_long`, `inst_accumulation`, `super_b1`
 
-`breakout_volume` 与 `big_bullish` 已降级为辅助确认/排序因子，默认不再作为独立策略参与选股；正式回测时通过 `--confirm-signals` 叠加到主策略。
+`peak_kdj`、`breakout_volume` 与 `big_bullish` 已降级为辅助确认/排序因子，默认不再作为独立策略参与选股；正式回测时通过 `--confirm-signals` 叠加到主策略，或由主策略读取对应因子做排序加分。
 
 另有一组默认关闭的知行蓝色层因子驱动策略：`zhixing_b2`, `zhixing_b2_parallel`, `zhixing_b2_eager_move`, `zhixing_b2_eager_double30`, `zhixing_b2_eager_active_market`, `zhixing_b2_eager_double30_active`, `zhixing_b2_quality_suite`, `zhixing_b3_basic`, `zhixing_pull_ticket`, `zhixing_brick_turn`。
 
@@ -27,9 +27,9 @@
 | `profit_bbi_distance_pct` | 0.05 | 触发高位减仓的 BBI 乖离 |
 | `profit_j_threshold` | 80.0 | 触发高位减仓的 J 值阈值 |
 
-### 2. Peak-KDJ (填坑战法)
+### 2. Peak-KDJ (填坑战法，辅助因子)
 
-检测历史价格峰值，当前价格回归到峰值附近（填坑），同时 KDJ 超卖。
+检测历史价格峰值，当前价格回归到旧峰附近（填坑），同时 KDJ 超卖。该信号默认不再单独进入每日候选池，而是以 `fill_pit_retest` 因子形式保留，用于辅助确认、解释和 B1 类策略的轻量排序加分。
 
 | 参数 | 默认值 | 说明 |
 |------|--------|------|
