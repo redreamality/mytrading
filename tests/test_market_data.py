@@ -91,6 +91,27 @@ def test_fetch_kline_akshare_maps_amount_and_turnover(monkeypatch) -> None:
     assert float(df.iloc[0]["turnover_rate"]) == 1.23
 
 
+def test_fetch_kline_akshare_falls_back_when_hist_is_empty(monkeypatch) -> None:
+    from mytrading.market_data import kline_sources as mod
+
+    def fake_daily(**_: object) -> pd.DataFrame:
+        return pd.DataFrame(
+            {
+                "date": ["2020-01-01"],
+                "open": [1],
+                "high": [2],
+                "low": [1],
+                "close": [2],
+                "volume": [1000],
+            }
+        )
+
+    monkeypatch.setitem(sys.modules, "akshare", types.SimpleNamespace(stock_zh_a_hist=lambda **_: pd.DataFrame()))
+    monkeypatch.setattr(mod, "fetch_kline_sina_daily", fake_daily)
+    df = mod.fetch_kline_akshare(code="000001", start="20200101", end="20200101", adjust="none")
+    assert float(df.iloc[0]["close"]) == 2.0
+
+
 def test_fetch_kline_eastmoney_parses_amount_and_turnover(monkeypatch) -> None:
     import requests
 
@@ -116,7 +137,10 @@ def test_fetch_kline_eastmoney_parses_amount_and_turnover(monkeypatch) -> None:
 def test_fetch_kline_sina_daily_normalizes_turnover_and_volume(monkeypatch) -> None:
     from mytrading.market_data.kline_sources import fetch_kline_sina_daily
 
+    captured: dict[str, str] = {}
+
     def fake_daily(**_: object) -> pd.DataFrame:
+        captured["symbol"] = str(_.get("symbol"))
         return pd.DataFrame(
             {
                 "date": ["2020-01-01"],
@@ -132,8 +156,25 @@ def test_fetch_kline_sina_daily_normalizes_turnover_and_volume(monkeypatch) -> N
 
     monkeypatch.setitem(sys.modules, "akshare", types.SimpleNamespace(stock_zh_a_daily=fake_daily))
     df = fetch_kline_sina_daily(code="000001", start="20200101", end="20200101", adjust="qfq")
+    assert captured["symbol"] == "sz000001"
     assert float(df.iloc[0]["volume"]) == 10.0
     assert float(df.iloc[0]["turnover_rate"]) == 1.23
+
+
+def test_fetch_kline_sina_daily_uses_bj_prefix_for_bse(monkeypatch) -> None:
+    from mytrading.market_data.kline_sources import fetch_kline_sina_daily
+
+    captured: dict[str, str] = {}
+
+    def fake_daily(**kwargs: object) -> pd.DataFrame:
+        captured["symbol"] = str(kwargs.get("symbol"))
+        return pd.DataFrame(
+            {"date": ["2020-01-01"], "open": [1], "high": [1], "low": [1], "close": [1], "volume": [1]}
+        )
+
+    monkeypatch.setitem(sys.modules, "akshare", types.SimpleNamespace(stock_zh_a_daily=fake_daily))
+    fetch_kline_sina_daily(code="920992", start="20200101", end="20200101", adjust="none")
+    assert captured["symbol"] == "bj920992"
 
 
 def test_enrich_one_kline_merges_market_fields_and_free_float(monkeypatch, tmp_path: Path) -> None:

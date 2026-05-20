@@ -82,6 +82,23 @@ class MarketDataPaths:
         adjust = normalize_adjust(adjust)
         return self.kline_week_dir / adjust / f"{code}.csv"
 
+    # -------------------- corporate actions / adjustment factors -------------------- #
+    @property
+    def corporate_action_dir(self) -> Path:
+        return self.data_root / "corporate_actions" / "cn-equity"
+
+    def xdxr_path(self, *, code: str) -> Path:
+        code = normalize_cn_equity_code(code)
+        return self.corporate_action_dir / "xdxr" / f"{code}.csv"
+
+    @property
+    def adjustment_factor_dir(self) -> Path:
+        return self.data_root / "kline" / "cn-equity" / "adjustment_factors"
+
+    def adjustment_factor_path(self, *, code: str) -> Path:
+        code = normalize_cn_equity_code(code)
+        return self.adjustment_factor_dir / f"{code}.csv"
+
     # -------------------- mktcap -------------------- #
     @property
     def mktcap_dir(self) -> Path:
@@ -150,4 +167,3 @@ class MarketDataPaths:
     @property
     def failed_stocks_path(self) -> Path:
         return self.meta_dir / "failed_stocks.txt"
-

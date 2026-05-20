@@ -165,3 +165,8 @@
 - 用 `rg` 探测可选工具配置（如 `pyproject.toml` 中是否含 ruff/line-length）时，无匹配会返回 1；若无匹配是正常结果，应显式容忍 no-match，或先用确定存在的文件内容读取后再判断。
 - 用 `git apply --cached` 手写暂存补丁时，普通 unified hunk 的行号/行数很容易因手工删上下文而变成 `corrupt patch`；复杂选择性暂存优先拆成多个小补丁，并用 `--unidiff-zero` 或 `--recount` 校验。
 - `git push` 若报 `OpenSSL SSL_connect: SSL_ERROR_SYSCALL in connection to github.com:443`，先检查全局 `http.proxy`/`https.proxy` 是否指向不可用本地代理；可用 `git -c http.proxy= -c https.proxy= push ...` 临时清空代理重试。
+- PowerShell 中用 `foreach (...) { ... }` 生成对象后不要直接接管道做 `Format-Table` 等格式化；先赋值给 `$rows` 再管道，否则容易触发 `An empty pipe element is not allowed`。
+- 统计 5000+ 个行情 CSV 覆盖率时不要逐行读完整文件；优先只读表头和文件尾部少量字节抽取最后日期，否则简单诊断也可能超过 2 分钟工具超时。
+- 高并发补全行情时不要让多个进程同时写同一个 `data/meta/provenance.json`；旧实现共享固定 `.tmp`/`.lock` 会触发 `PermissionError`、`Extra data` 或锁超时。大批量补数先关闭 provenance，或确认 JSON 写入使用唯一临时文件和足够长锁等待。
+- 北交所 `4/8/9` 号段用 AKShare/Sina 日线时应使用 `bj` 前缀（如 `bj920992`），不要把 `920xxx` 当上海 `sh` 前缀，否则会 `KeyError: 'date'` 或 raw empty。
+- `ak.stock_zh_a_hist_tx`/腾讯历史接口对部分退市、北交所或异常代码可能长时间卡住；不要把它放进全市场自动 fallback，除非先做单票超时隔离。
