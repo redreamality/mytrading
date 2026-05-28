@@ -27,6 +27,7 @@ uv run python -m mytrading backtest --strategy bbi_kdj --start 2024-01-01 --end 
 ## 研究文档
 
 - [RQ1 研究工作区](../research/rq1/README.md) - 上涨区间内行业轮动分析
+- [RQ2 研究工作区](../research/rq2/README.md) - 涨价品种 + 财报印证漏斗
 - [研究问题](research/研究问题.txt) - 当前研究主题摘要
 
 ## 开发文档
