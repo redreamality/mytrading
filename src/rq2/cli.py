@@ -73,6 +73,10 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="信号验证结束日 (默认 2024-12-31).",
     )
 
+    _add_common_args(sub.add_parser("build-industry-profile",
+        help="基于 N=298 大表构建行业 alpha tier 档案."))
+    _add_common_args(sub.add_parser("walkforward-validate",
+        help="对 N=298 大表倒推漏斗 + 按 recommendation 分组验证 D+60 alpha."))
     _add_common_args(sub.add_parser("fetch-announcements", help="只跑巨潮公告抓取。"))
     financials = sub.add_parser("fetch-financials", help="只跑 akshare 财报补全。")
     _add_common_args(financials)
@@ -129,5 +133,50 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "validate-signal":
         validate_signal(cfg)
         return 0
+    if args.cmd == "build-industry-profile":
+        _build_industry_profile(cfg)
+        return 0
+    if args.cmd == "walkforward-validate":
+        _run_walkforward(cfg)
+        return 0
 
     raise ValueError(f"Unknown command: {args.cmd}")
+
+
+def _build_industry_profile(cfg: RQ2Config) -> None:
+    import pandas as pd
+    from rq2.industry_alpha import build_industry_alpha_profile
+
+    samples_path = cfg.output_dir / "2026-05-28" / "signal_validation_samples.csv"
+    if not samples_path.exists():
+        raise FileNotFoundError(
+            f"先跑 validate-signal 生成 {samples_path}，再 build-industry-profile"
+        )
+    samples = pd.read_csv(samples_path, encoding="utf-8-sig",
+                           dtype={"stock_code": str})
+    profile = build_industry_alpha_profile(samples, cfg.cache_dir)
+    print(f"[rq2] industry_alpha_profile: {len(profile)} industries")
+    print(profile.to_string(index=False))
+
+
+def _run_walkforward(cfg: RQ2Config) -> None:
+    import pandas as pd
+    from datetime import date
+    from rq2.walkforward import render_walkforward_md, run_walkforward_validation
+
+    samples_path = cfg.output_dir / "2026-05-28" / "signal_validation_samples.csv"
+    if not samples_path.exists():
+        raise FileNotFoundError(
+            f"先跑 validate-signal 生成 {samples_path}，再 walkforward-validate"
+        )
+    samples = pd.read_csv(samples_path, encoding="utf-8-sig",
+                           dtype={"stock_code": str})
+    replay, summary = run_walkforward_validation(samples, cfg.cache_dir,
+                                                  sector_cache_dir=cfg.cache_dir)
+    out_dir = cfg.output_dir / date.today().strftime("%Y-%m-%d")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    md_path = out_dir / "walkforward_validation.md"
+    md_path.write_text(render_walkforward_md(replay, summary), encoding="utf-8")
+    replay.to_csv(out_dir / "walkforward_replay.csv", index=False, encoding="utf-8-sig")
+    print(f"[walkforward] N={len(replay)} -> {md_path}")
+    print(summary.to_string(index=False))

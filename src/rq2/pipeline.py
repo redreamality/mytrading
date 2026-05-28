@@ -5,13 +5,8 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
 
-import pandas as pd
-
-from rq2.event_study import (
-    render_signal_validation_md,
-    step5_event_study,
-    validate_signal_historical,
-)
+from rq2.actionable import build_actionable_candidates, write_actionable_outputs
+from rq2.event_study import step5_event_study
 from rq2.funnel import (
     step1_signal_pool,
     step2_industry_map,
@@ -20,6 +15,7 @@ from rq2.funnel import (
 )
 from rq2.paths import DEFAULT_CACHE_DIR, DEFAULT_OUTPUT_DIR, PRICE_HIKE_TABLE_PATH, RQ2CachePaths
 from rq2.report import write_outputs
+from rq2.signal_validation_runner import run_signal_validation
 from rq2.sources.akshare_financials import (
     cache_financials,
     check_earnings_confirmation,
@@ -106,10 +102,18 @@ def run_rq2(config: RQ2Config) -> RQ2Result:
                             "skipped": config.skip_backtest})
 
     paths = write_outputs(pool5, stats, config.output_dir, run_date)
+
+    actionable = build_actionable_candidates(
+        pool5, run_date=run_date, sector_cache_dir=config.cache_dir,
+    )
+    actionable_path = write_actionable_outputs(actionable, config.output_dir, run_date)
+    stats["steps"].append({"name": "step6_actionable", "input": len(pool5),
+                            "output": len(actionable), "elapsed_s": "-"})
+
     print(
         f"[rq2] run_date={run_date} smoke={config.smoke}: "
         f"step1={len(pool1)} step2={len(pool2)} step3={len(pool3)} step4={len(pool4)} "
-        f"step5={len(pool5)} -> {paths['candidates']}"
+        f"step5={len(pool5)} actionable={len(actionable)} -> {paths['candidates']}"
     )
     return RQ2Result(
         candidates_csv=paths["candidates"],
@@ -120,29 +124,12 @@ def run_rq2(config: RQ2Config) -> RQ2Result:
 
 
 def validate_signal(config: RQ2Config) -> Path:
-    run_date = config.run_date or date.today()
-    if not PRICE_HIKE_TABLE_PATH.exists():
-        raise FileNotFoundError(
-            f"价格提价公告大表不存在: {PRICE_HIKE_TABLE_PATH}。先跑 fetch-announcements 抓数据。"
-        )
-    events_df = pd.read_csv(PRICE_HIKE_TABLE_PATH, encoding="utf-8-sig")
-    samples_df, summary_df = validate_signal_historical(
-        events_df,
-        start_date=config.validation_start,
-        end_date=config.validation_end,
+    return run_signal_validation(
+        output_dir=config.output_dir,
+        validation_start=config.validation_start,
+        validation_end=config.validation_end,
+        run_date=config.run_date,
     )
-    md = render_signal_validation_md(
-        samples_df, summary_df,
-        start=config.validation_start, end=config.validation_end,
-    )
-    out_dir = Path(config.output_dir) / run_date.strftime("%Y-%m-%d")
-    out_dir.mkdir(parents=True, exist_ok=True)
-    md_path = out_dir / "signal_validation.md"
-    md_path.write_text(md, encoding="utf-8")
-    samples_path = out_dir / "signal_validation_samples.csv"
-    samples_df.to_csv(samples_path, index=False, encoding="utf-8-sig")
-    print(f"[rq2] signal validation: N={len(samples_df)} -> {md_path}")
-    return md_path
 
 
 def fetch_announcements(config: RQ2Config) -> Path:

@@ -98,7 +98,33 @@ agent 每周一早 9 点跑：
    - 候选数 < 3 → 调小 `--min-confirmation-score`（3→2）重跑；若仍 < 3 见 §9 人工兜底
    - 候选数 > 30 → 调大 `--min-confirmation-score`（3→4）
    - 任一 step 报错 → 看 `funnel_stats.json` 找 step；东财问题见 §8
-4. 在 `report.md` 末尾追加"本周观察"节，结构：本周候选 / 行业级信号 / 与上周 diff / 待人工判断项
+4. **看 actionable_candidates.csv 的 `recommendation` 字段**（Step6 决策树输出）：
+   - `strong_buy`：行业 tier=strong + 财报 score≥3 + 公告 ≤30 天 + PE 3年分位<70。直接进观察池
+   - `watch`：strong/medium tier 但 days 30-60 或 score=2。准备但不下单
+   - `pass`：weak tier 行业（食品饮料/小金属/钢铁/塑料等）。即使财报印证过也不推 — 历史 alpha 弱
+   - `alpha_consumed`：days>60 或 current_excess≥中位数 alpha×0.8。已错过最佳窗口
+5. 在 `report.md` 末尾追加"本周观察"节，结构：本周候选 / 行业级信号 / 与上周 diff / 待人工判断项
+
+### ⚠️ 期望收益基准（关键认知更新，Task #11/12）
+
+旧版基于 N=50 手动子集得出"D+60 平均超额 +17.9%、胜率 64%"，**存在存活者偏差**。
+
+Task #11 扩词后 N=298 大表的真实分布：
+- D+60 **均值** +8.77%（被少数大涨拉高）
+- D+60 **中位数** +2.45% ← **策略期望应基于此**
+- 全集胜率 55.7%（旧 N=50 = 64% 是幸存者高位）
+- 行业 β 主导：钛白粉/化学原料 tier=medium (t=4.8, win=57%)，食品饮料 tier=weak (t=0.23, win=37%)
+
+**操作含义**：
+- 期望收益按 D+60 中位数 +2.45%，**不要按均值 +8.77% 设预期**（避免追高失望）
+- 行业 tier 比单股财报印证更重要 — 一只食品饮料股 score=4 仍是 pass，因为行业整体不显著
+- `actionable_candidates.csv` 的 `expected_remaining_alpha_median` 列已自动按中位数计算，参考它做仓位/止盈
+
+### Step6 行业 alpha tier 维护
+
+- `data/announcements/cn-equity/price_hike/industry_alpha_profile.csv` 是 tier 数据源
+- 每次大表扩容（fetch-announcements 后）应 rerun `uv run --no-sync python -m rq2 build-industry-profile` 刷新 tier
+- tier 门槛硬编码在 `src/rq2/industry_alpha.py::_classify_tier`：strong = N≥10 ∧ t≥3 ∧ 胜率≥60%；medium = N≥5 ∧ t≥2 ∧ 胜率≥55%；其余 weak
 
 ## 8. 已知坑 / lessons-learned
 

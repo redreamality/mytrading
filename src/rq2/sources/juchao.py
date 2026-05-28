@@ -26,6 +26,13 @@ DEFAULT_KEYWORDS: tuple[str, ...] = (
     "提价",
     "涨价",
     "上调",
+    "调整产品价格",
+    "精矿交易价格",
+    "调整销售价格",
+    "销售价格调整",
+    "售价上调",
+    "出厂价",
+    "电价上调",
 )
 
 DEFAULT_TITLE_BLACKLIST: tuple[str, ...] = (

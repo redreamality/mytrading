@@ -26,6 +26,11 @@ def build_stock_to_industry_map(
             return loaded
 
     paths = MarketDataPaths(data_root=cache_dir / "_mytrading_sector")
+    mapping = _build_from_local_csv(paths)
+    if mapping:
+        index_path.write_text(json.dumps(mapping, ensure_ascii=False, indent=2), encoding="utf-8")
+        return mapping
+
     prov = ProvenanceStore(path=paths.provenance_path)
     try:
         industries, _ = fetch_industry_list(paths=paths, prov=prov, force_refresh=force_refresh)
@@ -33,7 +38,6 @@ def build_stock_to_industry_map(
         index_path.write_text(json.dumps({"__error__": str(exc)}, ensure_ascii=False), encoding="utf-8")
         return {}
 
-    mapping: dict[str, str] = {}
     for ind in industries:
         try:
             codes, _ = fetch_industry_constituents(
@@ -44,6 +48,29 @@ def build_stock_to_industry_map(
         for code in codes:
             mapping.setdefault(code, ind.name)
     index_path.write_text(json.dumps(mapping, ensure_ascii=False, indent=2), encoding="utf-8")
+    return mapping
+
+
+def _build_from_local_csv(paths: MarketDataPaths) -> dict[str, str]:
+    import pandas as pd
+    list_path = paths.industry_list_path
+    const_dir = paths.sector_constituents_dir / "industry"
+    if not list_path.exists() or not const_dir.exists():
+        return {}
+    ind_list = pd.read_csv(list_path, dtype=str)
+    if "code" not in ind_list.columns or "name" not in ind_list.columns:
+        return {}
+    name_lookup = dict(zip(ind_list["code"].astype(str), ind_list["name"].astype(str)))
+    mapping: dict[str, str] = {}
+    for csv_path in const_dir.glob("*.csv"):
+        ind_name = name_lookup.get(csv_path.stem)
+        if not ind_name:
+            continue
+        df = pd.read_csv(csv_path, dtype=str)
+        if "code" not in df.columns:
+            continue
+        for code in df["code"].tolist():
+            mapping.setdefault(str(code).zfill(6), ind_name)
     return mapping
 
 
