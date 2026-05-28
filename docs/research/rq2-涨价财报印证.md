@@ -126,6 +126,43 @@ Task #11 扩词后 N=298 大表的真实分布：
 - 每次大表扩容（fetch-announcements 后）应 rerun `uv run --no-sync python -m rq2 build-industry-profile` 刷新 tier
 - tier 门槛硬编码在 `src/rq2/industry_alpha.py::_classify_tier`：strong = N≥10 ∧ t≥3 ∧ 胜率≥60%；medium = N≥5 ∧ t≥2 ∧ 胜率≥55%；其余 weak
 
+### ⚠️⚠️⚠️ OOS 严格验证结论（关键，Task #15）
+
+Task #13 in-sample 看到的"score=2 是 sweet spot, medium×score=2 中位数 +14.7% win 71%" **被 Task #15 严格 OOS 翻盘**：
+
+5 fold OOS (2017~Y-1 训练 → Y 测试, Y∈{2020-2024})，N=191 OOS 样本：
+
+| 分组 | N | mean | median | win | t |
+|---|---|---|---|---|---|
+| ALL_OOS | 191 | **-1.09%** | **-5.09%** | **39.3%** | -0.73 |
+| score=4 | 21 | -8.83% | -7.83% | 19.1% | **-2.96 (显著为负!)** |
+| score=2 | 56 | +2.10% | +0.09% | 50.0% | 0.78 (不显著) |
+| medium×score=2 | 13 | +10.45% | -3.55% | 46.2% | 1.14 (N 太小, 均值被极少数大涨拉) |
+
+按年:
+- 2021 (钛白粉涨价潮): +3.58% 微正
+- 2020/2022/2023/2024: 全负
+- **2023 (PPI 通缩年): -6.05%, win 25%, t=-2.57 显著为负**
+
+**结论：信号在严格 OOS 下整体 alpha 消失甚至变负**：
+- in-sample 高 t / 高胜率严重过拟合，主要由 2021 涨价潮特例驱动
+- A 股提价信号在 PPI 通缩年（2022-2024）失效，**单独使用毫无优势**
+- score=4 反而显著为负 (t=-2.96) — 公告日已被市场充分定价
+
+**SOP 操作含义**：
+- **不要把这个 SOP 当作"周一跑一跑就能选股"的自动化工具**
+- 仅在 PPI 同比上行 + 行业景气拐点已确认（人工判断）时启用候选筛选
+- `actionable_candidates.csv` 的 `recommendation=strong_buy` **不能机械买入**，必须通过人工兜底（§9）二次过滤
+- 期望收益按 OOS 中位数 -5%（不是 in-sample +2.45%），即"大概率亏 5%"的认知前提下做仓位
+
+### 决策树为何不改
+
+按 Task #16 "数据说话" 原则：
+- 情景 B (OOS 退化) 落地，**actionable.py 决策树保持原版（strong tier + score≥3 → strong_buy）**
+- 不引入 score=2 sweet spot 假设（已被 OOS 证伪）
+- 不放宽 strong tier 门槛 (60% 胜率) — 反而应该收紧
+- **真正的修正在认知层**：操作者必须理解信号的 OOS 局限，不能用 in-sample 数据骗自己
+
 ## 8. 已知坑 / lessons-learned
 
 精简自 `research/rq2/cache/announcements/keyword_calibration.md`，每轮跑完追加：

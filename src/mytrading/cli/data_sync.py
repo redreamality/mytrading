@@ -15,7 +15,15 @@ def add_sync_args(data_sub: argparse._SubParsersAction) -> None:
     sy.add_argument("--daily", action="store_true", help="Run daily tasks (mktcap, kline, index).")
     sy.add_argument("--weekly", action="store_true", help="Run weekly tasks (weekly kline, sector lists).")
     sy.add_argument("--quarterly", action="store_true", help="Run quarterly tasks (financial reports).")
+    sy.add_argument(
+        "--ths-quarterly", action="store_true",
+        help="Run akshare THS 单季财报本地化 to data/financial_quarterly/.",
+    )
     sy.add_argument("--all", action="store_true", help="Run all tasks.")
+    sy.add_argument("--ths-rate-limit", type=float, default=2.0,
+                    help="THS quarterly sync rate limit seconds per stock.")
+    sy.add_argument("--ths-limit", type=int, default=None,
+                    help="THS quarterly sync: process only first N stocks (testing).")
     sy.add_argument("--start", default="2019-01-01", help="Start date for kline/index data.")
     sy.add_argument("--end", default="today", help="End date for kline/index data.")
     sy.add_argument("--adjust", default="qfq", choices=["qfq", "hfq", "none"])
@@ -44,6 +52,9 @@ def run_sync(args: argparse.Namespace) -> int:
     data_root = Path(args.data_root) if args.data_root else default_data_root()
     paths = MarketDataPaths(data_root)
     prov = ProvenanceStore(paths.provenance_path)
+
+    if getattr(args, "ths_quarterly", False):
+        return _run_ths_quarterly(paths, args)
 
     # Determine which tasks to run
     tasks = []
@@ -91,3 +102,18 @@ def run_sync(args: argparse.Namespace) -> int:
     # Return non-zero if any task failed
     failed_count = sum(1 for r in report.results if not r.success)
     return 1 if failed_count > 0 else 0
+
+
+def _run_ths_quarterly(paths: MarketDataPaths, args: argparse.Namespace) -> int:
+    from mytrading.market_data.sync_financial_quarterly import (
+        sync_quarterly_financials_for_all,
+    )
+    print("[ths-quarterly] starting full-market akshare THS sync")
+    stats = sync_quarterly_financials_for_all(
+        paths,
+        skip_existing=not args.force_refresh,
+        rate_limit_seconds=args.ths_rate_limit,
+        limit=args.ths_limit,
+    )
+    print(f"[ths-quarterly] DONE: {stats.as_dict()}")
+    return 0 if stats.failed < stats.total else 1

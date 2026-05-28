@@ -132,6 +132,18 @@ class MarketDataPaths:
     def financial_download_dir(self) -> Path:
         return self.financial_dir / "raw"
 
+    @property
+    def financial_quarterly_dir(self) -> Path:
+        return self.data_root / "financial_quarterly" / "cn-equity"
+
+    def financial_quarterly_path(self, *, code: str) -> Path:
+        code = normalize_cn_equity_code(code)
+        return self.financial_quarterly_dir / f"{code}.csv"
+
+    @property
+    def financial_quarterly_failures_path(self) -> Path:
+        return self.financial_quarterly_dir / "_failures.csv"
+
     # -------------------- sector -------------------- #
     @property
     def sector_dir(self) -> Path:
