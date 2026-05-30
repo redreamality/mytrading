@@ -95,11 +95,15 @@ def fetch_kline_akshare(*, code: str, start: str, end: str, adjust: str) -> pd.D
             adjust=ak_adjust,
         )
     except Exception:
-        try:
-            return fetch_kline_eastmoney(code=code, start=start, end=end, adjust=adjust)
-        except Exception:
-            return fetch_kline_sina_daily(code=code, start=start, end=end, adjust=adjust)
+        raw = pd.DataFrame()
     if raw is None or len(raw) == 0:
+        for fetcher in (fetch_kline_eastmoney, fetch_kline_sina_daily):
+            try:
+                fallback = fetcher(code=code, start=start, end=end, adjust=adjust)
+            except Exception:
+                fallback = pd.DataFrame()
+            if fallback is not None and not fallback.empty:
+                return fallback
         return pd.DataFrame()
 
     col_map = {
@@ -170,7 +174,7 @@ def fetch_kline_eastmoney(*, code: str, start: str, end: str, adjust: str) -> pd
 def fetch_kline_sina_daily(*, code: str, start: str, end: str, adjust: str) -> pd.DataFrame:
     code = normalize_cn_equity_code(code)
     adjust = normalize_adjust(adjust)
-    market = "sh" if code.startswith(("5", "6", "9")) else "sz"
+    market = "bj" if code.startswith(("4", "8", "9")) else ("sh" if code.startswith(("5", "6")) else "sz")
     ak_adjust = "" if adjust == "none" else adjust
 
     import akshare as ak

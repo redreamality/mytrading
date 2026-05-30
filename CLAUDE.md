@@ -23,6 +23,12 @@
 - Python package manager: **uv**
 - Language: **Chinese** for communication
 
+### 跑 Python 的避坑（hook 行为，2026-05-29 实测）
+- 项目 hook 会 deny 任何含 `python` 字面量但 `python` 未紧跟 `uv run` 的命令（报 `always use uv`）。
+- 因此 `uv run --no-sync python ...` 会被拒（`--no-sync` 夹在中间打断了 `uv run python` 邻接）。正确写法是 **`uv run python <script.py | -m module | -c ...>`**（python 紧跟 uv run）。
+- venv 已同步时 `uv run` 不联网，不会触发 aliyun mirror 防火墙（socket 10013），所以多数情况下省掉 `--no-sync` 即可；只有 lock/deps 变动需要 resolve 时才会撞墙。
+- 不含 `python` 字面量的命令（如 `uv run --no-sync pytest ...`、`uv run ruff ...`）不受此 hook 影响。
+
 ## Workflows
 
 ### autoresearch — 自驱动量化策略迭代

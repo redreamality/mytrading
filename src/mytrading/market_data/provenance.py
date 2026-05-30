@@ -23,7 +23,7 @@ def utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def _acquire_file_lock(lock_path: Path, timeout: float = 30.0) -> None:
+def _acquire_file_lock(lock_path: Path, timeout: float = 300.0) -> None:
     """获取基于文件的跨进程锁。
 
     简单自旋锁：创建 .lock 文件表示占用，删除表示释放。
@@ -36,10 +36,16 @@ def _acquire_file_lock(lock_path: Path, timeout: float = 30.0) -> None:
             return
         except FileExistsError:
             if time.monotonic() > deadline:
-                # 超时后强制清除可能残留的锁文件
-                logger.warning("Lock timeout, forcing removal: %s", lock_path)
-                lock_path.unlink(missing_ok=True)
-                continue
+                try:
+                    stale_seconds = time.time() - lock_path.stat().st_mtime
+                except FileNotFoundError:
+                    continue
+                if stale_seconds > timeout:
+                    logger.warning("Removing stale lock: %s", lock_path)
+                    lock_path.unlink(missing_ok=True)
+                    deadline = time.monotonic() + timeout
+                    continue
+                raise TimeoutError(f"Timed out waiting for lock: {lock_path}")
             time.sleep(0.05)
 
 
