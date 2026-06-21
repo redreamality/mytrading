@@ -93,7 +93,6 @@ class BlueFactorStrategyBase(StrategyBase):
                 "s1_volume_ratio": 2.0,
                 "s1_drop_pct": 0.03,
                 "drip_trim_ratio": 0.33,
-                "white_line_sell_ratio": 0.5,
             }
         )
         return context

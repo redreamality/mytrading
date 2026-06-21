@@ -6,22 +6,15 @@ from datetime import date
 import pandas as pd
 
 from mytrading.factors import build_b1_setup_snapshot, score_b1_setup, summarize_b1_setup
+from mytrading.factors.profit_activation import DEFAULT_POST_RISE_EXIT_ACTIVATE_PROFIT
 from mytrading.strategies.base import StrategyBase
 from mytrading.strategies.base_methods import base_get_entry_context
+from mytrading.strategies.bbi_kdj_bbi_trend import check_bbi_uptrend_fast
 from mytrading.strategies.bbi_kdj_exit import stable_lady_sell_signal
-from mytrading.strategies.bbi_kdj_metadata import (
-    fill_pit_factor_hits,
-    fill_pit_factor_snapshots,
-    fill_pit_score_bonus,
-    stable_lady_exit_plan,
-    stable_lady_factor_hits,
-    stable_lady_trade_profile,
-)
-from mytrading.strategies.bbi_kdj_precompute import (
-    check_bbi_uptrend_fast,
-    precompute_bbi_kdj_signals,
-)
+import mytrading.strategies.bbi_kdj_metadata as metadata
+from mytrading.strategies.bbi_kdj_precompute import precompute_bbi_kdj_signals
 from mytrading.strategies.registry import register
+from mytrading.strategies.stable_lady_s1_guard import DEFAULT_S1_LOOKBACK_DAYS, has_recent_s1_before_selection
 from mytrading.stoploss import TickStopLoss
 
 
@@ -45,6 +38,10 @@ class BBIKDJStrategy(StrategyBase):
         bbi_flat_tolerance_pct: float = 0.003,
         profit_bbi_distance_pct: float = 0.05,
         profit_j_threshold: float = 80.0,
+        post_rise_exit_activate_profit: float = DEFAULT_POST_RISE_EXIT_ACTIVATE_PROFIT,
+        early_no_rise_days: int = 5,
+        entry_low_stop_tick_buffer: float = 0.05,
+        s1_lookback_days: int = DEFAULT_S1_LOOKBACK_DAYS,
     ) -> None:
         self.j_threshold = j_threshold
         self.bbi_min_window = bbi_min_window
@@ -59,6 +56,10 @@ class BBIKDJStrategy(StrategyBase):
         self.bbi_flat_tolerance_pct = bbi_flat_tolerance_pct
         self.profit_bbi_distance_pct = profit_bbi_distance_pct
         self.profit_j_threshold = profit_j_threshold
+        self.post_rise_exit_activate_profit = post_rise_exit_activate_profit
+        self.early_no_rise_days = early_no_rise_days
+        self.entry_low_stop_tick_buffer = entry_low_stop_tick_buffer
+        self.s1_lookback_days = s1_lookback_days
         super().__init__(
             j_threshold=j_threshold,
             bbi_min_window=bbi_min_window,
@@ -73,6 +74,10 @@ class BBIKDJStrategy(StrategyBase):
             bbi_flat_tolerance_pct=bbi_flat_tolerance_pct,
             profit_bbi_distance_pct=profit_bbi_distance_pct,
             profit_j_threshold=profit_j_threshold,
+            post_rise_exit_activate_profit=post_rise_exit_activate_profit,
+            early_no_rise_days=early_no_rise_days,
+            entry_low_stop_tick_buffer=entry_low_stop_tick_buffer,
+            s1_lookback_days=s1_lookback_days,
         )
 
     def _validate_params(self) -> None:
@@ -84,12 +89,16 @@ class BBIKDJStrategy(StrategyBase):
             raise ValueError("j_threshold must be <= 13 for stable lady B1")
         if self.min_reward_risk <= 0:
             raise ValueError("min_reward_risk must be > 0")
+        if self.early_no_rise_days < 1:
+            raise ValueError("early_no_rise_days must be >= 1")
+        if self.s1_lookback_days < 0:
+            raise ValueError("s1_lookback_days must be >= 0")
 
     def _prepare_history(self, hist: pd.DataFrame) -> pd.DataFrame:
-        return hist.tail(self.max_window + 20)
+        return hist.tail(max(self.max_window + 20, self.s1_lookback_days + 6))
 
     def _passes_filters(self, hist: pd.DataFrame) -> bool:
-        return self._build_factor(hist).passed
+        return self._build_factor(hist).passed and not has_recent_s1_before_selection(hist, lookback_days=self.s1_lookback_days)
 
     def precompute_signals(
         self,
@@ -110,6 +119,7 @@ class BBIKDJStrategy(StrategyBase):
             min_reward_risk=self.min_reward_risk,
             target_lookback=self.target_lookback,
             bbi_flat_tolerance_pct=self.bbi_flat_tolerance_pct,
+            s1_lookback_days=self.s1_lookback_days,
         )
 
     def _check_bbi_uptrend_fast(self, bbi_seg) -> bool:
@@ -136,10 +146,7 @@ class BBIKDJStrategy(StrategyBase):
         )
 
     def get_stop_loss(self):
-        return TickStopLoss(tick_buffer=0.05, use_close=True)
-
-    def get_profit_runner(self):
-        return None
+        return TickStopLoss(tick_buffer=self.entry_low_stop_tick_buffer, use_close=True)
 
     def supports_structured_signals(self) -> bool:
         return True
@@ -148,43 +155,33 @@ class BBIKDJStrategy(StrategyBase):
         return summarize_b1_setup(self._build_factor(hist))
 
     def get_signal_score(self, hist: pd.DataFrame) -> float:
-        return score_b1_setup(self._build_factor(hist)) + fill_pit_score_bonus(hist)
+        return score_b1_setup(self._build_factor(hist)) + metadata.fill_pit_score_bonus(hist)
 
     def get_factor_hits(self, hist: pd.DataFrame) -> list[str]:
-        return stable_lady_factor_hits(self._build_factor(hist)) + fill_pit_factor_hits(hist)
+        return metadata.stable_lady_factor_hits(self._build_factor(hist)) + metadata.fill_pit_factor_hits(hist)
 
     def get_factor_snapshots(self, hist: pd.DataFrame) -> dict[str, object]:
-        return {"b1_setup": asdict(self._build_factor(hist)), **fill_pit_factor_snapshots(hist)}
+        return {"b1_setup": asdict(self._build_factor(hist)), **metadata.fill_pit_factor_snapshots(hist)}
 
     def get_trade_profile(self) -> dict[str, object]:
-        return stable_lady_trade_profile()
+        return metadata.stable_lady_trade_profile()
 
     def get_exit_plan(self) -> list[str]:
-        return stable_lady_exit_plan()
+        return metadata.stable_lady_exit_plan()
 
     def get_entry_context(self, hist: pd.DataFrame) -> dict:
-        context = base_get_entry_context(hist)
-        context.update(
-            {
-                "signal_family": "B1",
-                "use_zhixing_lifecycle": True,
-                "use_release_profit_lifecycle": False,
-                "use_line_defense_lifecycle": False,
-                "patience_days": 3,
-                "no_rise_action": "sell",
-                "s1_volume_ratio": 2.0,
-                "s1_drop_pct": 0.03,
-                "drip_trim_ratio": 0.33,
-                "stop_buffer_pct": self.stop_buffer_pct,
-            }
+        return metadata.stable_lady_entry_context(
+            base_get_entry_context(hist),
+            stop_buffer_pct=self.stop_buffer_pct,
+            early_no_rise_days=self.early_no_rise_days,
+            post_rise_exit_activate_profit=self.post_rise_exit_activate_profit,
         )
-        return context
 
     def get_initial_stop_price(self, hist: pd.DataFrame) -> float | None:
         context = self.get_entry_context(hist)
         if "entry_low" not in context:
             return None
-        return float(context["entry_low"]) - 0.05
+        return float(context["entry_low"]) - self.entry_low_stop_tick_buffer
 
     def _build_factor(self, hist: pd.DataFrame):
         return build_b1_setup_snapshot(

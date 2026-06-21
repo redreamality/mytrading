@@ -4,6 +4,10 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from mytrading.factors.profit_activation import (
+    DEFAULT_POST_RISE_EXIT_ACTIVATE_PROFIT,
+    post_rise_exit_activated,
+)
 from mytrading.indicators import compute_bbi, compute_kdj
 from mytrading.stoploss import PositionInfo
 
@@ -26,9 +30,20 @@ def stable_lady_sell_signal(
 
     two_below = _two_consecutive_below_bbi(hist, position.buy_date)
     if two_below:
-        close_price = float(current_bar["close"])
-        bbi_value = float(hist["BBI"].iloc[-1])
-        return True, f"策略卖出: 连续2日跌破BBI ({close_price:.2f} < {bbi_value:.2f})"
+        activated = post_rise_exit_activated(
+            position,
+            history,
+            activate_profit=float(
+                position.entry_context.get(
+                    "post_rise_exit_activate_profit",
+                    DEFAULT_POST_RISE_EXIT_ACTIVATE_PROFIT,
+                )
+            ),
+        )
+        if activated:
+            close_price = float(current_bar["close"])
+            bbi_value = float(hist["BBI"].iloc[-1])
+            return True, f"策略卖出: 连续2日跌破BBI ({close_price:.2f} < {bbi_value:.2f})"
 
     trim = _profit_trim_signal(
         position,

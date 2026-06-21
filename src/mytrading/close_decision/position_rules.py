@@ -52,6 +52,7 @@ def extract_lifecycle_state(entry_context: dict) -> dict:
         "lady_second_trim_done",
         "drip_done",
         "yellow_punch_through_threshold",
+        "post_rise_exit_activate_profit",
         "use_zhixing_lifecycle",
     )
     return {key: entry_context[key] for key in keys if key in entry_context}

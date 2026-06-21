@@ -16,6 +16,7 @@ from mytrading.strategies.registry import (
 
 # 导入所有策略以触发注册
 from mytrading.strategies.bbi_kdj import BBIKDJStrategy
+from mytrading.strategies.bbi_kdj_line_lifecycle import BBIKDJLineLifecycleStrategy
 from mytrading.strategies.peak_kdj import PeakKDJStrategy
 from mytrading.strategies.bbi_short_long import BBIShortLongStrategy
 from mytrading.strategies.breakout_volume import BreakoutVolumeStrategy
@@ -54,6 +55,7 @@ __all__ = [
     "list_strategies",
     # Strategies
     "BBIKDJStrategy",
+    "BBIKDJLineLifecycleStrategy",
     "PeakKDJStrategy",
     "BBIShortLongStrategy",
     "BreakoutVolumeStrategy",
