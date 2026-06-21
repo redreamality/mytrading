@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from mytrading.config import load_strategies_config
-from mytrading.strategies import list_strategies
+from mytrading.config import create_strategy_from_config, load_strategies_config
+from mytrading.strategies import get_strategy, list_strategies
 
 
 def test_all_configured_strategies_are_registered() -> None:
@@ -23,3 +23,50 @@ def test_b2_quality_research_strategies_are_configured_disabled() -> None:
     assert names <= set(config)
     for name in names:
         assert config[name]["enabled"] is False
+
+
+def test_current_main_candidates_are_enabled_from_config() -> None:
+    config = load_strategies_config()
+
+    assert config["bbi_kdj_line_lifecycle"]["enabled"] is True
+    assert config["zhixing_b2_key_k"]["enabled"] is True
+
+
+def test_bbi_kdj_line_lifecycle_enables_line_defense() -> None:
+    strategy = get_strategy("bbi_kdj_line_lifecycle")
+
+    assert strategy.name == "bbi_kdj_line_lifecycle"
+    assert strategy.get_entry_context(_minimal_frame())["use_line_defense_lifecycle"] is True
+
+
+def test_bbi_kdj_exit_parameters_load_from_config() -> None:
+    strategy = create_strategy_from_config("bbi_kdj_line_lifecycle")
+    context = strategy.get_entry_context(_minimal_frame())
+
+    assert context["post_rise_exit_activate_profit"] == 0.03
+    assert context["patience_days"] == 5
+    assert strategy.entry_low_stop_tick_buffer == 0.05
+    assert strategy.s1_lookback_days == 5
+
+
+def test_big_bullish_config_uses_stable_signal_close_entry() -> None:
+    strategy = create_strategy_from_config("big_bullish")
+
+    assert strategy.entry_confirm_days == 0
+    assert strategy.entry_low_buffer == 0.98
+    assert strategy.entry_volume_max_ratio is None
+
+
+def _minimal_frame():
+    import pandas as pd
+
+    return pd.DataFrame(
+        {
+            "date": pd.date_range("2024-01-01", periods=5).date,
+            "open": [10.0] * 5,
+            "high": [10.5] * 5,
+            "low": [9.8] * 5,
+            "close": [10.2] * 5,
+            "volume": [1000.0] * 5,
+        }
+    )

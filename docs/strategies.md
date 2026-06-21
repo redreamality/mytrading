@@ -2,7 +2,7 @@
 
 可用策略：`bbi_kdj`, `bbi_kdj_line_lifecycle`, `bbi_short_long`, `inst_accumulation`, `super_b1`
 
-`peak_kdj`、`breakout_volume` 与 `big_bullish` 已降级为辅助确认/排序因子，默认不再作为独立策略参与选股；正式回测时通过 `--confirm-signals` 叠加到主策略，或由主策略读取对应因子做排序加分。
+`peak_kdj`、`breakout_volume` 已降级为辅助确认/排序因子。`big_bullish` 仍默认关闭，但当前证据更支持把它当独立研究入口评估；past-lookback / watchlist confirmation 叠到主策略上的样本过少，不作为推荐用法。
 
 另有一组默认关闭的知行蓝色层因子驱动策略：`zhixing_b2`, `zhixing_b2_parallel`, `zhixing_b2_eager_move`, `zhixing_b2_eager_double30`, `zhixing_b2_eager_active_market`, `zhixing_b2_eager_double30_active`, `zhixing_b2_quality_suite`, `zhixing_b3_basic`, `zhixing_pull_ticket`, `zhixing_brick_turn`。
 
@@ -26,6 +26,7 @@
 | `bbi_flat_tolerance_pct` | 0.003 | 判定 BBI 走平的单日容忍幅度 |
 | `profit_bbi_distance_pct` | 0.05 | 触发高位减仓的 BBI 乖离 |
 | `profit_j_threshold` | 80.0 | 触发高位减仓的 J 值阈值 |
+| `s1_lookback_days` | 5 | 选股日前 N 个交易日内出现 S1 则过滤 |
 
 ### 2. Peak-KDJ (填坑战法，辅助因子)
 
@@ -64,9 +65,15 @@ BBI 上升趋势 + 短期/长期 RSV 满足特定条件 + DIF > 0。
 | `max_window` | 120 | 历史数据窗口 |
 | `price_range_pct` | 10.0 | 价格波动范围限制 (%) |
 
-### 5. Big-Bullish (暴力K战法，辅助确认)
+### 5. Big-Bullish (暴力K战法，研究策略)
 
-出现长阳线（涨幅超阈值）+ 成交量放大 + 上影线较短 + 收盘价低于知行短期线。候选数超过持仓上限时，使用公共暴力 K 因子优先排序“当日暴力 K 强度高、且前置底部暴力 K 后缩量回调不破低点”的标的。
+出现底部长阳线（涨幅超阈值）+ 成交量放大 + 上影线较短 + BBI/白线附近 + B1 预条件。配置默认使用 `signal_close`：暴力K信号日作为可买入信号，并搭配默认止损/黄色层退出。`hold_low_2d` 仍保留为研究变体：信号后等待 2 个交易日，期间低点不跌破信号日低点的 98%，更适合配较长持有窗口验证右尾。
+
+当前回测结论：`signal_close + all_default` 是稳健默认口径，2020-2024 五年全正，平均年收益 `4.23%`、最大回撤 `7.14%`。右尾研究口径是 `hold_low_2d + time_60d + cap3_size20 + amount50m_turnover1pct`，五年全正、平均年收益 `11.98%`，但最大回撤仍有 `23.81%`，不适合作为默认启用策略。防守折中口径是 `hold_low_2d + lifecycle_60d + cap3_size20 + avg_amount_50m`，平均年收益 `5.35%`、最大回撤 `7.59%`。
+
+资金配比研究口径：`stable50_right50` 平均年收益 `8.11%`、最大回撤 `13.94%`；`stable50_right30_def20` 平均年收益 `6.78%`、最大回撤 `8.79%`。这是研究层袖珍组合净值叠加，不等同于正式多策略同账户撮合。
+
+统一证据入口：`artifacts/backtest/big_bullish_combined_summary/README.md`。
 
 组合确认回测示例：
 
@@ -81,12 +88,18 @@ uv run python -m mytrading backtest \
 
 | 参数 | 默认值 | 说明 |
 |------|--------|------|
-| `up_pct_threshold` | 0.04 | 涨幅阈值 (4%) |
-| `upper_wick_pct_max` | 0.5 | 上影线最大比例 |
+| `quality_profile` | audit | 质量档位，默认使用审计后的 B1/B2 条件 |
+| `up_pct_threshold` | 0.05 | 涨幅阈值 (5%) |
+| `upper_wick_pct_max` | 0.03 | 上影线最大比例 |
 | `vol_lookback_n` | 20 | 成交量对比周期 |
-| `vol_multiple` | 1.5 | 成交量放大倍数 |
+| `vol_multiple` | 5.0 | 成交量放大倍数 |
 | `require_bullish_close` | True | 要求阳线收盘 |
-| `close_lt_zxdq_mult` | 1.0 | 收盘价与知行线比值 |
+| `close_lt_zxdq_mult` | 1.1 | 收盘价与 BBI/白线比值 |
+| `max_kdj_j` | 55.0 | 信号日 J 值上限 |
+| `prev_j_max` | 13.0 | 前置 B1 区域 J 值上限 |
+| `max_price_position` | 0.8 | 120 日价格位置上限 |
+| `entry_confirm_days` | 0 | 暴力K后等待确认的交易日数；0 表示信号日直接确认 |
+| `entry_low_buffer` | 0.98 | 确认期最低价不得跌破信号日低点的比例 |
 
 ### 6. Super-B1 (SuperB1战法)
 
