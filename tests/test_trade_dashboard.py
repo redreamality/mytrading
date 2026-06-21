@@ -18,6 +18,7 @@ def test_build_trade_cases_groups_partial_sells(tmp_path: Path):
     assert case["initial_stop_price"] == 9.4
     assert case["buy_close"] == 10.2
     assert case["prices"][0]["open"] == 10.0
+    assert case["prices"][0]["volume"] == 100
     assert case["final_sell_date"] == "2024-01-04"
     assert case["weighted_return"] == 0.06
     assert [s["close"] for s in case["sells"]] == [10.8, 10.6]
@@ -44,6 +45,9 @@ def test_generate_trade_dashboard_writes_single_page(tmp_path: Path):
     assert '"trade_slices":2' in html
     assert "买入 / 止损" in html
     assert '"open":10' in html
+    assert '"volume":100' in html
+    assert "VOL" in html
+    assert "vy(p.volume||0)" in html
     assert "<canvas data-case=" in html
 
 

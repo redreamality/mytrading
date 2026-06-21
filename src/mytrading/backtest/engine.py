@@ -21,7 +21,9 @@ from mytrading.backtest.models import (  # noqa: F401 — re-export
     BacktestConfig, BacktestMetrics, BacktestResult, DailyRecord, Position, Trade,
 )
 from mytrading.backtest.price_limit import is_limit_down, is_limit_up
-from mytrading.backtest.research_mode import has_position_capacity, should_rank_for_capacity
+from mytrading.backtest.research_mode import (
+    has_position_capacity, should_rank_for_remaining_capacity,
+)
 from mytrading.backtest.signal_cache import (
     build_signal_index, filter_by_date, normalize_input_dates, rank_picks_by_score,
 )
@@ -88,7 +90,9 @@ class BacktestEngine:
         picks = (date_to_codes.get(current_date, [])
                  if date_to_codes is not None
                  else strategy.select(pd.Timestamp(current_date), data))
-        if should_rank_for_capacity(len(picks), self.config):
+        if should_rank_for_remaining_capacity(
+            len(picks), len(self.positions), len(pending), self.config,
+        ):
             picks = rank_picks_by_score(picks, data, current_date, strategy)
         for code in picks:
             if not has_position_capacity(len(self.positions), len(pending), self.config):
