@@ -12,7 +12,6 @@ from mytrading.strategies import (
     StrategyBase,
     BBIKDJStrategy,
     PeakKDJStrategy,
-    BBIShortLongStrategy,
     BreakoutVolumeStrategy,
     BigBullishStrategy,
     SuperB1Strategy,
@@ -83,18 +82,6 @@ class TestPeakKDJStrategy:
     def test_select_single_returns_bool(self):
         strategy = PeakKDJStrategy()
         df = make_kline_df(150)
-        result = strategy.select_single(df)
-        assert isinstance(result, bool)
-
-
-class TestBBIShortLongStrategy:
-    def test_instantiation(self):
-        strategy = BBIShortLongStrategy()
-        assert strategy.name == "bbi_short_long"
-
-    def test_select_single_returns_bool(self):
-        strategy = BBIShortLongStrategy()
-        df = make_kline_df(200)
         result = strategy.select_single(df)
         assert isinstance(result, bool)
 

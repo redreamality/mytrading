@@ -17,6 +17,15 @@ from mytrading.indicators import (
     compute_rsv,
     bbi_deriv_uptrend,
 )
+from mytrading.stoploss import (
+    CompositeStopLoss,
+    MAStopLoss,
+    OpenPriceStopLoss,
+    PriceStopLoss,
+    S1StopLoss,
+    StopLossCondition,
+    TimeStopLoss,
+)
 
 
 @register("bbi_short_long")
@@ -38,9 +47,9 @@ class BBIShortLongStrategy(StrategyBase):
         n_short: int = 3,
         n_long: int = 21,
         m: int = 3,
-        bbi_min_window: int = 90,
-        max_window: int = 150,
-        bbi_q_threshold: float = 0.05,
+        bbi_min_window: int = 20,
+        max_window: int = 60,
+        bbi_q_threshold: float = 0.1,
         # RSV 条件参数
         rsv_long_start_end_threshold: float = 90.0,  # 长期RSV收尾阈值
         rsv_short_start_end_threshold: float = 90.0,  # 短期RSV首尾阈值
@@ -138,25 +147,33 @@ class BBIShortLongStrategy(StrategyBase):
         data: dict[str, pd.DataFrame],
         trading_days: list[date],
     ) -> dict[str, list[date]] | None:
-        if not trading_days:
-            return {}
-        day_set = set(trading_days)
-        signals: dict[str, list[date]] = {}
-        for code, df in data.items():
-            ordered = df.sort_values("date").reset_index(drop=True)
-            dates = pd.to_datetime(ordered["date"]).dt.date
-            hits = []
-            for idx, day in enumerate(dates):
-                if day not in day_set:
-                    continue
-                hist = self._prepare_history(ordered.iloc[: idx + 1])
-                if self._passes_filters(hist):
-                    hits.append(day)
-            if hits:
-                signals[code] = hits
-        return signals
+        from mytrading.strategies.bbi_short_long_precompute import (
+            precompute_bbi_short_long_signals,
+        )
+
+        return precompute_bbi_short_long_signals(
+            data, trading_days,
+            n_short=self.n_short, n_long=self.n_long, m=self.m,
+            bbi_min_window=self.bbi_min_window, max_window=self.max_window,
+            bbi_q_threshold=self.bbi_q_threshold,
+            rsv_long_start_end_threshold=self.rsv_long_start_end_threshold,
+            rsv_short_start_end_threshold=self.rsv_short_start_end_threshold,
+            rsv_short_low_threshold=self.rsv_short_low_threshold,
+            rsv_long_min_threshold=self.rsv_long_min_threshold,
+        )
 
     def _prepare_history(self, hist: pd.DataFrame) -> pd.DataFrame:
         # 预留足够长度：RSV 计算窗口 + BBI 检测窗口 + m
         need_len = max(self.n_short, self.n_long) + self.bbi_min_window + self.m
         return hist.tail(max(need_len, self.max_window))
+
+    def get_stop_loss(self) -> StopLossCondition:
+        # 把 TimeStopLoss.max_days 从默认 3 放宽到 5：补票战法依赖 V 字回踩后的反弹，
+        # 3 天兜底过紧会把"还在补票形态中"的持仓提前割掉。
+        return CompositeStopLoss([
+            PriceStopLoss(buffer_pct=0.01, use_close=True),
+            TimeStopLoss(max_days=5, min_profit=0.0),
+            S1StopLoss(volume_ratio=2.0, drop_pct=0.03),
+            OpenPriceStopLoss(use_close=True),
+            MAStopLoss(ma_period=20, use_close=True),
+        ])
