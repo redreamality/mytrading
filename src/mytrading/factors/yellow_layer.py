@@ -27,6 +27,12 @@ class ProfitTurnLossSnapshot:
 
 
 @dataclass(frozen=True)
+class PostProfitRoundTripSnapshot:
+    triggered: bool
+    current_return_pct: float
+
+
+@dataclass(frozen=True)
 class LineDefenseSnapshot:
     close_price: float
     white_line: float
@@ -77,6 +83,22 @@ def evaluate_profit_turn_loss(
     current_return = float(current_bar["close"]) / position.buy_price - 1.0
     triggered = peak_return > 0 and current_return < 0
     return ProfitTurnLossSnapshot(triggered, peak_return, current_return)
+
+
+def evaluate_post_profit_round_trip(
+    position: PositionInfo,
+    current_bar: pd.Series,
+    entry_context: dict,
+) -> PostProfitRoundTripSnapshot:
+    current_return = float(current_bar["close"]) / position.buy_price - 1.0
+    has_released_profit = any(
+        bool(entry_context.get(key, False))
+        for key in ("release_profit_done", "lady_first_trim_done", "lady_second_trim_done")
+    )
+    return PostProfitRoundTripSnapshot(
+        has_released_profit and current_return <= 0,
+        current_return,
+    )
 
 
 def evaluate_line_defense(history: pd.DataFrame) -> LineDefenseSnapshot | None:

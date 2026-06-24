@@ -10,10 +10,15 @@ from mytrading.factors import (
     evaluate_drip_exit,
     evaluate_line_defense,
     evaluate_no_rise,
+    evaluate_post_profit_round_trip,
     evaluate_profit_turn_loss,
     evaluate_release_profit,
     evaluate_s1_exit,
     update_punch_through_state,
+)
+from mytrading.factors.profit_activation import (
+    DEFAULT_POST_RISE_EXIT_ACTIVATE_PROFIT,
+    post_rise_exit_activated,
 )
 
 
@@ -58,6 +63,16 @@ def evaluate_zhixing_lifecycle(
             reason_key="no_rise_exit",
             reason_lines=[reason],
             reason_context={"holding_days": no_rise.holding_days},
+            updated_context=context,
+        )
+
+    post_profit_round_trip = evaluate_post_profit_round_trip(position_info, history.iloc[-1], context)
+    if post_profit_round_trip.triggered:
+        return LifecycleDecision(
+            action="sell",
+            reason_key="post_profit_round_trip",
+            reason_lines=[f"放飞后回到买入价: 当前收益 {post_profit_round_trip.current_return_pct:.2%}。"],
+            reason_context={"current_return_pct": post_profit_round_trip.current_return_pct},
             updated_context=context,
         )
 
@@ -120,7 +135,13 @@ def evaluate_zhixing_lifecycle(
                 sell_ratio=float(context.get("drip_trim_ratio", 0.33)),
             )
 
-    if context.get("use_line_defense_lifecycle", True):
+    if context.get("use_line_defense_lifecycle", True) and post_rise_exit_activated(
+        position_info,
+        history,
+        activate_profit=float(
+            context.get("post_rise_exit_activate_profit", DEFAULT_POST_RISE_EXIT_ACTIVATE_PROFIT)
+        ),
+    ):
         line_defense = evaluate_line_defense(history)
         context, punch = update_punch_through_state(context, history)
         if punch.triggered_exit:
@@ -141,11 +162,10 @@ def evaluate_zhixing_lifecycle(
             )
         if line_defense and line_defense.close_below_white:
             return LifecycleDecision(
-                action="trim",
-                reason_key="white_line_trim",
+                action="sell",
+                reason_key="white_line_exit",
                 reason_lines=[f"跌破白线: 收盘 {line_defense.close_price:.2f} < 白线 {line_defense.white_line:.2f}。"],
                 reason_context={"white_line": line_defense.white_line},
                 updated_context=context,
-                sell_ratio=float(context.get("white_line_sell_ratio", 0.5)),
             )
     return None

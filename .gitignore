@@ -8,9 +8,26 @@ research/rq1/cache/
 research/rq1/output/
 research/rq1/output-smoke/
 
+# RQ2/RQ3 generated artifacts (reproducible)
+research/rq2/cache/_mytrading_sector/
+research/rq2/cache/financials/
+research/rq2/cache/financials_history/
+research/rq2/cache/sector_index.json
+research/rq2/output/
+research/rq2/output-smoke/
+research/rq3/cache/
+research/rq3/output/
+
 # Market data cache (reproducible, large)
 data/
 artifacts/
+
+# Local agent/browser settings and scratch analysis
+.claude/settings.local.json
+/context.md
+/sector_breakdown_details.py
+/sector_remove_test.py
+/sector_test.py
 
 # Windows artifacts
 nul

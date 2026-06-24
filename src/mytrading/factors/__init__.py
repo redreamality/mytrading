@@ -31,6 +31,7 @@ from mytrading.factors.bullish_breakout import (
     BullishBreakoutSnapshot,
     build_bullish_breakout_snapshot,
 )
+from mytrading.factors.bullish_breakout_quality import BullishBreakoutQualitySnapshot
 from mytrading.factors.violent_kline import (
     BottomViolentRetestSnapshot,
     ViolentKlineSnapshot,
@@ -77,10 +78,12 @@ from mytrading.factors.yellow_profit_rules import (
 from mytrading.factors.yellow_layer import (
     LineDefenseSnapshot,
     NoRiseSnapshot,
+    PostProfitRoundTripSnapshot,
     ProfitTurnLossSnapshot,
     PunchThroughSnapshot,
     evaluate_line_defense,
     evaluate_no_rise,
+    evaluate_post_profit_round_trip,
     evaluate_profit_turn_loss,
     update_punch_through_state,
 )
@@ -106,6 +109,7 @@ __all__ = [
     "BrickTurnSnapshot",
     "BottomViolentRetestSnapshot",
     "BullishBreakoutSnapshot",
+    "BullishBreakoutQualitySnapshot",
     "ActiveMarketSnapshot",
     "DoubleThirtySnapshot",
     "DripExitSnapshot",
@@ -117,6 +121,7 @@ __all__ = [
     "MarketRegimeInput",
     "NoRiseSnapshot",
     "PullTicketSnapshot",
+    "PostProfitRoundTripSnapshot",
     "ProfitTurnLossSnapshot",
     "PunchThroughSnapshot",
     "ReleaseProfitSnapshot",
@@ -150,6 +155,7 @@ __all__ = [
     "evaluate_drip_exit",
     "evaluate_line_defense",
     "evaluate_no_rise",
+    "evaluate_post_profit_round_trip",
     "evaluate_profit_turn_loss",
     "evaluate_release_profit",
     "evaluate_s1_exit",

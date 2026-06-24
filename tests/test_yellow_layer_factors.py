@@ -9,6 +9,7 @@ from mytrading.factors import (
     evaluate_drip_exit,
     evaluate_line_defense,
     evaluate_no_rise,
+    evaluate_post_profit_round_trip,
     evaluate_profit_turn_loss,
     evaluate_release_profit,
     evaluate_s1_exit,
@@ -72,6 +73,18 @@ def test_evaluate_profit_turn_loss_ignores_intraday_only_profit() -> None:
 
     assert snapshot.triggered is False
     assert snapshot.peak_return_pct < 0
+
+
+def test_post_profit_round_trip_waits_until_profit_was_released() -> None:
+    position = make_position(buy_date=date(2024, 1, 2), buy_price=10.0)
+    current = pd.Series({"date": date(2024, 1, 4), "close": 10.0})
+
+    without_release = evaluate_post_profit_round_trip(position, current, {})
+    after_release = evaluate_post_profit_round_trip(position, current, {"release_profit_done": True})
+
+    assert without_release.triggered is False
+    assert after_release.triggered is True
+    assert after_release.current_return_pct == 0
 
 
 def test_line_defense_and_punch_through_threshold() -> None:

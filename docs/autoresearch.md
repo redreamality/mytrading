@@ -266,6 +266,15 @@ LOOP FOREVER:
 - B2"灾后重建"OHLCV 结构版（首波放量 + 缩量回踩黄线 + B2再确认，`max_positions=5`）：Dev1 `-4.32`、Dev2 `0.61`、Holdout `-0.18`；相对普通 B2 有改善但跨窗口不稳。**不要单独 keep，可作为子因子继续叠加市场择时或更严格平台质量。**
 - B2 上影线实验（`max_positions=1`，Dev1/Dev2/Holdout，全市场）：全局放宽到 4% 让 holdout 变好（-0.06→0.22）但 Dev 更差（sharpe_med -2.03→-2.28）；仅特殊形态放宽到 4% 同样不改善；特殊形态放宽到 5% 改善 Dev（sharpe_med -1.06）但 holdout collapse（-1.22）。**不要直接放宽 B2 上影线；若要覆盖教学案例，应拆成更精确的子形态并单独过 walk-forward。**
 - `big_bullish` 把“底部暴力 K 后缩量回调/不破位”做成硬过滤会显著降低交易数或损害 Holdout：loose/strict/no-bottom 过滤变体 Dev 交易数 45/15/49，低于 50；key-low-only Dev 中位 sharpe `-0.24` 但 Holdout `-2.06`。**该实践更适合作为拥挤候选排序加分，不适合直接砍信号。**
+- 2020-2024 的 audit 事件级复核显示，单日暴力K直接入场的无涨幅 case 偏多；`hold_low_2d`（信号后 2 个交易日不破信号低点 98% 再入场）可把 120D `<=0%` 从 `7.1%` 降到 `0.9%`，且 120D `50%+` 从 `32.3%` 升到 `34.2%`。但这是事件级最大涨幅结论，不等于策略默认入场。
+- 组合回测验证后需要修正上条的解释：`hold_low_2d` 适合配长持有捕捉右尾，不适合直接套当前默认退出（平均年收益仅 `0.55%`）。当前默认止损/黄色层退出下，`signal_close + all_default + cap5_size20` 更稳健：2020-2024 五个年度全为正，平均年收益 `4.23%`，最大回撤 `7.14%`。
+- 把 `big_bullish` 作为当前 CLI 风格的 past-lookback overlay 叠到主策略上效果很差：`bbi_kdj_line_lifecycle` 与 `bbi_short_long` 在 `signal_close/hold_low_2d/hold_low_3d_reclaim`、0/3 日 lookback 下全为 0 笔交易；`zhixing_b2_key_k + signal_close` 只剩 3 笔且平均年收益 `-0.28%`。后续应验证“主策略先入观察池，未来 N 日等待暴力K确认后入场”的 watchlist-confirmation，而不是要求暴力K已在主策略信号日前出现。
+- watchlist-confirmation 已验证，仍不适合当前三类主策略：`bbi_kdj_line_lifecycle -> signal_close_next20d` 只产生 3 笔交易，`zhixing_b2_key_k -> hold_low_2d_next*` 只产生 1 笔，`bbi_short_long` 即使等待 20 日也没有成交。结论是 `big_bullish` 更像独立 B2/暴力K入口，应继续优化其自身的退出、仓位和市场状态过滤，而不是叠到这些主策略上。
+- `big_bullish` 自身叠指数 MA regime 过滤的结果：`signal_all_default` 无过滤最好保持稳健（5/5 年正收益，平均 `4.23%`，最大回撤 `7.14%`），简单 MA 过滤会降低正收益年份；`hold2_time60` 的右尾不能用 MA 过滤，会把平均收益从 `10.11%` 打到负值；唯一值得继续研究的是 `hold2_no_strategy_stop + hs300_ma60`，平均收益 `5.11%`、最大回撤 `8.91%`、交易数 `66`，比无过滤少一半交易并压回撤。
+- `big_bullish` 的右尾方案更适合用“拥挤候选排序 + 仓位容量 + 个股流动性”控制随机性，而不是指数 MA：`hold_low_2d + time_60d + cap3_size20 + amount50m_turnover1pct` 在 2020-2024 五个年度全正，平均年收益 `11.98%`，最差年度 `4.69%`，最大回撤 `23.81%`，交易数 `43`。同样的成交额/换手过滤会把稳健口径 `signal_close + all_default` 打坏（仅 `1/5` 年正收益），所以不要把流动性过滤全局化。
+- `big_bullish` 右尾退出敏感性矩阵显示，纯 `time_60d` 是目前右尾收益来源；45/75/90 天窗口、简单信号低点止损和 trailing 都会不同程度牺牲收益或放大尾部回撤。唯一清晰防守折中是 `hold_low_2d + lifecycle_60d + cap3_size20 + avg_amount_50m`：五年全正，平均年收益 `5.35%`，最大回撤 `7.59%`，但收益/回撤比暂未明显超过默认稳健口径。
+- `big_bullish` recipe 资金配比矩阵显示，组合层可以把右尾收益转成更平滑的账户曲线：`stable50_right50` 五年全正，平均年收益 `8.11%`，最差年度 `4.31%`，最大回撤 `13.94%`；`stable50_right30_def20` 五年全正，平均 `6.78%`，最大回撤 `8.79%`，更接近稳健默认的回撤区间。该结果来自袖珍组合净值叠加，不等于多策略同账户撮合。
+- `big_bullish` 的多矩阵结果已收束到 `artifacts/backtest/big_bullish_combined_summary/README.md`，可复跑配方在同目录 `recipes.json`。后续继续调 `big_bullish` 前先更新配方，而不是只新增零散矩阵。
 - `zhixing_b2_eager_active_market`（B2 预动 + 全市场成交额活跃）跨窗口不稳：Dev1/Dev2/Holdout Sharpe `-0.39/1.23/0.89`，Dev1 与 Holdout 都弱于双 30。全市场成交额状态可以保留为红色层候选，但不要单独替代双 30。
 - `zhixing_b2_eager_double30_active` 回撤最低但过滤过重：Dev1/Dev2/Holdout Sharpe `-0.11/0.85/1.66`，回撤 `4.90%/2.61%/3.79%`，交易数 `43/23/62`。它适合做防守型候选，不作为当前主 keep；继续优化时不要只追求低交易数，先保证 Dev1 不塌。
 

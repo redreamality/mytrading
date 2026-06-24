@@ -36,7 +36,6 @@ def fill_pit_score_bonus(hist) -> float:
     return score_fill_pit_retest_signal(hist) * FILL_PIT_BONUS_WEIGHT
 
 
-
 def stable_lady_trade_profile() -> dict[str, object]:
     return {
         "universe": "A股日线股票池，由少妇战法过滤器定义。",
@@ -46,10 +45,35 @@ def stable_lady_trade_profile() -> dict[str, object]:
     }
 
 
+def stable_lady_entry_context(
+    context: dict,
+    *,
+    stop_buffer_pct: float,
+    early_no_rise_days: int,
+    post_rise_exit_activate_profit: float,
+) -> dict:
+    context.update(
+        {
+            "signal_family": "B1",
+            "use_zhixing_lifecycle": True,
+            "use_release_profit_lifecycle": False,
+            "use_line_defense_lifecycle": False,
+            "patience_days": early_no_rise_days,
+            "no_rise_action": "sell",
+            "s1_volume_ratio": 2.0,
+            "s1_drop_pct": 0.03,
+            "drip_trim_ratio": 0.33,
+            "stop_buffer_pct": stop_buffer_pct,
+            "post_rise_exit_activate_profit": post_rise_exit_activate_profit,
+        }
+    )
+    return context
+
+
 def stable_lady_exit_plan() -> list[str]:
     return [
         "初始止损：买入执行日 K 线最低价下方约 4-5 个价位。",
-        "时间止损：B1 后 3 个交易日仍在成本区则卖出。",
+        "时间止损：B1 后 5 个交易日仍在成本区则卖出。",
         "止盈减仓：远离 BBI 且 KDJ 高位先减半，再触发再减半。",
-        "清仓：连续两根 K 线收盘跌破 BBI。",
+        "清仓：涨起来以后，连续两根 K 线收盘跌破 BBI。",
     ]

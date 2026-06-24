@@ -96,7 +96,7 @@ def test_b1_setup_snapshot_reuses_bbi_kdj_strategy_logic() -> None:
 
 def test_bullish_breakout_snapshot_matches_strategy_filter() -> None:
     df = _make_breakout_frame()
-    strategy = BigBullishStrategy(close_lt_zxdq_mult=1.2)
+    strategy = BigBullishStrategy(quality_profile="legacy", close_lt_zxdq_mult=1.2)
 
     snapshot = build_bullish_breakout_snapshot(
         df,

@@ -91,3 +91,30 @@ def test_engine_uses_supplied_signal_index_without_precompute() -> None:
     )
 
     assert [trade.code for trade in result.trades] == ["000001"]
+
+
+def test_engine_ranks_candidates_by_remaining_capacity() -> None:
+    class RankedStrategy(ThreeSignalStrategy):
+        def select(self, day: pd.Timestamp, data: dict[str, pd.DataFrame]) -> list[str]:
+            current = str(pd.Timestamp(day).date())
+            if current == "2024-01-01":
+                return ["000001"]
+            if current == "2024-01-02":
+                return ["000002", "000003"]
+            return []
+
+        def get_signal_score(self, hist: pd.DataFrame) -> float:
+            return float(hist.iloc[-1]["close"])
+
+    data = _flat_data()
+    data["000002"]["close"] = [10.0, 10.0, 10.0]
+    data["000003"]["close"] = [20.0, 20.0, 20.0]
+
+    result = BacktestEngine(BacktestConfig(max_positions=2, position_size=0.2)).run(
+        RankedStrategy(),
+        data,
+        "2024-01-01",
+        "2024-01-04",
+    )
+
+    assert {trade.code for trade in result.trades} == {"000001", "000003"}

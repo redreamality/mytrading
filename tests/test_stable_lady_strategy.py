@@ -7,7 +7,7 @@ import pandas as pd
 import mytrading.factors.b1_setup as b1_setup
 from mytrading.close_decision.model_portfolio import ModelPosition
 from mytrading.close_decision.zhixing_lifecycle import evaluate_zhixing_lifecycle
-from mytrading.strategies import BBIKDJStrategy
+from mytrading.strategies import BBIKDJLineLifecycleStrategy, BBIKDJStrategy
 from mytrading.stoploss import PositionInfo
 
 
@@ -48,6 +48,24 @@ def test_stable_lady_precompute_matches_select_single() -> None:
     assert precomputed == {"000001": [day]}
 
 
+def test_stable_lady_blocks_recent_s1_before_selection_date() -> None:
+    strategy = BBIKDJStrategy(s1_lookback_days=5)
+    lifecycle = BBIKDJLineLifecycleStrategy(s1_lookback_days=5)
+    frame = _with_prior_s1(_stable_lady_frame(), days_before=2)
+    day = frame["date"].iloc[-1]
+
+    assert strategy.select_single(frame) is False
+    assert lifecycle.select_single(frame) is False
+    assert strategy.precompute_signals({"000001": frame}, [day]) == {}
+
+
+def test_stable_lady_s1_guard_uses_configured_lookback_window() -> None:
+    strategy = BBIKDJStrategy(s1_lookback_days=5)
+    frame = _with_prior_s1(_stable_lady_frame(), days_before=6)
+
+    assert strategy.select_single(frame) is True
+
+
 def test_stable_lady_initial_stop_uses_entry_low_buffer() -> None:
     strategy = BBIKDJStrategy(stop_buffer_pct=0.015)
     frame = _stable_lady_frame()
@@ -56,6 +74,25 @@ def test_stable_lady_initial_stop_uses_entry_low_buffer() -> None:
     assert strategy.get_initial_stop_price(frame) == expected
     assert strategy.get_entry_context(frame)["use_release_profit_lifecycle"] is False
     assert strategy.get_entry_context(frame)["use_line_defense_lifecycle"] is False
+    assert strategy.get_entry_context(frame)["patience_days"] == 5
+    assert strategy.get_entry_context(frame)["post_rise_exit_activate_profit"] == 0.03
+
+
+def test_stable_lady_exit_parameters_are_configurable() -> None:
+    strategy = BBIKDJStrategy(
+        post_rise_exit_activate_profit=0.05,
+        early_no_rise_days=7,
+        entry_low_stop_tick_buffer=0.0,
+    )
+    frame = _stable_lady_frame()
+    context = strategy.get_entry_context(frame)
+    stop = strategy.get_stop_loss()
+    position = PositionInfo("000001", date(2024, 1, 2), 10.0, 1000, {"entry_buy_bar_low": 9.8})
+
+    assert context["post_rise_exit_activate_profit"] == 0.05
+    assert context["patience_days"] == 7
+    assert strategy.get_initial_stop_price(frame) == float(frame["low"].iloc[-1])
+    assert stop.should_exit(position, pd.Series({"close": 9.79}), pd.DataFrame())[0] is True
 
 
 def test_stable_lady_tick_stop_uses_close_for_eod_decision() -> None:
@@ -87,9 +124,19 @@ def test_stable_lady_trims_when_far_from_bbi_and_j_high() -> None:
     assert position.entry_context["lady_second_trim_done"] is True
 
 
-def test_stable_lady_exits_after_two_closes_below_bbi() -> None:
+def test_stable_lady_holds_two_below_bbi_before_post_rise_activation() -> None:
     strategy = BBIKDJStrategy()
     history = _two_below_bbi_frame()
+    position = PositionInfo("000001", date(2024, 1, 1), 10.0, 1000, {})
+
+    signal = strategy.get_sell_signal(position, history.iloc[-1], history)
+
+    assert signal == (False, "")
+
+
+def test_stable_lady_exits_after_two_closes_below_bbi_after_rise() -> None:
+    strategy = BBIKDJStrategy()
+    history = _two_below_bbi_after_rise_frame()
     position = PositionInfo("000001", date(2024, 1, 1), 10.0, 1000, {})
 
     signal = strategy.get_sell_signal(position, history.iloc[-1], history)
@@ -100,8 +147,8 @@ def test_stable_lady_exits_after_two_closes_below_bbi() -> None:
 
 def test_stable_lady_two_below_bbi_starts_after_buy_date() -> None:
     strategy = BBIKDJStrategy()
-    history = _two_below_bbi_frame()
-    position = PositionInfo("000001", date(2024, 1, 30), 10.0, 1000, {})
+    history = _two_below_bbi_after_rise_frame()
+    position = PositionInfo("000001", date(2024, 1, 30), 9.0, 1000, {})
 
     signal = strategy.get_sell_signal(position, history.iloc[-1], history)
 
@@ -156,6 +203,15 @@ def _stable_lady_frame(drop_days: int = 7) -> pd.DataFrame:
     )
 
 
+def _with_prior_s1(frame: pd.DataFrame, *, days_before: int) -> pd.DataFrame:
+    out = frame.copy()
+    idx = len(out) - 1 - days_before
+    close = float(out.at[idx, "close"])
+    out.at[idx, "open"] = close / 0.95
+    out.at[idx, "volume"] = 25000.0
+    return out
+
+
 def _profit_trim_frame() -> pd.DataFrame:
     closes = [10.0] * 25 + [10.5, 11.0, 11.5, 12.0, 12.5]
     return _price_frame(closes)
@@ -163,6 +219,10 @@ def _profit_trim_frame() -> pd.DataFrame:
 
 def _two_below_bbi_frame() -> pd.DataFrame:
     return _price_frame([10.0] * 28 + [9.7, 9.6])
+
+
+def _two_below_bbi_after_rise_frame() -> pd.DataFrame:
+    return _price_frame([10.0] * 20 + [10.3] * 8 + [9.7, 9.6])
 
 
 def _release_profit_frame() -> pd.DataFrame:
