@@ -298,3 +298,5 @@
 - 选择性暂存共享文件 hunk 时，手写 `git apply --cached` 容易因前序 hunk 偏移报 `patch does not apply`，PowerShell 管道喂 `git add -p` 也可能因提示输入错位导致暂存错 hunk；暂存后必须用 `git diff --cached -- <file>` 复核，复杂交织改动优先调整提交边界。
 - `uv run python -m mytrading data sync --daily` 可能因少量 K 线票写 `data/meta/provenance.lock` 权限冲突而以 1 退出，即使指数和主行情哨兵已推进到当日；遇到这种情况先读取 `data/failed_stocks.txt` / `data/meta/failed_stocks.txt` 并复核哨兵日期，若剩余失败仅是少量 `920xxx`，可单线程补抓或继续选股，不要误判全量同步失败。
 - `data fetch-kline --retry-failed-only --workers 1` 只剩少量 `920xxx` 时仍可能长时间无输出；运行前设置明确等待上限，若主行情哨兵已到当日且失败仅限 `920xxx`，不要无限等待补抓阻塞选股。当前 exec 后端可能不支持 Ctrl-C 中断会话，需要用 `Get-Process` 按启动时间定位本轮 `uv/python`，只 `Stop-Process` 精确 PID。
+- 私有 GitHub 仓库的 HTTPS `git fetch origin` 在非交互终端可能因凭据提示脚本需要 `/dev/tty` 而失败，报 `fatal: could not read Username`；即使 `gh auth status` 正常，也优先用显式 helper 重试：`git -c credential.helper='!gh auth git-credential' fetch origin`，或先执行 `gh auth setup-git`。
+- PowerShell 里 `gh api --jq` 内联拼接表达式（如 `.sha + " " + .commit.message`）可能被参数解析拆错并报 `accepts 1 arg(s), received 2`；关键校验优先用简单 `--jq .field` 分步取值，复杂格式改用 `--template` 或脚本处理。
