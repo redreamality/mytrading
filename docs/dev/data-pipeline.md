@@ -4,9 +4,9 @@
 
 ```
 Phase 1 (顺序)          Phase 2 (ProcessPoolExecutor)    Phase 3 (顺序)
-┌─────────┐    ┌──────┬───────┬───────┬────────┐    ┌────────┐
-│ mktcap  │───>│kline │ index │financ.│ sector │───>│ weekly │
-└─────────┘    └──────┴───────┴───────┴────────┘    └────────┘
+┌─────────┐    ┌──────┬───────┬──────┬─────────┬────────┐    ┌────────┐
+│ mktcap  │───>│kline │ index │0AMV  │financ.  │ sector │───>│ weekly │
+└─────────┘    └──────┴───────┴──────┴─────────┴────────┘    └────────┘
 ```
 
 Phase 1 的 mktcap 为后续任务提供股票域（universe），必须先完成。
@@ -18,6 +18,7 @@ Phase 1 的 mktcap 为后续任务提供股票域（universe），必须先完�
 | mktcap | datacenter-web.eastmoney.com | akshare (push2.eastmoney.com) | HTTPS |
 | kline | mootdx | akshare | TCP/HTTPS |
 | index | mootdx | akshare | TCP/HTTPS |
+| active_market_value | 0AMV private TCP replay | 候选服务器自动探活 | TCP |
 | financial | mootdx (Affair) | — | TCP |
 | sector | akshare | — | HTTPS |
 | weekly | mootdx | 日线聚合 | TCP |
@@ -40,6 +41,7 @@ data/
 ├── kline/cn-equity/week/qfq/    # 前复权周线
 ├── snapshots/cn-equity/mktcap/  # 市值快照 mktcap_YYYYMMDD.csv
 ├── index/                       # 指数 CSV（7 个）
+├── active_market_value/         # 0AMV 活跃市值日 K
 ├── financial/                   # 财报 YYYYMMDD.csv
 ├── sector/                      # 行业/概念板块
 ├── meta/provenance.json         # 抓取元信息追踪
@@ -51,7 +53,7 @@ data/
 
 | 任务 | 频率 | CLI 参数 |
 |------|------|----------|
-| mktcap + kline + index | 每个交易日收盘后 | `--daily` |
+| mktcap + kline + index + active_market_value | 每个交易日收盘后 | `--daily` |
 | weekly + sector_list | 每周五 | `--weekly` |
 | financial | 季报披露后 | `--quarterly` |
 | 全量刷新 | 按需 | `--all --force-refresh` |

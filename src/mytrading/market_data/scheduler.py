@@ -35,6 +35,7 @@ from mytrading.market_data.scheduler_failures import (  # noqa: F401
     remove_successful_from_failed,
     save_failed_codes,
 )
+from mytrading.market_data.sync_active_market_value import sync_active_market_value  # noqa: F401
 from mytrading.market_data.sync_financial import sync_financial  # noqa: F401
 from mytrading.market_data.sync_index import sync_index  # noqa: F401
 from mytrading.market_data.sync_kline import sync_kline  # noqa: F401
@@ -46,20 +47,21 @@ from mytrading.market_data.scheduler_cli import main  # noqa: F401
 _force_disable_proxies()
 
 # Predefined task groups
-DAILY_TASKS: list[SyncTask] = ["mktcap", "kline", "index"]
+DAILY_TASKS: list[SyncTask] = ["mktcap", "kline", "index", "active_market_value"]
 WEEKLY_TASKS: list[SyncTask] = ["weekly", "sector_list"]
 QUARTERLY_TASKS: list[SyncTask] = ["financial"]
-ALL_TASKS: list[SyncTask] = ["mktcap", "kline", "index", "weekly", "financial", "sector_list"]
+ALL_TASKS: list[SyncTask] = ["mktcap", "kline", "index", "active_market_value", "weekly", "financial", "sector_list"]
 
 # Execution phases
 PHASE1_TASKS: list[SyncTask] = ["mktcap"]
-PHASE2_PARALLEL_TASKS: list[SyncTask] = ["kline", "index", "financial", "sector_list"]
+PHASE2_PARALLEL_TASKS: list[SyncTask] = ["kline", "index", "active_market_value", "financial", "sector_list"]
 PHASE3_TASKS: list[SyncTask] = ["weekly"]
 
 _TASK_FUNCS: dict[SyncTask, Callable] = {
     "mktcap": sync_mktcap,
     "kline": sync_kline,
     "index": sync_index,
+    "active_market_value": sync_active_market_value,
     "weekly": sync_weekly,
     "financial": sync_financial,
     "sector_list": sync_sector_list,

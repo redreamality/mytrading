@@ -9,7 +9,7 @@ from typing import Literal
 from mytrading.market_data.provenance import utc_now_iso
 
 SyncTask = Literal[
-    "mktcap", "kline", "index", "weekly",
+    "mktcap", "kline", "index", "active_market_value", "weekly",
     "financial", "sector_list", "sector_constituents",
 ]
 ProgressEvent = Literal["phase_started", "task_started", "task_finished"]
@@ -18,6 +18,7 @@ TASK_DISPLAY_NAMES: dict[SyncTask, str] = {
     "mktcap": "市值快照",
     "kline": "日K线",
     "index": "指数数据",
+    "active_market_value": "活跃市值",
     "weekly": "周K线",
     "financial": "财务数据",
     "sector_list": "板块列表",

@@ -24,6 +24,7 @@ from mytrading.strategies import list_strategies
 
 from mytrading.cli.data_import import add_import_args, run_import_stocktradebyz, run_fetch_mktcap
 from mytrading.cli.data_enrich_kline import add_enrich_kline_args, run_enrich_kline
+from mytrading.cli.data_fetch_active_market import add_fetch_active_market_args, run_fetch_active_market
 from mytrading.cli.data_fetch_kline import add_fetch_kline_args, run_fetch_kline
 from mytrading.cli.data_fetch import add_fetch_args, run_fetch_financial, run_fetch_index, run_fetch_weekly, run_fetch_sector
 from mytrading.cli.data_sync import add_sync_args, run_sync
@@ -78,6 +79,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     add_import_args(data_sub)
     add_enrich_kline_args(data_sub)
     add_fetch_kline_args(data_sub)
+    add_fetch_active_market_args(data_sub)
     add_fetch_args(data_sub)
     add_sync_args(data_sub)
 
@@ -89,6 +91,7 @@ _DATA_DISPATCH = {
     "fetch-mktcap": run_fetch_mktcap,
     "enrich-kline": run_enrich_kline,
     "fetch-kline": run_fetch_kline,
+    "fetch-active-market": run_fetch_active_market,
     "fetch-financial": run_fetch_financial,
     "fetch-index": run_fetch_index,
     "fetch-weekly": run_fetch_weekly,

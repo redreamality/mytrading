@@ -32,6 +32,7 @@ uv run python -m mytrading data <subcommand>
 | `fetch-kline` | 获取日 K 线数据 |
 | `fetch-weekly` | 获取周 K 线数据 |
 | `fetch-index` | 获取指数数据 |
+| `fetch-active-market` | 获取 0AMV 活跃市值日 K |
 | `fetch-financial` | 获取财务数据 |
 | `fetch-sector` | 获取板块数据 |
 | `fetch-mktcap` | 获取市值快照 |
@@ -46,6 +47,7 @@ data/
 │   ├── day/{qfq,hfq,none}/    # 日线 K 线
 │   └── week/{qfq,hfq,none}/   # 周线 K 线
 ├── index/                      # 指数日线
+├── active_market_value/        # 0AMV 活跃市值日 K
 ├── financial/                  # 季度财务数据
 │   └── raw/                    # 原始下载文件
 ├── sector/                     # 板块数据
@@ -114,6 +116,22 @@ uv run python -m mytrading data fetch-index --code sh000001 --start 2020-01-01
 uv run python -m mytrading data fetch-index
 ```
 
+#### 活跃市值数据（0AMV）
+
+```powershell
+# 获取服务端最新已落地日 K，并合并到 data/active_market_value/0amv_daily.csv
+uv run python -m mytrading data fetch-active-market
+
+# 重建完整历史
+uv run python -m mytrading data fetch-active-market --full-history
+```
+
+如需覆盖 TCP 候选服务器或 auth 帧路径：
+
+```powershell
+uv run python -m mytrading data fetch-active-market --remote 43.144.170.115,43.144.170.164 --auth-frame <auth.connect8.bin>
+```
+
 #### 财务数据（季报）
 
 ```powershell
@@ -141,7 +159,7 @@ uv run python -m mytrading data fetch-sector --type concept --name 人工智能
 #### 一键更新所有数据
 
 ```powershell
-# 默认运行每日任务（mktcap, kline, index）
+# 默认运行每日任务（mktcap, kline, index, active_market_value）
 uv run python -m mytrading data sync
 
 # 运行每日任务

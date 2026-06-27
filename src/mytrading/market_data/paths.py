@@ -110,6 +110,19 @@ class MarketDataPaths:
             raise ValueError("yyyymmdd must be YYYYMMDD")
         return self.mktcap_dir / f"mktcap_{yyyymmdd}.csv"
 
+    # -------------------- active market value -------------------- #
+    @property
+    def active_market_value_dir(self) -> Path:
+        return self.data_root / "active_market_value"
+
+    @property
+    def active_market_value_daily_path(self) -> Path:
+        return self.active_market_value_dir / "0amv_daily.csv"
+
+    @property
+    def active_market_value_metadata_path(self) -> Path:
+        return self.active_market_value_dir / "0amv_daily.metadata.json"
+
     # -------------------- index -------------------- #
     @property
     def index_dir(self) -> Path:
