@@ -12,7 +12,7 @@ Usage:
     uv run python scripts/ops/run_data_sync.py
 
     # Run specific task groups
-    uv run python scripts/ops/run_data_sync.py --tasks daily      # mktcap, kline, index
+    uv run python scripts/ops/run_data_sync.py --tasks daily      # mktcap, kline, index, active_market_value
     uv run python scripts/ops/run_data_sync.py --tasks weekly     # weekly kline, sector lists
     uv run python scripts/ops/run_data_sync.py --tasks quarterly  # financial reports
 
@@ -42,7 +42,7 @@ Alternative:
 
 Execution Phases:
     Phase 1: mktcap (prerequisite - builds stock universe)
-    Phase 2: kline, index, financial, sector_list (parallel)
+    Phase 2: kline, index, active_market_value, financial, sector_list (parallel)
     Phase 3: weekly (depends on daily kline for fallback)
 """
 from mytrading.market_data.scheduler import main

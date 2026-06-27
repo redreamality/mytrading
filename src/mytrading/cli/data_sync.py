@@ -12,7 +12,7 @@ from mytrading.market_data.provenance import ProvenanceStore
 def add_sync_args(data_sub: argparse._SubParsersAction) -> None:
     """注册 sync 子命令参数。"""
     sy = data_sub.add_parser("sync", help="Sync data with recommended update frequencies.")
-    sy.add_argument("--daily", action="store_true", help="Run daily tasks (mktcap, kline, index).")
+    sy.add_argument("--daily", action="store_true", help="Run daily tasks (mktcap, kline, index, active_market_value).")
     sy.add_argument("--weekly", action="store_true", help="Run weekly tasks (weekly kline, sector lists).")
     sy.add_argument("--quarterly", action="store_true", help="Run quarterly tasks (financial reports).")
     sy.add_argument(
