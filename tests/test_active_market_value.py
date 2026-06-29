@@ -18,9 +18,14 @@ from mytrading.market_data.active_market_protocol import (
     build_kline_query_frame,
     decode_kline_frame,
 )
+from mytrading.market_data.active_market_regime import (
+    build_active_market_regime_state,
+    update_active_market_regime_state,
+)
 from mytrading.market_data.active_market_value import fetch_active_market_value_daily
 from mytrading.market_data.paths import MarketDataPaths
 from mytrading.market_data.provenance import ProvenanceStore
+from mytrading.market_data.scheduler_config import SyncConfig
 
 
 def test_0amv_protocol_decodes_daily_kline_response() -> None:
@@ -76,11 +81,17 @@ def test_fetch_active_market_value_merges_latest_into_cache(monkeypatch, tmp_pat
     assert source == "0amv-private-tcp"
     assert df["date"].astype(str).tolist() == ["2026-06-20", "2026-06-23"]
     assert paths.active_market_value_metadata_path.exists()
+    assert paths.active_market_value_state_path.exists()
     provenance = json.loads(paths.provenance_path.read_text(encoding="utf-8"))
     assert provenance["active_market_value/0AMV/day"]["max_date"] == "2026-06-23"
 
 
-def test_fetch_active_market_cli_writes_daily_file(monkeypatch, tmp_path: Path) -> None:
+def test_fetch_active_market_cli_writes_daily_file(monkeypatch, tmp_path: Path, capsys) -> None:
+    paths = MarketDataPaths(tmp_path / "data")
+    paths.active_market_value_dir.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(
+        [{"date": "2026-06-20", "open": 100, "high": 100, "low": 100, "close": 100, "volume": 1, "amount": 1}]
+    ).to_csv(paths.active_market_value_daily_path, index=False, encoding="utf-8-sig")
     monkeypatch.setattr(
         "mytrading.market_data.active_market_value.fetch_latest_0amv_daily",
         lambda **_: (
@@ -91,11 +102,57 @@ def test_fetch_active_market_cli_writes_daily_file(monkeypatch, tmp_path: Path) 
 
     code = mytrading_cli.main(["data", "fetch-active-market", "--data-root", str(tmp_path / "data")])
 
-    paths = MarketDataPaths(tmp_path / "data")
     df = pd.read_csv(paths.active_market_value_daily_path, encoding="utf-8-sig")
+    output = capsys.readouterr().out
     assert code == 0
-    assert df["date"].tolist() == ["2026-06-23"]
-    assert float(df.loc[0, "close"]) == 2560.981
+    assert df["date"].tolist() == ["2026-06-20", "2026-06-23"]
+    assert float(df.iloc[-1]["close"]) == 2560.981
+    assert "regime=多头区间" in output
+
+
+def test_active_market_regime_state_keeps_interval_until_next_signal() -> None:
+    state = build_active_market_regime_state(
+        pd.DataFrame(
+            {
+                "date": pd.date_range("2026-01-01", periods=5, freq="D").date,
+                "close": [100.0, 105.0, 103.0, 100.0, 101.0],
+            }
+        )
+    )
+
+    assert state.date == "2026-01-05"
+    assert state.regime == "bear"
+    assert state.regime_started_on == "2026-01-04"
+    assert state.signal == "hold"
+    assert round(state.change_pct or 0.0, 4) == 0.01
+
+
+def test_sync_active_market_value_reports_latest_data_and_regime(monkeypatch, tmp_path: Path) -> None:
+    from mytrading.market_data import sync_active_market_value as mod
+
+    paths = MarketDataPaths(tmp_path / "data")
+    prov = ProvenanceStore(paths.provenance_path)
+    df = pd.DataFrame(
+        {
+            "date": pd.date_range("2026-01-01", periods=4, freq="D").date,
+            "open": [100.0, 100.0, 105.0, 103.0],
+            "high": [100.0, 106.0, 105.0, 103.0],
+            "low": [99.0, 100.0, 102.0, 99.0],
+            "close": [100.0, 105.0, 103.0, 100.0],
+            "volume": [1, 1, 1, 1],
+            "amount": [1, 1, 1, 1],
+        }
+    )
+    update_active_market_regime_state(paths=paths, df=df)
+    monkeypatch.setattr(mod, "fetch_active_market_value_daily", lambda **_: (df, "0amv-private-tcp"))
+
+    result = mod.sync_active_market_value(paths, prov, SyncConfig())
+
+    assert result.success is True
+    assert "latest=2026-01-04" in result.message
+    assert "active_market date=2026-01-04" in result.message
+    assert "change=-2.91%" in result.message
+    assert "regime=空头区间" in result.message
 
 
 def _response_frame(records: list[dict[int, int]], *, decm: int = 3) -> bytes:

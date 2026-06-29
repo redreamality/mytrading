@@ -28,6 +28,10 @@ def add_fetch_active_market_args(data_sub: argparse._SubParsersAction) -> None:
 
 
 def run_fetch_active_market(args: argparse.Namespace) -> int:
+    from mytrading.market_data.active_market_regime import (
+        format_active_market_regime_summary,
+        load_active_market_regime_state,
+    )
     from mytrading.market_data.active_market_value import fetch_active_market_value_daily
 
     data_root = Path(args.data_root) if args.data_root else default_data_root()
@@ -48,9 +52,11 @@ def run_fetch_active_market(args: argparse.Namespace) -> int:
         max_pages=int(args.max_pages),
     )
     latest = str(df["date"].max()) if not df.empty else "none"
+    state = load_active_market_regime_state(paths)
+    regime = "" if state is None else f" {format_active_market_regime_summary(state)}"
     print(
         "fetch-active-market done: "
         f"rows={len(df)} latest={latest} source={source} "
-        f"path={paths.active_market_value_daily_path} data_root={data_root}"
+        f"path={paths.active_market_value_daily_path} data_root={data_root}{regime}"
     )
     return 0

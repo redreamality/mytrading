@@ -2,6 +2,10 @@ from __future__ import annotations
 
 import time
 
+from mytrading.market_data.active_market_regime import (
+    format_active_market_regime_summary,
+    load_active_market_regime_state,
+)
 from mytrading.market_data.active_market_value import fetch_active_market_value_daily
 from mytrading.market_data.paths import MarketDataPaths
 from mytrading.market_data.provenance import ProvenanceStore
@@ -21,10 +25,12 @@ def sync_active_market_value(
             full_history=bool(config.force_refresh),
         )
         latest = str(df["date"].max()) if not df.empty else "none"
+        state = load_active_market_regime_state(paths)
+        regime = "" if state is None else f"; {format_active_market_regime_summary(state)}"
         return SyncResult(
             task="active_market_value",
             success=True,
-            message=f"rows={len(df)} latest={latest}",
+            message=f"rows={len(df)} latest={latest}{regime}",
             rows=int(len(df)),
             source=source,
             duration_seconds=time.time() - start,

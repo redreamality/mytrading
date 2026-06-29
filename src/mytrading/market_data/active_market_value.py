@@ -10,6 +10,7 @@ from mytrading.market_data.active_market_client import (
     fetch_0amv_daily_history,
     fetch_latest_0amv_daily,
 )
+from mytrading.market_data.active_market_regime import update_active_market_regime_state
 from mytrading.market_data.csv_io import read_csv, write_csv
 from mytrading.market_data.paths import MarketDataPaths
 from mytrading.market_data.provenance import ProvenanceStore, utc_now_iso
@@ -87,6 +88,7 @@ def _persist(
         "protocol": metadata,
     }
     write_json(paths.active_market_value_metadata_path, payload)
+    update_active_market_regime_state(paths=paths, df=df)
     prov.record(
         "active_market_value/0AMV/day",
         {

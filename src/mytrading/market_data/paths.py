@@ -123,6 +123,10 @@ class MarketDataPaths:
     def active_market_value_metadata_path(self) -> Path:
         return self.active_market_value_dir / "0amv_daily.metadata.json"
 
+    @property
+    def active_market_value_state_path(self) -> Path:
+        return self.active_market_value_dir / "0amv_regime_state.json"
+
     # -------------------- index -------------------- #
     @property
     def index_dir(self) -> Path:

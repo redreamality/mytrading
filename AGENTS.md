@@ -300,3 +300,4 @@
 - `data fetch-kline --retry-failed-only --workers 1` 只剩少量 `920xxx` 时仍可能长时间无输出；运行前设置明确等待上限，若主行情哨兵已到当日且失败仅限 `920xxx`，不要无限等待补抓阻塞选股。当前 exec 后端可能不支持 Ctrl-C 中断会话，需要用 `Get-Process` 按启动时间定位本轮 `uv/python`，只 `Stop-Process` 精确 PID。
 - 私有 GitHub 仓库的 HTTPS `git fetch origin` 在非交互终端可能因凭据提示脚本需要 `/dev/tty` 而失败，报 `fatal: could not read Username`；即使 `gh auth status` 正常，也优先用显式 helper 重试：`git -c credential.helper='!gh auth git-credential' fetch origin`，或先执行 `gh auth setup-git`。
 - PowerShell 里 `gh api --jq` 内联拼接表达式（如 `.sha + " " + .commit.message`）可能被参数解析拆错并报 `accepts 1 arg(s), received 2`；关键校验优先用简单 `--jq .field` 分步取值，复杂格式改用 `--template` 或脚本处理。
+- 测试 0AMV 活跃市值多空区间时，单根 K 线没有上一日收盘价，状态机会正确输出 `unknown` 且 `change=n/a`；需要断言多/空区间时必须先准备至少一根历史缓存行，再追加最新行触发 `>4%` 或 `<-2.3%` 阈值。
