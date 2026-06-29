@@ -301,3 +301,5 @@
 - 私有 GitHub 仓库的 HTTPS `git fetch origin` 在非交互终端可能因凭据提示脚本需要 `/dev/tty` 而失败，报 `fatal: could not read Username`；即使 `gh auth status` 正常，也优先用显式 helper 重试：`git -c credential.helper='!gh auth git-credential' fetch origin`，或先执行 `gh auth setup-git`。
 - PowerShell 里 `gh api --jq` 内联拼接表达式（如 `.sha + " " + .commit.message`）可能被参数解析拆错并报 `accepts 1 arg(s), received 2`；关键校验优先用简单 `--jq .field` 分步取值，复杂格式改用 `--template` 或脚本处理。
 - 测试 0AMV 活跃市值多空区间时，单根 K 线没有上一日收盘价，状态机会正确输出 `unknown` 且 `change=n/a`；需要断言多/空区间时必须先准备至少一根历史缓存行，再追加最新行触发 `>4%` 或 `<-2.3%` 阈值。
+- 在 PowerShell here-string 里给 Python 传含 `【investment】` 等特殊字符的绝对路径时，路径可能被替换成 `?investment` 并触发 `OSError: Invalid argument`；应先用 `Resolve-Path -LiteralPath ...` 写入环境变量，再在 Python 里读取该环境变量。
+- 当前 shell 是 Windows PowerShell 时不要用 Bash 风格 `&&` 串联 `git add && git commit`；旧版 PowerShell 会报 `The token '&&' is not a valid statement separator`，应分两条命令执行或使用 PowerShell 支持的分隔方式。

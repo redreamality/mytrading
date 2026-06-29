@@ -56,7 +56,23 @@ def fetch_active_market_value_daily(
             auth_timeout=auth_timeout,
             query_timeout=query_timeout,
         )
-        df = _merge_with_cache(paths.active_market_value_daily_path, _rows_to_df(rows))
+        latest = _rows_to_df(rows)
+        if _needs_history_backfill(paths.active_market_value_daily_path, latest):
+            history_metadata, history_rows = fetch_0amv_daily_history(
+                auth_frame=auth_frame,
+                remotes=remotes,
+                port=port,
+                connect_timeout=connect_timeout,
+                auth_timeout=auth_timeout,
+                query_timeout=query_timeout,
+                page_size=page_size,
+                page_sleep=page_sleep,
+                max_pages=max_pages,
+            )
+            metadata = {**history_metadata, "backfill_reason": "latest_gap", "latest_probe": metadata}
+            df = _rows_to_df(history_rows)
+        else:
+            df = _merge_with_cache(paths.active_market_value_daily_path, latest)
     if df.empty:
         raise RuntimeError("0AMV fetch returned no daily rows")
     _persist(paths=paths, prov=prov, df=df, metadata=metadata, full_history=full_history)
@@ -107,6 +123,17 @@ def _merge_with_cache(path: Path, latest: pd.DataFrame) -> pd.DataFrame:
         old = _standardize_daily_df(read_csv(path))
         return _standardize_daily_df(pd.concat([old, latest], ignore_index=True))
     return latest
+
+
+def _needs_history_backfill(path: Path, latest: pd.DataFrame) -> bool:
+    if not path.exists() or latest.empty:
+        return False
+    old = _standardize_daily_df(read_csv(path))
+    if old.empty:
+        return False
+    latest_date = latest["date"].max()
+    old_date = old["date"].max()
+    return bool(latest_date > old_date and (latest_date - old_date).days > 1)
 
 
 def _rows_to_df(rows: list[dict]) -> pd.DataFrame:

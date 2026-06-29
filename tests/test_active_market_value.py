@@ -65,7 +65,7 @@ def test_fetch_active_market_value_merges_latest_into_cache(monkeypatch, tmp_pat
     prov = ProvenanceStore(paths.provenance_path)
     paths.active_market_value_dir.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(
-        [{"date": "2026-06-20", "open": 1, "high": 1, "low": 1, "close": 1, "volume": 10, "amount": 20}]
+        [{"date": "2026-06-22", "open": 1, "high": 1, "low": 1, "close": 1, "volume": 10, "amount": 20}]
     ).to_csv(paths.active_market_value_daily_path, index=False, encoding="utf-8-sig")
 
     monkeypatch.setattr(
@@ -79,18 +79,56 @@ def test_fetch_active_market_value_merges_latest_into_cache(monkeypatch, tmp_pat
     df, source = fetch_active_market_value_daily(paths=paths, prov=prov)
 
     assert source == "0amv-private-tcp"
-    assert df["date"].astype(str).tolist() == ["2026-06-20", "2026-06-23"]
+    assert df["date"].astype(str).tolist() == ["2026-06-22", "2026-06-23"]
     assert paths.active_market_value_metadata_path.exists()
     assert paths.active_market_value_state_path.exists()
     provenance = json.loads(paths.provenance_path.read_text(encoding="utf-8"))
     assert provenance["active_market_value/0AMV/day"]["max_date"] == "2026-06-23"
 
 
+def test_fetch_active_market_value_backfills_when_latest_skips_dates(monkeypatch, tmp_path: Path) -> None:
+    paths = MarketDataPaths(tmp_path / "data")
+    prov = ProvenanceStore(paths.provenance_path)
+    paths.active_market_value_dir.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(
+        [{"date": "2026-06-23", "open": 100, "high": 100, "low": 100, "close": 100, "volume": 1, "amount": 1}]
+    ).to_csv(paths.active_market_value_daily_path, index=False, encoding="utf-8-sig")
+    history_called = {"value": False}
+
+    monkeypatch.setattr(
+        "mytrading.market_data.active_market_value.fetch_latest_0amv_daily",
+        lambda **_: ({"remote": "127.0.0.1"}, [_row("20260626", 2593.302)]),
+    )
+
+    def fake_history(**_: object):
+        history_called["value"] = True
+        return (
+            {"remote": "127.0.0.1"},
+            [
+                _row("20260623", 2560.981),
+                _row("20260624", 2620.000),
+                _row("20260625", 2656.700),
+                _row("20260626", 2593.302),
+            ],
+        )
+
+    monkeypatch.setattr("mytrading.market_data.active_market_value.fetch_0amv_daily_history", fake_history)
+
+    df, _source = fetch_active_market_value_daily(paths=paths, prov=prov)
+    state = json.loads(paths.active_market_value_state_path.read_text(encoding="utf-8"))
+
+    assert history_called["value"] is True
+    assert df["date"].astype(str).tolist() == ["2026-06-23", "2026-06-24", "2026-06-25", "2026-06-26"]
+    assert state["regime"] == "bear"
+    assert state["regime_started_on"] == "2026-06-26"
+    assert round(state["change_pct"], 4) == -0.0239
+
+
 def test_fetch_active_market_cli_writes_daily_file(monkeypatch, tmp_path: Path, capsys) -> None:
     paths = MarketDataPaths(tmp_path / "data")
     paths.active_market_value_dir.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(
-        [{"date": "2026-06-20", "open": 100, "high": 100, "low": 100, "close": 100, "volume": 1, "amount": 1}]
+        [{"date": "2026-06-22", "open": 100, "high": 100, "low": 100, "close": 100, "volume": 1, "amount": 1}]
     ).to_csv(paths.active_market_value_daily_path, index=False, encoding="utf-8-sig")
     monkeypatch.setattr(
         "mytrading.market_data.active_market_value.fetch_latest_0amv_daily",
@@ -105,7 +143,7 @@ def test_fetch_active_market_cli_writes_daily_file(monkeypatch, tmp_path: Path, 
     df = pd.read_csv(paths.active_market_value_daily_path, encoding="utf-8-sig")
     output = capsys.readouterr().out
     assert code == 0
-    assert df["date"].tolist() == ["2026-06-20", "2026-06-23"]
+    assert df["date"].tolist() == ["2026-06-22", "2026-06-23"]
     assert float(df.iloc[-1]["close"]) == 2560.981
     assert "regime=多头区间" in output
 
@@ -188,4 +226,16 @@ def _latest_row() -> dict[str, float | int]:
         "close": 2560.981,
         "volume": 151693197312,
         "amount": 3440492150784,
+    }
+
+
+def _row(date: str, close: float) -> dict[str, float | int]:
+    return {
+        "date": int(date),
+        "open": close,
+        "high": close,
+        "low": close,
+        "close": close,
+        "volume": 1,
+        "amount": 1,
     }
