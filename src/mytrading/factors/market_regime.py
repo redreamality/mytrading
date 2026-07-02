@@ -6,6 +6,8 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import Any
 
+from mytrading.market_data.active_market_regime import ActiveMarketRegimeState
+
 
 @dataclass(frozen=True)
 class MarketRegimeInput:
@@ -58,4 +60,19 @@ def market_regime_from_payload(payload: dict[str, Any]) -> MarketRegimeInput:
         score=payload.get("score"),
         max_exposure=payload.get("max_exposure"),
         allow_new_entries=payload.get("allow_new_entries"),
+    )
+
+
+def market_regime_from_active_market_state(
+    state: ActiveMarketRegimeState,
+    *,
+    source: str = "0amv",
+) -> MarketRegimeInput:
+    label = "neutral" if state.regime == "unknown" else state.regime
+    return build_market_regime_input(
+        label=label,
+        source=source,
+        as_of_date=state.date,
+        score=state.change_pct,
+        allow_new_entries=state.regime != "bear",
     )

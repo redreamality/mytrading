@@ -108,6 +108,9 @@ class StrategyBase(ABC):
             "target_weight": 0.2,
         }
 
+    def get_strategy_metadata(self) -> dict[str, Any]:
+        return {}
+
     def get_initial_stop_price(self, hist: pd.DataFrame) -> float | None:
         context = self.get_entry_context(hist)
         if "entry_low" in context:

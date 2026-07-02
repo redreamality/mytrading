@@ -32,6 +32,25 @@ def test_current_main_candidates_are_enabled_from_config() -> None:
     assert config["zhixing_b2_key_k"]["enabled"] is True
 
 
+def test_red_layer_gate_is_configurable_for_target_strategies() -> None:
+    config = load_strategies_config()
+    names = {
+        "bbi_kdj_line_lifecycle",
+        "zhixing_b2",
+        "zhixing_b2_parallel",
+        "zhixing_b2_eager_move",
+        "zhixing_b2_eager_double30",
+        "zhixing_b2_quality_suite",
+        "zhixing_brick_turn",
+        "zhixing_b2_key_k",
+    }
+
+    for name in names:
+        gate = config[name]["red_layer_gate"]
+        assert gate["enabled"] is False
+        assert gate["source"] == "0amv"
+
+
 def test_bbi_kdj_line_lifecycle_enables_line_defense() -> None:
     strategy = get_strategy("bbi_kdj_line_lifecycle")
 

@@ -27,6 +27,7 @@ class SelectionResult:
     total_stocks: int
     elapsed_seconds: float
     stop_prices: dict[str, float | None] = field(default_factory=dict)
+    metadata: dict = field(default_factory=dict)
 
 
 def _parse_date(date_str: str) -> date:
@@ -109,6 +110,7 @@ def _run_strategy(
         total_stocks=len(data),
         elapsed_seconds=round(elapsed, 2),
         stop_prices=stop_prices,
+        metadata=strategy.get_strategy_metadata(),
     )
 
 

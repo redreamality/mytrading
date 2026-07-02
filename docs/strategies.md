@@ -6,6 +6,8 @@
 
 另有一组默认关闭的知行蓝色层因子驱动策略：`zhixing_b2`, `zhixing_b2_parallel`, `zhixing_b2_eager_move`, `zhixing_b2_eager_double30`, `zhixing_b2_eager_active_market`, `zhixing_b2_eager_double30_active`, `zhixing_b2_quality_suite`, `zhixing_b3_basic`, `zhixing_pull_ticket`, `zhixing_brick_turn`。
 
+生产红色层择时使用 `data/active_market_value/0amv_daily.csv` 重建的 0AMV regime gate。策略配置可通过顶层 `red_layer_gate` 开启新开仓限制；默认关闭以保留当前回测基线。`zhixing_b2_eager_active_market` 等旧 active 变体仍保留为全市场成交额聚合的研究对照，不作为生产红色层口径。
+
 ## 策略一览
 
 ### 1. BBI-KDJ (少妇战法)
@@ -119,8 +121,8 @@ uv run python -m mytrading backtest \
 - `zhixing_b2_parallel`：B2 平行重炮（研究候选；当前多窗口回测未通过，默认关闭）
 - `zhixing_b2_eager_move`：横盘平台 + 红肥绿瘦 + B2 确认，用于验证“跃跃欲试”图形。
 - `zhixing_b2_eager_double30`：在跃跃欲试上叠加双30建仓波质量筛，优先验证“健康建仓波才值得追 B2 确认”的假设。
-- `zhixing_b2_eager_active_market`：在跃跃欲试上叠加全市场成交额活跃状态，用于验证红色层择时。
-- `zhixing_b2_eager_double30_active`：双30与活跃市值组合，偏防守候选。
+- `zhixing_b2_eager_active_market`：在跃跃欲试上叠加全市场成交额聚合状态，用于研究对照，不等同于生产 0AMV gate。
+- `zhixing_b2_eager_double30_active`：双30与全市场成交额聚合状态组合，偏防守研究候选。
 - `zhixing_b2_quality_suite`：B2 确认后接受“跃跃欲试 + 双30”或“灾后重建”，用于验证多类 B2 教学图形的组合覆盖。
 - `zhixing_b3_basic`：B3 基础版
 - `zhixing_pull_ticket`：补票 / 单针下30

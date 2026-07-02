@@ -303,3 +303,5 @@
 - 测试 0AMV 活跃市值多空区间时，单根 K 线没有上一日收盘价，状态机会正确输出 `unknown` 且 `change=n/a`；需要断言多/空区间时必须先准备至少一根历史缓存行，再追加最新行触发 `>4%` 或 `<-2.3%` 阈值。
 - 在 PowerShell here-string 里给 Python 传含 `【investment】` 等特殊字符的绝对路径时，路径可能被替换成 `?investment` 并触发 `OSError: Invalid argument`；应先用 `Resolve-Path -LiteralPath ...` 写入环境变量，再在 Python 里读取该环境变量。
 - 当前 shell 是 Windows PowerShell 时不要用 Bash 风格 `&&` 串联 `git add && git commit`；旧版 PowerShell 会报 `The token '&&' is not a valid statement separator`，应分两条命令执行或使用 PowerShell 支持的分隔方式。
+- `close_decision` 下的候选/动作/组合契约文件不要凭通用名称猜成 `models.py`；当前真实契约分散在 `candidate_contract.py`、`decision_bundle.py`、`model_portfolio.py` 等文件，读取前先用 `rg --files src/mytrading/close_decision` 定位。
+- PowerShell here-string 管道给 `git apply --cached` 时中文补丁内容可能被替换成 `?`，导致 `patch does not apply`；涉及中文行的选择性暂存不要用 here-string 喂补丁，优先临时整理工作区后 `git add`，再恢复不属于本次提交的行并复核 cached diff。

@@ -9,7 +9,10 @@ import json
 from pathlib import Path
 from typing import Any
 
+from mytrading.market_data.active_market_gate import ActiveMarketRedLayerGate
+from mytrading.market_data.paths import MarketDataPaths
 from mytrading.strategies import get_strategy, StrategyBase
+from mytrading.strategies.red_layer_gate_wrapper import RedLayerGatedStrategy
 
 
 def load_strategies_config(config_path: Path | None = None) -> dict[str, Any]:
@@ -57,6 +60,7 @@ def get_enabled_strategies(config_path: Path | None = None) -> list[str]:
 def create_strategy_from_config(
     name: str,
     config_path: Path | None = None,
+    paths: MarketDataPaths | None = None,
     **override_params: Any,
 ) -> StrategyBase:
     """
@@ -78,13 +82,45 @@ def create_strategy_from_config(
     """
     config = load_strategies_config(config_path)
     strategy_config = config.get(name, {})
+    return create_strategy_from_definition(
+        name,
+        strategy_config,
+        paths=paths,
+        override_params=override_params,
+    )
+
+
+def create_strategy_from_definition(
+    name: str,
+    strategy_config: dict[str, Any],
+    *,
+    paths: MarketDataPaths | None = None,
+    override_params: dict[str, Any] | None = None,
+) -> StrategyBase:
     params = strategy_config.get("params", {}).copy()
-    params.update(override_params)
-    return get_strategy(name, **params)
+    params.update(override_params or {})
+    strategy = get_strategy(name, **params)
+    return apply_red_layer_gate(strategy, strategy_config.get("red_layer_gate"), paths)
+
+
+def apply_red_layer_gate(
+    strategy: StrategyBase,
+    gate_config: Any,
+    paths: MarketDataPaths | None,
+) -> StrategyBase:
+    if not isinstance(gate_config, dict) or not gate_config.get("enabled", False):
+        return strategy
+    gate = (
+        ActiveMarketRedLayerGate.from_config(gate_config)
+        if paths is None
+        else ActiveMarketRedLayerGate.from_paths(paths, gate_config)
+    )
+    return RedLayerGatedStrategy(strategy, gate)
 
 
 def create_all_enabled_strategies(
     config_path: Path | None = None,
+    paths: MarketDataPaths | None = None,
 ) -> dict[str, StrategyBase]:
     """
     创建所有启用的策略实例
@@ -103,9 +139,8 @@ def create_all_enabled_strategies(
     strategies = {}
     for name, cfg in config.items():
         if cfg.get("enabled", True):
-            params = cfg.get("params", {})
             try:
-                strategies[name] = get_strategy(name, **params)
+                strategies[name] = create_strategy_from_definition(name, cfg, paths=paths)
             except Exception:
                 # 跳过创建失败的策略
                 continue

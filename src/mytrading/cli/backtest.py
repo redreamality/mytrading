@@ -15,6 +15,7 @@ from mytrading.backtest import (
     generate_json_report,
     generate_html_report,
 )
+from mytrading.config import load_strategies_config, create_strategy_from_definition
 from mytrading.market_data.kline_loader import load_kline_data
 from mytrading.market_data.paths import MarketDataPaths
 from mytrading.strategies import get_strategy
@@ -96,6 +97,7 @@ def run_backtest(
     strategy = _build_strategy(
         strategy_name,
         strategy_params or {},
+        paths=paths,
         confirm_signals=confirm_signals,
         confirm_lookback_days=confirm_lookback_days,
     )
@@ -132,6 +134,7 @@ def run_backtest(
             trades=[t.to_dict() for t in result.trades],
             output_path=json_path,
             equity_curve=result.equity_curve,
+            metadata=strategy.get_strategy_metadata(),
         )
         logger.info(f"Saved JSON report to {json_path}")
 
@@ -155,10 +158,17 @@ def _build_strategy(
     strategy_name: str,
     strategy_params: dict,
     *,
+    paths: MarketDataPaths,
     confirm_signals: str,
     confirm_lookback_days: int,
 ):
-    base = get_strategy(strategy_name, **strategy_params)
+    config = load_strategies_config()
+    base = create_strategy_from_definition(
+        strategy_name,
+        config.get(strategy_name, {}),
+        paths=paths,
+        override_params=strategy_params,
+    )
     names = [item.strip() for item in confirm_signals.split(",") if item.strip()]
     if not names:
         return base

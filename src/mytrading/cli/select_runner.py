@@ -11,8 +11,8 @@ import pandas as pd
 from mytrading.io_utils import ensure_dir
 from mytrading.market_data.kline_loader import load_kline_data
 from mytrading.market_data.paths import MarketDataPaths
-from mytrading.strategies import get_strategy, list_strategies
-from mytrading.config import load_strategies_config
+from mytrading.strategies import list_strategies
+from mytrading.config import create_strategy_from_definition, load_strategies_config
 from mytrading.cli.select import (
     SelectionResult,
     _parse_date,
@@ -69,7 +69,14 @@ def run_selection(
         config_params = config.get(name, {}).get("params", {}) if use_config else {}
         params = {**config_params, **strategy_params.get(name, {})}
         try:
-            strategy_instances.append(get_strategy(name, **params))
+            definition = config.get(name, {}) if use_config else {"params": params}
+            strategy_instances.append(
+                create_strategy_from_definition(
+                    name,
+                    {**definition, "params": params},
+                    paths=paths,
+                )
+            )
         except Exception as e:
             logger.warning(f"Failed to create strategy {name}: {e}")
 
@@ -127,6 +134,7 @@ def _save_strategy_results(
                     "stop_prices": result.stop_prices,
                     "total_stocks": result.total_stocks,
                     "elapsed_seconds": result.elapsed_seconds,
+                    "metadata": result.metadata,
                 },
                 ensure_ascii=False,
                 indent=2,
@@ -143,6 +151,7 @@ def _save_strategy_results(
             r.strategy: {
                 "picks_count": len(r.picks),
                 "elapsed_seconds": r.elapsed_seconds,
+                "metadata": r.metadata,
             }
             for r in results
         },

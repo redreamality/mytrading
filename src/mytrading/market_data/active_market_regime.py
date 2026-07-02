@@ -64,14 +64,20 @@ def load_active_market_regime_state(paths: MarketDataPaths) -> ActiveMarketRegim
 
 
 def build_active_market_regime_state(df: pd.DataFrame) -> ActiveMarketRegimeState:
+    states = build_active_market_regime_states(df)
+    if not states:
+        raise ValueError("active market value data is empty")
+    return states[-1]
+
+
+def build_active_market_regime_states(df: pd.DataFrame) -> list[ActiveMarketRegimeState]:
     ordered = _standardize(df)
     if ordered.empty:
-        raise ValueError("active market value data is empty")
+        return []
     regime: RegimeLabel = "unknown"
     started_on: str | None = None
     previous_close: float | None = None
-    last_signal: RegimeSignal = "none"
-    last_change: float | None = None
+    states: list[ActiveMarketRegimeState] = []
     for row in ordered.itertuples(index=False):
         close = float(row.close)
         day = str(row.date)
@@ -85,20 +91,19 @@ def build_active_market_regime_state(df: pd.DataFrame) -> ActiveMarketRegimeStat
             regime = "bear"
             started_on = day
             signal = "bear_start"
+        states.append(
+            ActiveMarketRegimeState(
+                date=day,
+                regime=regime,
+                regime_started_on=started_on,
+                close=close,
+                previous_close=previous_close,
+                change_pct=change,
+                signal=signal,
+            )
+        )
         previous_close = close
-        last_signal = signal
-        last_change = change
-    latest = ordered.iloc[-1]
-    prior = None if len(ordered) < 2 else float(ordered.iloc[-2]["close"])
-    return ActiveMarketRegimeState(
-        date=str(latest["date"]),
-        regime=regime,
-        regime_started_on=started_on,
-        close=float(latest["close"]),
-        previous_close=prior,
-        change_pct=last_change,
-        signal=last_signal,
-    )
+    return states
 
 
 def format_active_market_regime_summary(state: ActiveMarketRegimeState) -> str:

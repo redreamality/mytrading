@@ -36,6 +36,7 @@ class TestReportGeneration:
             end_date="2024-03-01",
             trades=[],
             output_path=output_path,
+            metadata={"red_layer_gate": {"filtered_count": 2}},
         )
         assert output_path.exists()
 
@@ -43,6 +44,7 @@ class TestReportGeneration:
             data = json.load(f)
         assert data["strategy"] == "test"
         assert data["metrics"]["total_return"] == 0.1
+        assert data["metadata"]["red_layer_gate"]["filtered_count"] == 2
 
     def test_generate_html_report(self, tmp_path: Path):
         metrics = BacktestMetrics(

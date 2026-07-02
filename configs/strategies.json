@@ -43,6 +43,14 @@
       "early_no_rise_days": 5,
       "entry_low_stop_tick_buffer": 0.05,
       "s1_lookback_days": 5
+    },
+    "red_layer_gate": {
+      "enabled": false,
+      "source": "0amv",
+      "block_regimes": [
+        "bear"
+      ],
+      "missing_data": "allow"
     }
   },
   "peak_kdj": {
@@ -139,7 +147,15 @@
   "zhixing_b2": {
     "enabled": false,
     "description": "知行B2：确认阳线 + 放量 + J<55",
-    "params": {}
+    "params": {},
+    "red_layer_gate": {
+      "enabled": false,
+      "source": "0amv",
+      "block_regimes": [
+        "bear"
+      ],
+      "missing_data": "allow"
+    }
   },
   "zhixing_b2_three_quarter_exit": {
     "enabled": false,
@@ -149,37 +165,93 @@
   "zhixing_b2_parallel": {
     "enabled": false,
     "description": "知行B2平行重炮：一门长阳 + 缩量调整 + 二门确认（研究候选，当前回测未通过）",
-    "params": {}
+    "params": {},
+    "red_layer_gate": {
+      "enabled": false,
+      "source": "0amv",
+      "block_regimes": [
+        "bear"
+      ],
+      "missing_data": "allow"
+    }
   },
   "zhixing_b2_disaster_rebuild": {
     "enabled": false,
     "description": "知行B2灾后重建：首波放量 + 缩量回踩黄线 + B2再确认",
-    "params": {}
+    "params": {},
+    "red_layer_gate": {
+      "enabled": false,
+      "source": "0amv",
+      "block_regimes": [
+        "bear"
+      ],
+      "missing_data": "allow"
+    }
   },
   "zhixing_b2_eager_move": {
     "enabled": false,
     "description": "知行B2跃跃欲试：横盘平台 + 红肥绿瘦 + B2确认",
-    "params": {}
+    "params": {},
+    "red_layer_gate": {
+      "enabled": false,
+      "source": "0amv",
+      "block_regimes": [
+        "bear"
+      ],
+      "missing_data": "allow"
+    }
   },
   "zhixing_b2_eager_double30": {
     "enabled": false,
     "description": "知行B2跃跃欲试 + 双30建仓波质量筛",
-    "params": {}
+    "params": {},
+    "red_layer_gate": {
+      "enabled": false,
+      "source": "0amv",
+      "block_regimes": [
+        "bear"
+      ],
+      "missing_data": "allow"
+    }
   },
   "zhixing_b2_eager_active_market": {
     "enabled": false,
     "description": "知行B2跃跃欲试 + 活跃市值红色层择时",
-    "params": {}
+    "params": {},
+    "red_layer_gate": {
+      "enabled": false,
+      "source": "0amv",
+      "block_regimes": [
+        "bear"
+      ],
+      "missing_data": "allow"
+    }
   },
   "zhixing_b2_eager_double30_active": {
     "enabled": false,
     "description": "知行B2跃跃欲试 + 双30 + 活跃市值",
-    "params": {}
+    "params": {},
+    "red_layer_gate": {
+      "enabled": false,
+      "source": "0amv",
+      "block_regimes": [
+        "bear"
+      ],
+      "missing_data": "allow"
+    }
   },
   "zhixing_b2_quality_suite": {
     "enabled": false,
     "description": "知行B2质量组合：跃跃欲试双30或灾后重建",
-    "params": {}
+    "params": {},
+    "red_layer_gate": {
+      "enabled": false,
+      "source": "0amv",
+      "block_regimes": [
+        "bear"
+      ],
+      "missing_data": "allow"
+    }
   },
   "zhixing_b3_basic": {
     "enabled": false,
@@ -207,6 +279,14 @@
       "turn_count": 4,
       "max_holding_days": 6,
       "trim_after_red_bricks": 4
+    },
+    "red_layer_gate": {
+      "enabled": false,
+      "source": "0amv",
+      "block_regimes": [
+        "bear"
+      ],
+      "missing_data": "allow"
     }
   },
   "zhixing_key_k_breakout": {
@@ -231,6 +311,14 @@
       "max_upper_wick_pct": 0.03,
       "min_breakout_margin_pct": 0.0,
       "max_prior_range_pct": 0.35
+    },
+    "red_layer_gate": {
+      "enabled": false,
+      "source": "0amv",
+      "block_regimes": [
+        "bear"
+      ],
+      "missing_data": "allow"
     }
   }
 }

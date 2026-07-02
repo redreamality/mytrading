@@ -61,6 +61,7 @@ from mytrading.factors.key_k_breakout import (
 from mytrading.factors.market_regime import (
     MarketRegimeInput,
     build_market_regime_input,
+    market_regime_from_active_market_state,
     market_regime_from_payload,
 )
 from mytrading.factors.three_quarter_yin_volume import (
@@ -163,6 +164,7 @@ __all__ = [
     "is_price_above_yellow",
     "is_white_above_yellow",
     "market_regime_from_payload",
+    "market_regime_from_active_market_state",
     "score_b1_setup",
     "score_fill_pit_retest",
     "score_fill_pit_retest_signal",

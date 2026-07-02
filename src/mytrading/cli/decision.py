@@ -10,12 +10,12 @@ from mytrading.close_decision import (
     render_review_markdown,
     save_state,
 )
-from mytrading.config import load_strategies_config
+from mytrading.config import create_strategy_from_definition, load_strategies_config
 from mytrading.factors import build_market_regime_input, market_regime_from_payload
 from mytrading.io_utils import ensure_dir, read_json, write_json
 from mytrading.market_data.kline_loader import load_kline_data
 from mytrading.market_data.paths import DATA_ROOT_ENV, MarketDataPaths, default_data_root
-from mytrading.strategies import get_strategy, list_strategies
+from mytrading.strategies import list_strategies
 
 from mytrading.cli.select import _parse_date
 
@@ -54,7 +54,7 @@ def run_decision(args) -> int:
     if not data:
         raise ValueError("No kline data loaded")
 
-    strategies = _build_strategy_instances(args.strategy)
+    strategies = _build_strategy_instances(args.strategy, paths)
     candidates = build_candidates_for_strategies(strategies=strategies, decision_date=decision_date, data=data)
     prior_state = load_state_before(portfolio_root, decision_date, float(args.initial_capital))
     market_regime = _resolve_market_regime(args, decision_date)
@@ -67,6 +67,7 @@ def run_decision(args) -> int:
         default_position_size=float(args.position_size),
         market_regime=market_regime,
     )
+    bundle.market_status["strategy_metadata"] = _strategy_metadata(strategies)
 
     out_dir = ensure_dir(decision_root / decision_date.strftime("%Y%m%d"))
     write_json(out_dir / "decision.json", bundle.to_dict())
@@ -82,7 +83,7 @@ def run_decision(args) -> int:
     return 0
 
 
-def _build_strategy_instances(strategy_arg: str) -> list:
+def _build_strategy_instances(strategy_arg: str, paths: MarketDataPaths) -> list:
     config = load_strategies_config()
     available = list_strategies()
     if strategy_arg and strategy_arg.strip():
@@ -92,9 +93,21 @@ def _build_strategy_instances(strategy_arg: str) -> list:
         to_run = [name for name in available if config.get(name, {}).get("enabled", True)]
     strategies = []
     for name in to_run:
-        params = config.get(name, {}).get("params", {})
-        strategies.append(get_strategy(name, **params))
+        strategies.append(
+            create_strategy_from_definition(
+                name,
+                config.get(name, {}),
+                paths=paths,
+            )
+        )
     return strategies
+
+
+def _strategy_metadata(strategies: list) -> dict:
+    out = {}
+    for strategy in strategies:
+        out[strategy.name] = strategy.get_strategy_metadata()
+    return out
 
 
 def _resolve_market_regime(args, decision_date) -> object:
