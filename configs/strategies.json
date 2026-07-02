@@ -24,7 +24,7 @@
   },
   "bbi_kdj_line_lifecycle": {
     "enabled": true,
-    "description": "少妇战法线生命周期版：B1 + BBI平/上 + 贴近BBI + 白线黄线生命周期防线",
+    "description": "少妇战法线生命周期版：B1当日形态 + 黄白线趋势 + 白线黄线生命周期防线",
     "params": {
       "j_threshold": 13,
       "bbi_min_window": 20,
@@ -45,7 +45,7 @@
       "s1_lookback_days": 5
     },
     "red_layer_gate": {
-      "enabled": false,
+      "enabled": true,
       "source": "0amv",
       "block_regimes": [
         "bear"

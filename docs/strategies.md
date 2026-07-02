@@ -6,13 +6,13 @@
 
 另有一组默认关闭的知行蓝色层因子驱动策略：`zhixing_b2`, `zhixing_b2_parallel`, `zhixing_b2_eager_move`, `zhixing_b2_eager_double30`, `zhixing_b2_eager_active_market`, `zhixing_b2_eager_double30_active`, `zhixing_b2_quality_suite`, `zhixing_b3_basic`, `zhixing_pull_ticket`, `zhixing_brick_turn`。
 
-生产红色层择时使用 `data/active_market_value/0amv_daily.csv` 重建的 0AMV regime gate。策略配置可通过顶层 `red_layer_gate` 开启新开仓限制；默认关闭以保留当前回测基线。`zhixing_b2_eager_active_market` 等旧 active 变体仍保留为全市场成交额聚合的研究对照，不作为生产红色层口径。
+生产红色层择时使用 `data/active_market_value/0amv_daily.csv` 重建的 0AMV regime gate。`bbi_kdj_line_lifecycle` 默认开启该 gate，其他策略仍可通过顶层 `red_layer_gate` 开启新开仓限制。`zhixing_b2_eager_active_market` 等旧 active 变体仍保留为全市场成交额聚合的研究对照，不作为生产红色层口径。
 
 ## 策略一览
 
 ### 1. BBI-KDJ (少妇战法)
 
-稳定版少妇战法：只做 BBI 平/向上的 B1 回踩，`KDJ.J <= 13` 是硬门槛，价格必须贴近 BBI 且到前高的盈亏比达标。`DIF > 0` 不再决定入场，只作为评分和解释参考。
+稳定版少妇战法：只做 BBI 平/向上的 B1 回踩，`KDJ.J <= 13` 是硬门槛，价格必须贴近 BBI 且到前高的盈亏比达标。`DIF > 0` 不再决定入场，只作为评分和解释参考。线生命周期版用于当前选股：保留当日 B1 形态、KDJ 与贴近 BBI，硬过滤改为黄白线趋势（白线在黄线上方且收盘在黄线上方），不再用 60 日价格范围、长窗口 BBI 上行或 60 日前高盈亏比限制入场。
 
 | 参数 | 默认值 | 说明 |
 |------|--------|------|
@@ -29,6 +29,8 @@
 | `profit_bbi_distance_pct` | 0.05 | 触发高位减仓的 BBI 乖离 |
 | `profit_j_threshold` | 80.0 | 触发高位减仓的 J 值阈值 |
 | `s1_lookback_days` | 5 | 选股日前 N 个交易日内出现 S1 则过滤 |
+
+`bbi_kdj_line_lifecycle` 与稳定版共享大部分参数，但 `max_window`、`price_range_pct`、`min_reward_risk`、`target_lookback` 在该线生命周期版中只保留为诊断与排序参考，不再决定是否入选。
 
 ### 2. Peak-KDJ (填坑战法，辅助因子)
 

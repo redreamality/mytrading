@@ -47,7 +47,7 @@ def test_red_layer_gate_is_configurable_for_target_strategies() -> None:
 
     for name in names:
         gate = config[name]["red_layer_gate"]
-        assert gate["enabled"] is False
+        assert gate["enabled"] is (name == "bbi_kdj_line_lifecycle")
         assert gate["source"] == "0amv"
 
 

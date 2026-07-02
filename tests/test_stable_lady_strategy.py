@@ -5,6 +5,7 @@ from datetime import date
 import pandas as pd
 
 import mytrading.factors.b1_setup as b1_setup
+from mytrading.backtest import BacktestConfig, BacktestEngine
 from mytrading.close_decision.model_portfolio import ModelPosition
 from mytrading.close_decision.zhixing_lifecycle import evaluate_zhixing_lifecycle
 from mytrading.strategies import BBIKDJLineLifecycleStrategy, BBIKDJStrategy
@@ -46,6 +47,46 @@ def test_stable_lady_precompute_matches_select_single() -> None:
 
     assert strategy.select_single(frame) is True
     assert precomputed == {"000001": [day]}
+
+
+def test_line_lifecycle_removes_60_day_reward_risk_gate() -> None:
+    base = BBIKDJStrategy()
+    line = BBIKDJLineLifecycleStrategy()
+    frame = _with_line_uptrend(_without_prior_high_reward(_stable_lady_frame()))
+    day = frame["date"].iloc[-1]
+
+    assert base.select_single(frame) is False
+    assert base.get_factor_snapshots(frame)["b1_setup"]["reward_risk_ok"] is False
+    assert line.select_single(frame) is True
+    assert line.precompute_signals({"000001": frame}, [day]) == {"000001": [day]}
+    snapshots = line.get_factor_snapshots(frame)
+    assert snapshots["line_lifecycle_entry"]["sixty_day_filters_removed"] is True
+    assert snapshots["line_lifecycle_entry"]["diagnostic_reward_risk_ok"] is False
+
+
+def test_line_lifecycle_requires_yellow_white_uptrend() -> None:
+    strategy = BBIKDJLineLifecycleStrategy()
+    frame = _without_prior_high_reward(_stable_lady_frame())
+    frame["zx_yellow"] = frame["close"] + 0.30
+    frame["zx_white"] = frame["close"] + 0.10
+
+    assert strategy.select_single(frame) is False
+
+
+def test_line_lifecycle_backtest_exits_full_position_on_white_line() -> None:
+    strategy = BBIKDJLineLifecycleStrategy()
+    frame = _line_lifecycle_trade_frame()
+    engine = BacktestEngine(BacktestConfig(initial_capital=100_000, max_positions=1, position_size=1.0))
+
+    result = engine.run(strategy, {"000001": frame}, "2024-01-01", "2024-04-05")
+
+    assert len(result.trades) == 1
+    trade = result.trades[0]
+    assert trade.buy_signal_date == "2024-03-30"
+    assert trade.reason_key == "white_line_exit"
+    assert trade.decision_layer == "yellow"
+    assert trade.lifecycle_state["use_line_defense_lifecycle"] is True
+    assert trade.lifecycle_state["signal_family"] == "B1"
 
 
 def test_stable_lady_blocks_recent_s1_before_selection_date() -> None:
@@ -210,6 +251,42 @@ def _with_prior_s1(frame: pd.DataFrame, *, days_before: int) -> pd.DataFrame:
     out.at[idx, "open"] = close / 0.95
     out.at[idx, "volume"] = 25000.0
     return out
+
+
+def _without_prior_high_reward(frame: pd.DataFrame) -> pd.DataFrame:
+    out = frame.copy()
+    out["high"] = out["close"] + 0.2
+    return out
+
+
+def _with_line_uptrend(frame: pd.DataFrame, *, start: int = 0) -> pd.DataFrame:
+    out = frame.copy()
+    out["zx_yellow"] = out["close"] + 0.30
+    out["zx_white"] = out["close"] + 0.10
+    out.loc[out.index[start:], "zx_yellow"] = out.loc[out.index[start:], "close"] - 0.60
+    out.loc[out.index[start:], "zx_white"] = out.loc[out.index[start:], "close"] - 0.30
+    return out
+
+
+def _line_lifecycle_trade_frame() -> pd.DataFrame:
+    signal = _with_line_uptrend(
+        _without_prior_high_reward(_stable_lady_frame()),
+        start=89,
+    )
+    last = float(signal["close"].iloc[-1])
+    extra = pd.DataFrame(
+        {
+            "date": pd.date_range("2024-03-31", periods=3, freq="D").date,
+            "open": [last, last * 1.045, last * 1.035],
+            "high": [last * 1.045, last * 1.055, last * 1.04],
+            "low": [last * 0.99, last * 1.025, last * 1.02],
+            "close": [last * 1.04, last * 1.035, last * 1.03],
+            "volume": [10000.0, 10000.0, 10000.0],
+            "zx_yellow": [last * 0.96, last * 0.97, last * 0.97],
+            "zx_white": [last * 1.01, last * 1.04, last * 1.02],
+        }
+    )
+    return pd.concat([signal, extra], ignore_index=True)
 
 
 def _profit_trim_frame() -> pd.DataFrame:

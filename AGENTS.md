@@ -303,5 +303,8 @@
 - 测试 0AMV 活跃市值多空区间时，单根 K 线没有上一日收盘价，状态机会正确输出 `unknown` 且 `change=n/a`；需要断言多/空区间时必须先准备至少一根历史缓存行，再追加最新行触发 `>4%` 或 `<-2.3%` 阈值。
 - 在 PowerShell here-string 里给 Python 传含 `【investment】` 等特殊字符的绝对路径时，路径可能被替换成 `?investment` 并触发 `OSError: Invalid argument`；应先用 `Resolve-Path -LiteralPath ...` 写入环境变量，再在 Python 里读取该环境变量。
 - 当前 shell 是 Windows PowerShell 时不要用 Bash 风格 `&&` 串联 `git add && git commit`；旧版 PowerShell 会报 `The token '&&' is not a valid statement separator`，应分两条命令执行或使用 PowerShell 支持的分隔方式。
+- sync automation 开局用 `rg` 查入口时，不要把 `README*` 这类 glob 作为普通路径参数和目录一起传入；Windows/PowerShell 会把它当非法路径并报 `os error 123`。先用 `rg --files -g 'README*'` 枚举真实文件，或只把确定存在的文件/目录传给 `rg`。
 - `close_decision` 下的候选/动作/组合契约文件不要凭通用名称猜成 `models.py`；当前真实契约分散在 `candidate_contract.py`、`decision_bundle.py`、`model_portfolio.py` 等文件，读取前先用 `rg --files src/mytrading/close_decision` 定位。
 - PowerShell here-string 管道给 `git apply --cached` 时中文补丁内容可能被替换成 `?`，导致 `patch does not apply`；涉及中文行的选择性暂存不要用 here-string 喂补丁，优先临时整理工作区后 `git add`，再恢复不属于本次提交的行并复核 cached diff。
+- 策略 `_passes_filters` / `select_single` 的返回值不要暴露 `numpy.bool_`；用 pandas/numpy 条件组合后返回前显式 `bool(...)`，否则测试里 `is True` / `is False` 身份断言会失败。
+- PowerShell 停止长跑 `uv run python -` 后复核 PID 时，不要直接把可能已全部退出的 PID 传给 `Get-Process -Id ...` 并依赖退出码；先包成数组并显式输出 `stopped`，或把空结果视为正常，避免清理成功后复核命令以 1 退出。
