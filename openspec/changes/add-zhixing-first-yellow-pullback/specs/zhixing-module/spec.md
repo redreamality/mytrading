@@ -49,4 +49,6 @@ The system SHALL support isolated and reproducible research of one-bar-risk stop
 #### Scenario: 多段牛熊研究透明
 - **WHEN** exit variants are evaluated for promotion
 - **THEN** the research output reports each variant's complete parameters and per-window Sharpe, return, drawdown, win rate, profit factor, trade count, and exit-reason distribution
-- **AND** it includes development, independent holdout, and earlier bull/bear audit windows using one shared entry signal table per window
+- **AND** it begins with development windows using one shared entry signal table per window
+- **AND** only variants that pass the development gate may be evaluated on independent holdout and earlier bull/bear audit windows
+- **AND** if no variant passes development, the report records early rejection and the strategy remains disabled without opening the holdout
