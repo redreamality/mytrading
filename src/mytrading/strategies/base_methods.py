@@ -42,6 +42,8 @@ def base_select(
             continue
         if pd.Timestamp(hist["date"].iloc[-1]).normalize() != target_ts:
             continue
+        if not _latest_bar_is_tradable(hist):
+            continue
         hist = strategy._prepare_history(hist)
         try:
             if strategy._passes_filters(hist):
@@ -57,12 +59,27 @@ def base_select_single(strategy, hist: pd.DataFrame) -> bool:
     """
     if hist.empty:
         return False
+    if not _latest_bar_is_tradable(hist):
+        return False
     hist = strategy._prepare_history(hist)
     try:
         return strategy._passes_filters(hist)
     except Exception as e:
         strategy.logger.debug(f"Stock filtered out due to: {e}")
         return False
+
+
+def _latest_bar_is_tradable(hist: pd.DataFrame) -> bool:
+    latest = hist.iloc[-1]
+    for column in ("volume", "amount"):
+        if column not in latest.index:
+            continue
+        value = pd.to_numeric(pd.Series([latest[column]]), errors="coerce").iloc[0]
+        if pd.isna(value):
+            continue
+        if float(value) <= 1.0:
+            return False
+    return True
 
 
 def base_get_stop_loss() -> StopLossCondition:

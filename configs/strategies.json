@@ -4,7 +4,7 @@
     "description": "少妇战法稳定版：B1 + BBI平/上 + 贴近BBI + 盈亏比",
     "params": {
       "j_threshold": 13,
-      "bbi_min_window": 20,
+      "bbi_min_window": 10,
       "max_window": 60,
       "price_range_pct": 0.5,
       "bbi_q_threshold": 0.1,
@@ -24,10 +24,10 @@
   },
   "bbi_kdj_line_lifecycle": {
     "enabled": true,
-    "description": "少妇战法线生命周期版：B1 + BBI平/上 + 贴近BBI + 白线黄线生命周期防线",
+    "description": "少妇战法线生命周期版：B1当日形态 + 黄白线趋势 + 白线黄线生命周期防线",
     "params": {
       "j_threshold": 13,
-      "bbi_min_window": 20,
+      "bbi_min_window": 10,
       "max_window": 60,
       "price_range_pct": 0.5,
       "bbi_q_threshold": 0.1,
@@ -45,7 +45,7 @@
       "s1_lookback_days": 5
     },
     "red_layer_gate": {
-      "enabled": false,
+      "enabled": true,
       "source": "0amv",
       "block_regimes": [
         "bear"
@@ -71,7 +71,7 @@
       "n_short": 3,
       "n_long": 21,
       "m": 3,
-      "bbi_min_window": 20,
+      "bbi_min_window": 10,
       "max_window": 60,
       "bbi_q_threshold": 0.1,
       "rsv_long_start_end_threshold": 90.0,

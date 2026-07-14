@@ -75,7 +75,31 @@ def test_select_requires_bar_on_selection_date_with_string_dates() -> None:
     assert picks == ["fresh"]
 
 
-def _frame(days: list[str], *, as_string: bool = False) -> pd.DataFrame:
+def test_select_rejects_zero_liquidity_selection_bar() -> None:
+    strategy = AlwaysPassStrategy()
+    data = {
+        "tradable": _frame(["2026-05-08"]),
+        "halted": _frame(["2026-05-08"], volume=5.877e-39, amount=5.877e-39),
+    }
+
+    picks = strategy.select(pd.Timestamp("2026-05-08"), data)
+
+    assert picks == ["tradable"]
+
+
+def test_select_single_rejects_zero_liquidity_latest_bar() -> None:
+    strategy = AlwaysPassStrategy()
+
+    assert strategy.select_single(_frame(["2026-05-08"], volume=5.877e-39, amount=5.877e-39)) is False
+
+
+def _frame(
+    days: list[str],
+    *,
+    as_string: bool = False,
+    volume: float = 1000.0,
+    amount: float = 10200.0,
+) -> pd.DataFrame:
     dates = days if as_string else pd.to_datetime(days)
     return pd.DataFrame(
         {
@@ -84,6 +108,7 @@ def _frame(days: list[str], *, as_string: bool = False) -> pd.DataFrame:
             "high": [10.5] * len(days),
             "low": [9.5] * len(days),
             "close": [10.2] * len(days),
-            "volume": [1000.0] * len(days),
+            "volume": [volume] * len(days),
+            "amount": [amount] * len(days),
         }
     )
