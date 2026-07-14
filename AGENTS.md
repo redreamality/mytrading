@@ -320,3 +320,6 @@
 - PowerShell here-string 管道给 Python 做选股诊断时不要硬编码中文 CSV 列名（如 `股票代码`）；当前环境可能把列名替换成 `????` 并触发 `KeyError`。读取 `selection_result_*.csv` 时优先用 `csv.reader` 按列下标取代码，或写入独立 UTF-8 脚本文件。
 - `gh pr merge --delete-branch` 可能已完成远端合并，但随后因会话期间新出现的本地未提交改动（例如并发追加 `AGENTS.md`）无法切换分支并以 1 退出；遇到时先用 `gh pr view <id> --json state,mergedAt,mergeCommit` 确认远端状态，保留并单独提交新改动后再切回 `main`，不要重复 merge 或覆盖文件。
 - 启动全市场长跑研究前先用 `Get-CimInstance Win32_Process` 检查是否已有相同脚本进程，避免重复任务竞争写同一输出目录；中断 `uv run python ...` 的前台会话后，`uv/python` 子进程可能继续存活，必须按本次进程树 PID 单独复核并只清理自己启动的残留进程。
+- `research_signal_mode` 若仍用小额初始资金和常规单票仓位，会因忽略现金约束产生负净值，进而让年化收益变成复数并导致 JSON 序列化失败；全信号研究应使用足够大的虚拟资本与小仓位，并在写报告前拒绝或规范化非实数指标。
+- 用 `rg` 定位实现文件后不要在同一命令里继续读取猜测路径；先消费 `rg` 返回的真实文件名再 `Get-Content -LiteralPath`，避免实际实现位于 `yellow_profit_rules.py` 却误读不存在的 `release_profit.py`。
+- 研究报告新增必需的 `run_metadata` 字段时，必须同时更新 runner 的 `_run_metadata` 和报告测试夹具；只改 README 渲染契约会在测试中触发 `KeyError`。

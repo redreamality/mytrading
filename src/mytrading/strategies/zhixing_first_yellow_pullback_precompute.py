@@ -5,6 +5,7 @@ from datetime import date
 import pandas as pd
 
 from mytrading.factors import scan_first_yellow_pullback_positions
+from mytrading.strategies.base_methods import is_tradable_bar
 
 
 def precompute_first_yellow_pullback_signals(
@@ -28,8 +29,11 @@ def precompute_first_yellow_pullback_signals(
             min_white_above_days=min_white_above_days,
         )
         dates = pd.to_datetime(ordered["date"]).dt.date
-        matched = [dates.iloc[pos] for pos in positions if dates.iloc[pos] in day_set]
+        matched = [
+            dates.iloc[pos]
+            for pos in positions
+            if dates.iloc[pos] in day_set and is_tradable_bar(ordered.iloc[pos])
+        ]
         if matched:
             signals[code] = matched
     return signals
-

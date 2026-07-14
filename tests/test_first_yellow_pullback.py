@@ -113,6 +113,16 @@ def test_first_yellow_pullback_precompute_matches_daily_selection() -> None:
     assert expected == [days[-1]]
 
 
+def test_first_yellow_pullback_precompute_rejects_nontradable_reclaim() -> None:
+    hist = _established_uptrend_frame()
+    hist.loc[hist.index[-1], ["volume", "amount"]] = [0.0, 0.0]
+    strategy = get_strategy("zhixing_first_yellow_pullback")
+    day = pd.Timestamp(hist["date"].iloc[-1]).date()
+
+    assert strategy.select_single(hist) is False
+    assert strategy.precompute_signals({"600183": hist}, [day]) == {}
+
+
 def _established_uptrend_frame() -> pd.DataFrame:
     days = pd.date_range("2026-06-01", periods=27, freq="B")
     yellow = [10.0] * len(days)
