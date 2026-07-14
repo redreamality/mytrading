@@ -18,8 +18,8 @@ from first_yellow_pullback_research_profiles import (
     ENTRY_PARAMS,
     profile_params,
     select_profiles,
-    select_windows,
 )
+from first_yellow_pullback_research_windows import select_windows
 from first_yellow_pullback_research_metrics import research_metrics
 from first_yellow_pullback_research_report import write_research_outputs
 

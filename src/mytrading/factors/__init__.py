@@ -56,8 +56,8 @@ from mytrading.factors.fill_pit_retest import (
 from mytrading.factors.first_yellow_pullback import (
     FirstYellowPullbackSnapshot,
     build_first_yellow_pullback_snapshot,
-    scan_first_yellow_pullback_positions,
 )
+from mytrading.factors.first_yellow_pullback_scan import scan_first_yellow_pullback_positions
 from mytrading.factors.key_k_breakout import (
     KeyKBreakoutParams,
     KeyKBreakoutSnapshot,

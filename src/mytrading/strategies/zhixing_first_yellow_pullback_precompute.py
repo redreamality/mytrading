@@ -14,6 +14,10 @@ def precompute_first_yellow_pullback_signals(
     *,
     lookback_days: int,
     min_white_above_days: int,
+    max_reclaim_days: int | None,
+    max_touch_breach_pct: float | None,
+    yellow_slope_days: int,
+    min_yellow_slope_pct: float,
 ) -> dict[str, list[date]]:
     day_set = set(trading_days)
     if not day_set:
@@ -27,6 +31,10 @@ def precompute_first_yellow_pullback_signals(
             ordered,
             lookback_days=lookback_days,
             min_white_above_days=min_white_above_days,
+            max_reclaim_days=max_reclaim_days,
+            max_touch_breach_pct=max_touch_breach_pct,
+            yellow_slope_days=yellow_slope_days,
+            min_yellow_slope_pct=min_yellow_slope_pct,
         )
         dates = pd.to_datetime(ordered["date"]).dt.date
         matched = [

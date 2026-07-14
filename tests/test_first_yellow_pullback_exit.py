@@ -66,6 +66,14 @@ def test_white_exit_requires_profit_and_prior_reclaim() -> None:
     assert position.entry_context["first_yellow_white_armed"] is True
 
 
+def test_trade_profile_does_not_claim_disabled_fly_trim() -> None:
+    strategy = ZhixingFirstYellowPullbackStrategy(fly_trim_ratio=0.0)
+
+    profile = strategy.get_trade_profile()
+
+    assert "放飞一次减仓" not in profile["holding_profile"]
+
+
 def _position() -> PositionInfo:
     return PositionInfo(
         "600183",

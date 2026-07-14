@@ -11,7 +11,10 @@ from mytrading.close_decision import build_candidates_for_strategies
 from mytrading.config import create_strategy_from_definition
 from mytrading.factors import market_regime_from_active_market_state
 from mytrading.market_data.active_market_gate import ActiveMarketRedLayerGate
-from mytrading.market_data.active_market_regime import build_active_market_regime_states
+from mytrading.market_data.active_market_regime import (
+    build_active_market_regime_states,
+    update_active_market_regime_state,
+)
 from mytrading.market_data.paths import MarketDataPaths
 from mytrading.strategies.base import StrategyBase
 from mytrading.strategies.red_layer_gate_wrapper import RedLayerGatedStrategy
@@ -44,6 +47,44 @@ def test_0amv_gate_rebuilds_historical_regimes_from_daily(tmp_path) -> None:
     assert blocked.allowed is False
     assert blocked.regime == "bear"
     assert blocked.source_date == "2026-01-04"
+
+
+def test_0amv_gate_honors_custom_switch_thresholds(tmp_path) -> None:
+    paths = _paths_with_0amv(tmp_path)
+    gate = ActiveMarketRedLayerGate.from_paths(
+        paths,
+        {
+            "block_regimes": ["bear"],
+            "bull_start_threshold": 0.055,
+            "bear_start_threshold": -0.015,
+        },
+    )
+
+    decision = gate.decision_for(date(2026, 1, 3))
+
+    assert decision.allowed is False
+    assert decision.regime == "bear"
+    assert gate.metadata()["bull_start_threshold"] == 0.055
+    assert gate.metadata()["bear_start_threshold"] == -0.015
+
+
+def test_custom_threshold_gate_does_not_relabel_default_persisted_state(tmp_path) -> None:
+    paths = _paths(tmp_path)
+    update_active_market_regime_state(paths=paths, df=_regime_frame())
+
+    gate = ActiveMarketRedLayerGate.from_paths(
+        paths,
+        {
+            "bull_start_threshold": 0.055,
+            "bear_start_threshold": -0.015,
+            "missing_data": "allow",
+        },
+    )
+
+    decision = gate.decision_for(date(2026, 1, 4))
+
+    assert decision.regime == "missing"
+    assert decision.allowed is True
 
 
 def test_active_market_state_converts_to_market_regime_input(tmp_path) -> None:
@@ -130,7 +171,13 @@ def _paths_with_0amv(tmp_path) -> MarketDataPaths:
 
 def _write_0amv_daily(paths: MarketDataPaths) -> pd.DataFrame:
     paths.active_market_value_dir.mkdir(parents=True, exist_ok=True)
-    df = pd.DataFrame(
+    df = _regime_frame()
+    df.to_csv(paths.active_market_value_daily_path, index=False, encoding="utf-8-sig")
+    return df
+
+
+def _regime_frame() -> pd.DataFrame:
+    return pd.DataFrame(
         {
             "date": pd.date_range("2026-01-01", periods=4, freq="D").date,
             "open": [100.0, 105.0, 103.0, 100.0],
@@ -141,8 +188,6 @@ def _write_0amv_daily(paths: MarketDataPaths) -> pd.DataFrame:
             "amount": [1, 1, 1, 1],
         }
     )
-    df.to_csv(paths.active_market_value_daily_path, index=False, encoding="utf-8-sig")
-    return df
 
 
 def _days() -> list[date]:

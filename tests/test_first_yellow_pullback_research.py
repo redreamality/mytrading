@@ -14,8 +14,8 @@ sys.path.insert(0, str(SCRIPT_DIR))
 from first_yellow_pullback_research_profiles import (  # noqa: E402
     profile_params,
     select_profiles,
-    select_windows,
 )
+from first_yellow_pullback_research_windows import select_windows  # noqa: E402
 from first_yellow_pullback_research_metrics import research_metrics  # noqa: E402
 from first_yellow_pullback_research_report import write_research_outputs  # noqa: E402
 
@@ -32,6 +32,20 @@ def test_first_yellow_pullback_profile_includes_fixed_entry_params() -> None:
 def test_research_profile_and_window_filters_reject_unknown_profiles() -> None:
     assert select_profiles("buy_close_stop_only") == ["buy_close_stop_only"]
     assert [window[0] for window in select_windows("dev", "dev1_2024h1")] == ["dev1_2024h1"]
+    assert [window[0] for window in select_windows("all", "")] == [
+        "dev1_2024h1",
+        "dev2_2024h2_2025h1",
+        "holdout_2025h2",
+        "audit_bull_2020",
+        "audit_bear_2021_2022",
+        "audit_bear_2022",
+        "audit_mixed_2023",
+        "audit_2026ytd",
+    ]
+    assert [
+        window[0]
+        for window in select_windows("all", "", include_postselection=True)
+    ][-1] == "postselect_2019"
 
     try:
         select_profiles("missing")

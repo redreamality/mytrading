@@ -277,6 +277,8 @@ LOOP FOREVER:
 - `big_bullish` 的多矩阵结果已收束到 `artifacts/backtest/big_bullish_combined_summary/README.md`，可复跑配方在同目录 `recipes.json`。后续继续调 `big_bullish` 前先更新配方，而不是只新增零散矩阵。
 - `zhixing_b2_eager_active_market`（B2 预动 + 全市场成交额活跃）跨窗口不稳：Dev1/Dev2/Holdout Sharpe `-0.39/1.23/0.89`，Dev1 与 Holdout 都弱于双 30。全市场成交额状态可以保留为红色层候选，但不要单独替代双 30。
 - `zhixing_b2_eager_double30_active` 回撤最低但过滤过重：Dev1/Dev2/Holdout Sharpe `-0.11/0.85/1.66`，回撤 `4.90%/2.61%/3.79%`，交易数 `43/23/62`。它适合做防守型候选，不作为当前主 keep；继续优化时不要只追求低交易数，先保证 Dev1 不塌。
+- `zhixing_first_yellow_pullback` 只靠个股黄白线无法形成稳健主策略：无 gate 的 8 组止损/放飞/白线退出 Dev Sharpe 中位均为负，最佳约 `-0.67`。快速收回、浅回踩、黄线斜率和 40 日成熟期硬过滤都只是在窗口间搬运损益，40 日组合甚至 Dev 双负；不要继续叠个股硬过滤。
+- 黄线首回踩最有效的杠杆是 0AMV 红层和白线持仓管理。研究候选 `bull_start=5.5% / bear_start=-1.5% + 买入K低点-0.05收盘止损 + 不放飞 + 盈利3%后白线止盈` 的 Dev Sharpe 为 `0.62/2.18`，但 2025H2 已在探索期被提前查看且为 0 笔；固定参数后一次性运行的未使用 2019 窗口 Sharpe `-0.03`、收益 `2.26%`、回撤 `11.45%`。它不满足“整体效果好、Sharpe 高”，保持默认关闭，不再按 2019 结果调参。
 
 ### 已知关键基础设施（不要随便关）
 

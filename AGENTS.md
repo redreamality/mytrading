@@ -323,3 +323,10 @@
 - `research_signal_mode` 若仍用小额初始资金和常规单票仓位，会因忽略现金约束产生负净值，进而让年化收益变成复数并导致 JSON 序列化失败；全信号研究应使用足够大的虚拟资本与小仓位，并在写报告前拒绝或规范化非实数指标。
 - 用 `rg` 定位实现文件后不要在同一命令里继续读取猜测路径；先消费 `rg` 返回的真实文件名再 `Get-Content -LiteralPath`，避免实际实现位于 `yellow_profit_rules.py` 却误读不存在的 `release_profit.py`。
 - 研究报告新增必需的 `run_metadata` 字段时，必须同时更新 runner 的 `_run_metadata` 和报告测试夹具；只改 README 渲染契约会在测试中触发 `KeyError`。
+- `TickStopLoss` 位于 `src/mytrading/stoploss/conditions.py`；不要猜成不存在的 `src/mytrading/stoploss/tick.py`，读取止损实现前先用 `rg -n "class TickStopLoss" src/mytrading/stoploss` 定位。
+- 0AMV active market gate 的现有测试位于 `tests/test_active_market_red_layer_gate.py`；不要猜成不存在的 `tests/test_active_market_regime.py`，新增阈值行为前先用 `rg --files tests -g '*active_market*'` 定位测试文件。
+- 密集信号研究若使用 `research_signal_mode` 和 20% 单信号名义仓位，可能产生负净值与复数年化收益；退出初筛应降低名义仓位并保证至少一手可成交，使用零无风险利率计算研究 Sharpe，最终候选再按正式资金与容量约束复测。
+- PowerShell 合并多条外部命令的多行输出时，不要写 `@((git ...), (git ...))` 后直接过滤；嵌套结果可能被转成空格拼接的单个路径。应先初始化数组，再分别用 `$items += @(git ...)` 收集并 `Sort-Object -Unique`，否则 `py_compile` 和行数检查会误把整组文件名当成一个文件。
+- PowerShell 双引号插值中变量名后紧跟冒号时，不要写 `"$file:$value"`；解析器会把冒号视为变量作用域语法并报非法变量引用。改用 `"${file}:$value"` 或 `-f` 格式化。
+- 修改研究 profile/window 常量前先读取精确声明；这些常量可能是带空行的 tuple 而不是预想的 list，直接按猜测上下文 `apply_patch` 会 verification failed。应先用 `Get-Content`/`Select-String -SimpleMatch` 定位真实片段，再做小补丁。
+- PowerShell `Select-String` 的 `-Pattern` 默认按正则解析；搜索含未闭合括号的字面代码片段（如 `parser.add_argument("--stage"`）会报 regex parse error。字面检索必须加 `-SimpleMatch`，或完整转义括号。

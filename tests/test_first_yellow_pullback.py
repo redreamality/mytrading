@@ -86,6 +86,40 @@ def test_first_yellow_pullback_scan_emits_only_first_reclaim() -> None:
     assert hits == [len(hist) - 1]
 
 
+def test_first_yellow_pullback_quality_rejects_slow_or_deep_reclaim() -> None:
+    hist = _established_uptrend_frame()
+    deep = hist.copy()
+    deep.loc[deep.index[-2], "low"] = 9.0
+
+    slow = build_first_yellow_pullback_snapshot(hist, max_reclaim_days=0)
+    breached = build_first_yellow_pullback_snapshot(deep, max_touch_breach_pct=0.03)
+
+    assert slow.passed is False
+    assert slow.reclaim_days == 1
+    assert breached.passed is False
+    assert breached.touch_breach_pct < -0.03
+
+
+def test_first_yellow_pullback_can_require_non_declining_yellow_line() -> None:
+    hist = _established_uptrend_frame()
+    hist.loc[hist.index[-6] :, "zx_yellow"] = [10.0, 9.98, 9.96, 9.94, 9.92, 9.9]
+
+    snapshot = build_first_yellow_pullback_snapshot(
+        hist,
+        yellow_slope_days=5,
+        min_yellow_slope_pct=0.0,
+    )
+    hits = scan_first_yellow_pullback_positions(
+        hist,
+        yellow_slope_days=5,
+        min_yellow_slope_pct=0.0,
+    )
+
+    assert snapshot.passed is False
+    assert snapshot.yellow_slope_pct < 0
+    assert hits == []
+
+
 def test_first_yellow_pullback_strategy_selects_approved_structure() -> None:
     strategy = get_strategy("zhixing_first_yellow_pullback")
 

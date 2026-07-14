@@ -52,3 +52,16 @@ The system SHALL support isolated and reproducible research of one-bar-risk stop
 - **AND** it begins with development windows using one shared entry signal table per window
 - **AND** only variants that pass the development gate may be evaluated on independent holdout and earlier bull/bear audit windows
 - **AND** if no variant passes development, the report records early rejection and the strategy remains disabled without opening the holdout
+
+#### Scenario: 低频强市 sleeve 保持默认关闭
+- **WHEN** a variant passes the development gate and is evaluated on independent holdout and earlier bull/bear audit windows
+- **AND** the holdout or a representative audit window contains no executable trades
+- **THEN** the research conclusion may retain the strong-market sleeve hypothesis only as a research label rather than an enabled strategy
+- **AND** the strategy remains disabled by default even when every window containing trades has non-negative return
+
+#### Scenario: 提前查看留出集后恢复透明隔离
+- **WHEN** any validation window is evaluated before a variant passes the development gate
+- **THEN** the report labels that window as exploratory validation rather than an independent holdout
+- **AND** final parameters are frozen before one previously unused post-selection window is evaluated
+- **AND** no parameters are changed in response to that post-selection result
+- **AND** a non-positive post-selection Sharpe prevents the strategy from being described as suitable or enabled

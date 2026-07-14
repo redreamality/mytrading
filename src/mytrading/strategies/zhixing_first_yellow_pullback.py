@@ -10,6 +10,14 @@ from mytrading.strategies.base_methods import base_get_entry_context
 from mytrading.strategies.first_yellow_pullback_exit import (
     first_yellow_pullback_sell_signal,
 )
+from mytrading.strategies.first_yellow_pullback_presentation import (
+    first_yellow_pullback_exit_plan,
+    first_yellow_pullback_trade_profile,
+)
+from mytrading.strategies.first_yellow_pullback_score import (
+    SCORE_PROFILES,
+    score_first_yellow_pullback,
+)
 from mytrading.strategies.registry import register
 from mytrading.strategies.zhixing_blue_factor_strategies import BlueFactorStrategyBase
 from mytrading.strategies.zhixing_first_yellow_pullback_precompute import (
@@ -30,6 +38,13 @@ class ZhixingFirstYellowPullbackStrategy(BlueFactorStrategyBase):
     def _validate_params(self) -> None:
         self.lookback_days = int(self.params.get("lookback_days", 120))
         self.min_white_above_days = int(self.params.get("min_white_above_days", 20))
+        raw_reclaim = self.params.get("max_reclaim_days")
+        self.max_reclaim_days = None if raw_reclaim is None else int(raw_reclaim)
+        raw_breach = self.params.get("max_touch_breach_pct")
+        self.max_touch_breach_pct = None if raw_breach is None else float(raw_breach)
+        self.yellow_slope_days = int(self.params.get("yellow_slope_days", 0))
+        self.min_yellow_slope_pct = float(self.params.get("min_yellow_slope_pct", -1.0))
+        self.score_profile = str(self.params.get("score_profile", "duration"))
         self.stop_anchor = str(self.params.get("stop_anchor", "buy_bar"))
         self.stop_tick_buffer = float(self.params.get("stop_tick_buffer", 0.05))
         self.stop_use_close = bool(self.params.get("stop_use_close", True))
@@ -42,6 +57,14 @@ class ZhixingFirstYellowPullbackStrategy(BlueFactorStrategyBase):
             raise ValueError("lookback_days must be at least 2")
         if not 1 <= self.min_white_above_days < self.lookback_days:
             raise ValueError("min_white_above_days must be between 1 and lookback_days")
+        if self.max_reclaim_days is not None and self.max_reclaim_days < 0:
+            raise ValueError("max_reclaim_days must be non-negative")
+        if self.max_touch_breach_pct is not None and self.max_touch_breach_pct < 0:
+            raise ValueError("max_touch_breach_pct must be non-negative")
+        if self.yellow_slope_days < 0:
+            raise ValueError("yellow_slope_days must be non-negative")
+        if self.score_profile not in SCORE_PROFILES:
+            raise ValueError(f"score_profile must be one of {sorted(SCORE_PROFILES)}")
         if self.stop_anchor not in {"buy_bar", "signal_bar"}:
             raise ValueError("stop_anchor must be buy_bar or signal_bar")
         if self.stop_tick_buffer < 0:
@@ -64,6 +87,10 @@ class ZhixingFirstYellowPullbackStrategy(BlueFactorStrategyBase):
             hist,
             lookback_days=self.lookback_days,
             min_white_above_days=self.min_white_above_days,
+            max_reclaim_days=self.max_reclaim_days,
+            max_touch_breach_pct=self.max_touch_breach_pct,
+            yellow_slope_days=self.yellow_slope_days,
+            min_yellow_slope_pct=self.min_yellow_slope_pct,
         )
 
     def precompute_signals(
@@ -76,19 +103,21 @@ class ZhixingFirstYellowPullbackStrategy(BlueFactorStrategyBase):
             trading_days,
             lookback_days=self.lookback_days,
             min_white_above_days=self.min_white_above_days,
+            max_reclaim_days=self.max_reclaim_days,
+            max_touch_breach_pct=self.max_touch_breach_pct,
+            yellow_slope_days=self.yellow_slope_days,
+            min_yellow_slope_pct=self.min_yellow_slope_pct,
         )
 
     def _score_snapshot(self, snapshot) -> float:
-        duration_score = min(snapshot.white_above_days, self.lookback_days) * 0.5
-        reclaim_score = max(0, 5 - (snapshot.reclaim_days or 0)) * 2.0
-        return duration_score + reclaim_score
+        return score_first_yellow_pullback(snapshot, self.score_profile)
 
     def _rationale_snapshot(self, snapshot) -> list[str]:
         return [
             "黄线首回踩: "
             f"白线连续 {snapshot.white_above_days} 日高于黄线，"
             f"首次触碰后 {snapshot.reclaim_days} 日收回，"
-            f"收盘距黄线 {snapshot.close_to_yellow_pct:.2%}。"
+            f"触碰深度 {snapshot.touch_breach_pct:.2%}，黄线斜率 {snapshot.yellow_slope_pct:.2%}。"
         ]
 
     def get_stop_loss(self):
@@ -142,17 +171,16 @@ class ZhixingFirstYellowPullbackStrategy(BlueFactorStrategyBase):
         return True
 
     def get_trade_profile(self) -> dict[str, object]:
-        return {
-            "universe": "白线长期高于黄线后的首次黄线回踩并收回。",
-            "holding_profile": "只输一根控制左尾，放飞一次减仓，白线管理剩余仓位。",
-            "target_weight": 0.2,
-            "signal_family": self.signal_family,
-        }
+        return first_yellow_pullback_trade_profile(self.fly_trim_ratio, self.signal_family)
 
     def get_exit_plan(self) -> list[str]:
-        trigger = "收盘" if self.stop_use_close else "盘中低点"
-        return [
-            f"初始止损：{self.stop_anchor} 低点下方 {self.stop_tick_buffer:.2f}，按{trigger}触发。",
-            f"放飞：盈利 {self.fly_activate_profit:.1%} 后从峰值回撤 {self.fly_pullback_pct:.1%}，减仓 {self.fly_trim_ratio:.0%}。",
-            f"白线止盈：盈利至少 {self.white_exit_min_profit:.1%} 且站上白线后，连续 {self.white_exit_confirm_days} 日收盘跌破白线退出。",
-        ]
+        return first_yellow_pullback_exit_plan(
+            stop_anchor=self.stop_anchor,
+            stop_tick_buffer=self.stop_tick_buffer,
+            stop_use_close=self.stop_use_close,
+            fly_activate_profit=self.fly_activate_profit,
+            fly_pullback_pct=self.fly_pullback_pct,
+            fly_trim_ratio=self.fly_trim_ratio,
+            white_exit_min_profit=self.white_exit_min_profit,
+            white_exit_confirm_days=self.white_exit_confirm_days,
+        )

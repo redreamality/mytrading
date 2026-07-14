@@ -7,6 +7,8 @@ from typing import Any
 
 from mytrading.market_data.active_market_regime import (
     ActiveMarketRegimeState,
+    BEAR_START_THRESHOLD,
+    BULL_START_THRESHOLD,
     build_active_market_regime_states,
     load_active_market_regime_state,
 )
@@ -42,6 +44,8 @@ class ActiveMarketRedLayerGate:
     block_regimes: set[str] = field(default_factory=lambda: {"bear"})
     missing_data: str = "allow"
     source: str = "0amv"
+    bull_start_threshold: float = BULL_START_THRESHOLD
+    bear_start_threshold: float = BEAR_START_THRESHOLD
 
     @classmethod
     def from_paths(
@@ -49,7 +53,7 @@ class ActiveMarketRedLayerGate:
         paths: MarketDataPaths,
         config: dict[str, Any] | None = None,
     ) -> "ActiveMarketRedLayerGate":
-        return cls.from_config(config, states=_load_states(paths))
+        return cls.from_config(config, states=_load_states(paths, config or {}))
 
     @classmethod
     def from_config(
@@ -64,6 +68,8 @@ class ActiveMarketRedLayerGate:
             block_regimes=set(config.get("block_regimes", ["bear"])),
             missing_data=str(config.get("missing_data", "allow")),
             source=str(config.get("source", "0amv")),
+            bull_start_threshold=float(config.get("bull_start_threshold", BULL_START_THRESHOLD)),
+            bear_start_threshold=float(config.get("bear_start_threshold", BEAR_START_THRESHOLD)),
         )
 
     def decision_for(self, day: date) -> ActiveMarketGateDecision:
@@ -100,6 +106,8 @@ class ActiveMarketRedLayerGate:
             "missing_data": self.missing_data,
             "latest_date": None if latest is None else latest.date,
             "latest_regime": None if latest is None else latest.regime,
+            "bull_start_threshold": self.bull_start_threshold,
+            "bear_start_threshold": self.bear_start_threshold,
         }
 
     def _state_on_or_before(self, day: date) -> ActiveMarketRegimeState | None:
@@ -110,8 +118,21 @@ class ActiveMarketRedLayerGate:
         return None if index < 0 else self.states[index]
 
 
-def _load_states(paths: MarketDataPaths) -> list[ActiveMarketRegimeState]:
+def _load_states(paths: MarketDataPaths, config: dict[str, Any]) -> list[ActiveMarketRegimeState]:
+    bull_threshold = float(config.get("bull_start_threshold", BULL_START_THRESHOLD))
+    bear_threshold = float(config.get("bear_start_threshold", BEAR_START_THRESHOLD))
     if paths.active_market_value_daily_path.exists():
-        return build_active_market_regime_states(load_active_market_value_daily(paths))
+        return build_active_market_regime_states(
+            load_active_market_value_daily(paths),
+            bull_start_threshold=bull_threshold,
+            bear_start_threshold=bear_threshold,
+        )
     state = load_active_market_regime_state(paths)
-    return [] if state is None else [state]
+    if state is None:
+        return []
+    if (
+        state.bull_start_threshold != bull_threshold
+        or state.bear_start_threshold != bear_threshold
+    ):
+        return []
+    return [state]
