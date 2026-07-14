@@ -32,6 +32,22 @@ def test_current_main_candidates_are_enabled_from_config() -> None:
     assert config["zhixing_b2_key_k"]["enabled"] is True
 
 
+def test_first_yellow_pullback_is_configured_disabled() -> None:
+    config = load_strategies_config()
+
+    assert config["zhixing_first_yellow_pullback"]["enabled"] is False
+    params = config["zhixing_first_yellow_pullback"]["params"]
+    assert params["lookback_days"] == 120
+    assert params["min_white_above_days"] == 20
+    assert params["stop_anchor"] == "buy_bar"
+    assert params["fly_activate_profit"] == 0.08
+    assert params["white_exit_confirm_days"] == 1
+    strategy = create_strategy_from_config("zhixing_first_yellow_pullback")
+    assert strategy.lookback_days == 120
+    assert strategy.min_white_above_days == 20
+    assert strategy.stop_anchor == "buy_bar"
+
+
 def test_red_layer_gate_is_configurable_for_target_strategies() -> None:
     config = load_strategies_config()
     names = {

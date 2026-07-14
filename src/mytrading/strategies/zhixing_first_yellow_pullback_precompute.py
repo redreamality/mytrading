@@ -1,0 +1,35 @@
+from __future__ import annotations
+
+from datetime import date
+
+import pandas as pd
+
+from mytrading.factors import scan_first_yellow_pullback_positions
+
+
+def precompute_first_yellow_pullback_signals(
+    data: dict[str, pd.DataFrame],
+    trading_days: list[date],
+    *,
+    lookback_days: int,
+    min_white_above_days: int,
+) -> dict[str, list[date]]:
+    day_set = set(trading_days)
+    if not day_set:
+        return {}
+    signals: dict[str, list[date]] = {}
+    for code, frame in data.items():
+        if frame.empty:
+            continue
+        ordered = frame.sort_values("date").reset_index(drop=True)
+        positions = scan_first_yellow_pullback_positions(
+            ordered,
+            lookback_days=lookback_days,
+            min_white_above_days=min_white_above_days,
+        )
+        dates = pd.to_datetime(ordered["date"]).dt.date
+        matched = [dates.iloc[pos] for pos in positions if dates.iloc[pos] in day_set]
+        if matched:
+            signals[code] = matched
+    return signals
+

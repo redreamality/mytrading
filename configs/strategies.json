@@ -263,6 +263,30 @@
     "description": "知行补票：RSI>80 + K跌破30",
     "params": {}
   },
+  "zhixing_first_yellow_pullback": {
+    "enabled": false,
+    "description": "知行黄线首回踩：白线长期高于黄线后首次回踩并收回黄线",
+    "params": {
+      "lookback_days": 120,
+      "min_white_above_days": 20,
+      "stop_anchor": "buy_bar",
+      "stop_tick_buffer": 0.05,
+      "stop_use_close": true,
+      "fly_activate_profit": 0.08,
+      "fly_pullback_pct": 0.05,
+      "fly_trim_ratio": 0.5,
+      "white_exit_min_profit": 0.03,
+      "white_exit_confirm_days": 1
+    },
+    "red_layer_gate": {
+      "enabled": false,
+      "source": "0amv",
+      "block_regimes": [
+        "bear"
+      ],
+      "missing_data": "allow"
+    }
+  },
   "zhixing_brick_turn": {
     "enabled": false,
     "description": "知行砖型图：绿转红 + 强红砖 + 非锤子 + 白线在黄线上",

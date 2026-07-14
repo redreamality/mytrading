@@ -4,7 +4,7 @@
 
 `peak_kdj`、`breakout_volume` 已降级为辅助确认/排序因子。`big_bullish` 仍默认关闭，但当前证据更支持把它当独立研究入口评估；past-lookback / watchlist confirmation 叠到主策略上的样本过少，不作为推荐用法。
 
-另有一组默认关闭的知行蓝色层因子驱动策略：`zhixing_b2`, `zhixing_b2_parallel`, `zhixing_b2_eager_move`, `zhixing_b2_eager_double30`, `zhixing_b2_eager_active_market`, `zhixing_b2_eager_double30_active`, `zhixing_b2_quality_suite`, `zhixing_b3_basic`, `zhixing_pull_ticket`, `zhixing_brick_turn`。
+另有一组默认关闭的知行蓝色层因子驱动策略：`zhixing_b2`, `zhixing_b2_parallel`, `zhixing_b2_eager_move`, `zhixing_b2_eager_double30`, `zhixing_b2_eager_active_market`, `zhixing_b2_eager_double30_active`, `zhixing_b2_quality_suite`, `zhixing_b3_basic`, `zhixing_pull_ticket`, `zhixing_first_yellow_pullback`, `zhixing_brick_turn`。
 
 生产红色层择时使用 `data/active_market_value/0amv_daily.csv` 重建的 0AMV regime gate。`bbi_kdj_line_lifecycle` 默认开启该 gate，其他策略仍可通过顶层 `red_layer_gate` 开启新开仓限制。`zhixing_b2_eager_active_market` 等旧 active 变体仍保留为全市场成交额聚合的研究对照，不作为生产红色层口径。
 
@@ -128,7 +128,10 @@ uv run python -m mytrading backtest \
 - `zhixing_b2_quality_suite`：B2 确认后接受“跃跃欲试 + 双30”或“灾后重建”，用于验证多类 B2 教学图形的组合覆盖。
 - `zhixing_b3_basic`：B3 基础版
 - `zhixing_pull_ticket`：补票 / 单针下30
+- `zhixing_first_yellow_pullback`：过去 120 个交易日内存在白线不高于黄线的弱势锚点，之后白线至少连续 20 日高于黄线；首次黄线回踩事件中，第一次收盘重新站上黄线时触发一次。同一段多头区间不重复触发。
 - `zhixing_brick_turn`：砖型图四块绿后绿转红，要求强红砖、非锤子、量比不过热、距黄线不超过 10%，并由白黄线过滤；持仓按两日不涨、翻绿即走、四块红砖减仓和 6 日上限处理。
+
+黄线首回踩的“金叉”不要求发生在前一日。生益科技 `600183` 的前复权日线在 2026-04-22 最后一次出现白线不高于黄线，之后连续 55 个交易日白线高于黄线；2026-07-13 首次触及并收在黄线下，2026-07-14 收回黄线，因此只在 7 月 14 日命中一次。该策略默认关闭，退出研究独立比较买入 K 线/信号 K 线止损锚点、一次放飞减仓和盈利后白线止盈，不启用其他黄色层规则。
 
 砖型图当前按日频可复现口径实现：红/绿砖使用相邻收盘价方向，绿转红当日必须为实体占全 K 线 2/3 以上的强阳，且下影线占比不得超过 25%。高开 4% 且量比 25 倍以上、缩量涨停、白线不在黄线上方、收盘价离黄线过远的信号会被过滤。
 

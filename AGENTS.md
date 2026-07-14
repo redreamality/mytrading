@@ -319,3 +319,4 @@
 - sync automation 交易日同步中的只读进度检查也不要把 `foreach (...) { ... }` 语句块直接接管道；PowerShell 会报 `An empty pipe element is not allowed`。收尾探测残留进程时，`Get-Process -Name uv,python -ErrorAction SilentlyContinue` 在无匹配进程时可返回非零，脚本应显式把空结果视为正常。
 - PowerShell here-string 管道给 Python 做选股诊断时不要硬编码中文 CSV 列名（如 `股票代码`）；当前环境可能把列名替换成 `????` 并触发 `KeyError`。读取 `selection_result_*.csv` 时优先用 `csv.reader` 按列下标取代码，或写入独立 UTF-8 脚本文件。
 - `gh pr merge --delete-branch` 可能已完成远端合并，但随后因会话期间新出现的本地未提交改动（例如并发追加 `AGENTS.md`）无法切换分支并以 1 退出；遇到时先用 `gh pr view <id> --json state,mergedAt,mergeCommit` 确认远端状态，保留并单独提交新改动后再切回 `main`，不要重复 merge 或覆盖文件。
+- 启动全市场长跑研究前先用 `Get-CimInstance Win32_Process` 检查是否已有相同脚本进程，避免重复任务竞争写同一输出目录；中断 `uv run python ...` 的前台会话后，`uv/python` 子进程可能继续存活，必须按本次进程树 PID 单独复核并只清理自己启动的残留进程。

@@ -53,6 +53,11 @@ from mytrading.factors.fill_pit_retest import (
     score_fill_pit_retest_signal,
     summarize_fill_pit_retest,
 )
+from mytrading.factors.first_yellow_pullback import (
+    FirstYellowPullbackSnapshot,
+    build_first_yellow_pullback_snapshot,
+    scan_first_yellow_pullback_positions,
+)
 from mytrading.factors.key_k_breakout import (
     KeyKBreakoutParams,
     KeyKBreakoutSnapshot,
@@ -115,6 +120,7 @@ __all__ = [
     "DoubleThirtySnapshot",
     "DripExitSnapshot",
     "FillPitRetestSnapshot",
+    "FirstYellowPullbackSnapshot",
     "KDJExtremeSnapshot",
     "KeyKBreakoutParams",
     "KeyKBreakoutSnapshot",
@@ -145,6 +151,7 @@ __all__ = [
     "build_active_market_snapshot",
     "build_double_thirty_snapshot",
     "build_fill_pit_retest_snapshot",
+    "build_first_yellow_pullback_snapshot",
     "build_kdj_extreme_snapshot",
     "build_key_k_breakout_snapshot",
     "build_market_regime_input",
@@ -171,5 +178,6 @@ __all__ = [
     "score_violent_kline_retest_signal",
     "summarize_fill_pit_retest",
     "summarize_b1_setup",
+    "scan_first_yellow_pullback_positions",
     "update_punch_through_state",
 ]

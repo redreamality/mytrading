@@ -42,6 +42,7 @@ from mytrading.strategies.zhixing_b2_quality_strategies import (
     ZhixingB2QualitySuiteStrategy,
 )
 from mytrading.strategies.zhixing_brick_turn import ZhixingBrickTurnStrategy
+from mytrading.strategies.zhixing_first_yellow_pullback import ZhixingFirstYellowPullbackStrategy
 from mytrading.strategies.zhixing_key_k import ZhixingB2KeyKStrategy, ZhixingKeyKBreakoutStrategy
 
 __all__ = [
@@ -75,6 +76,7 @@ __all__ = [
     "ZhixingB3BasicStrategy",
     "ZhixingPullTicketStrategy",
     "ZhixingBrickTurnStrategy",
+    "ZhixingFirstYellowPullbackStrategy",
     "ZhixingB2KeyKStrategy",
     "ZhixingKeyKBreakoutStrategy",
 ]
