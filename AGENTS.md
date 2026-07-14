@@ -317,3 +317,5 @@
 - TDD 调试时 `uv run pytest ...` 的红测会以 1 退出，这是预期失败而非环境失败；继续前要确认失败断言命中目标 bug，修复后必须复跑同一测试到绿。
 - sync automation 非交易日轻量核对也要避免把 `README*` 这类 glob 直接作为 `rg` 路径参数，并且不要把 `foreach (...) { ... }` 语句块直接接管道；本轮分别触发 Windows 路径 `os error 123` 和 `An empty pipe element is not allowed`，应先枚举真实文件、或先把 foreach 结果收集到数组再管道输出。
 - sync automation 交易日同步中的只读进度检查也不要把 `foreach (...) { ... }` 语句块直接接管道；PowerShell 会报 `An empty pipe element is not allowed`。收尾探测残留进程时，`Get-Process -Name uv,python -ErrorAction SilentlyContinue` 在无匹配进程时可返回非零，脚本应显式把空结果视为正常。
+- PowerShell here-string 管道给 Python 做选股诊断时不要硬编码中文 CSV 列名（如 `股票代码`）；当前环境可能把列名替换成 `????` 并触发 `KeyError`。读取 `selection_result_*.csv` 时优先用 `csv.reader` 按列下标取代码，或写入独立 UTF-8 脚本文件。
+- `gh pr merge --delete-branch` 可能已完成远端合并，但随后因会话期间新出现的本地未提交改动（例如并发追加 `AGENTS.md`）无法切换分支并以 1 退出；遇到时先用 `gh pr view <id> --json state,mergedAt,mergeCommit` 确认远端状态，保留并单独提交新改动后再切回 `main`，不要重复 merge 或覆盖文件。
