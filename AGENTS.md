@@ -308,3 +308,12 @@
 - PowerShell here-string 管道给 `git apply --cached` 时中文补丁内容可能被替换成 `?`，导致 `patch does not apply`；涉及中文行的选择性暂存不要用 here-string 喂补丁，优先临时整理工作区后 `git add`，再恢复不属于本次提交的行并复核 cached diff。
 - 策略 `_passes_filters` / `select_single` 的返回值不要暴露 `numpy.bool_`；用 pandas/numpy 条件组合后返回前显式 `bool(...)`，否则测试里 `is True` / `is False` 身份断言会失败。
 - PowerShell 停止长跑 `uv run python -` 后复核 PID 时，不要直接把可能已全部退出的 PID 传给 `Get-Process -Id ...` 并依赖退出码；先包成数组并显式输出 `stopped`，或把空结果视为正常，避免清理成功后复核命令以 1 退出。
+- 临时 Python 诊断脚本实例化 `MarketDataPaths` 时必须显式传 `default_data_root()` 或目标 `Path`；不要写裸 `MarketDataPaths()`，否则会报缺少 `data_root`。全市场漏斗诊断也不要逐票调用策略慢路径 `_build_factor` 多次，优先一次性计算 BBI/KDJ/RSV/DIF 数组后统计各阶段，避免长时间无输出。
+- sync automation 开局用 `rg` 跨目录查入口时，不要把 `README*` 作为普通路径参数混在目录和文件列表里；Windows/PowerShell 会把工作区特殊字符路径下的字面 glob 判成非法路径并报 `os error 123`。先 `rg --files -g 'README*'` 枚举真实文件，或只传确定存在的路径。
+- PowerShell 双引号 here-string 会把 Markdown 反引号序列当作转义字符（如 `a`/`b`/`0` 变成控制字符），写 automation memory 或中文摘要时不要在双引号 here-string 里直接放反引号命令；改用单引号 here-string 加占位符替换，或去掉 Markdown 反引号后再写入。
+- `uv run python -m mytrading data sync --daily` 可能因并行 K 线任务写 `data/meta/failed_stocks.lock` 或 `data/meta/provenance.lock` 权限竞争而以 1 退出；先看 `Sync Report`、`data/failed_stocks.txt` 和哨兵 CSV 最新日期，若主行情/指数已到当日且剩余失败仅为少量 `920xxx`，不要重跑全市场，必要时再单线程限时补抓。
+- sync automation 开局做代码入口探测时，若需要同时搜源码、文档和 README，不要把 `README*` 这种 glob 直接作为 `rg` 路径参数；本轮在 Windows/PowerShell 下再次报 `rg: README*: ... os error 123`。应先用 `rg --files -g 'README*'` 枚举真实 README 文件，或只传确定存在的目录/文件。
+- 0AMV 活跃市值 metadata 文件名是 `data/active_market_value/0amv_daily.metadata.json`，状态文件是 `0amv_regime_state.json`；不要猜成 `metadata.json`，否则 `Get-Content` 会报路径不存在并打断诊断。
+- TDD 调试时 `uv run pytest ...` 的红测会以 1 退出，这是预期失败而非环境失败；继续前要确认失败断言命中目标 bug，修复后必须复跑同一测试到绿。
+- sync automation 非交易日轻量核对也要避免把 `README*` 这类 glob 直接作为 `rg` 路径参数，并且不要把 `foreach (...) { ... }` 语句块直接接管道；本轮分别触发 Windows 路径 `os error 123` 和 `An empty pipe element is not allowed`，应先枚举真实文件、或先把 foreach 结果收集到数组再管道输出。
+- sync automation 交易日同步中的只读进度检查也不要把 `foreach (...) { ... }` 语句块直接接管道；PowerShell 会报 `An empty pipe element is not allowed`。收尾探测残留进程时，`Get-Process -Name uv,python -ErrorAction SilentlyContinue` 在无匹配进程时可返回非零，脚本应显式把空结果视为正常。
