@@ -85,6 +85,7 @@
 - 最终 bull 阈值 Dev/Validation：`artifacts/backtest/first_yellow_pullback_bull_interpolation_v1/`
 - 旧 validation 独立性更正：`artifacts/backtest/first_yellow_pullback_bull_interpolation_v1/AUDIT_NOTE.md`
 - 固定参数 post-selection 2019：`artifacts/backtest/first_yellow_pullback_postselection_v1/`
+- 98 个持仓周期关键动作单页复盘：`artifacts/backtest/first_yellow_pullback_all_cases/dashboard.html`
 
 ## 复现命令
 
@@ -94,4 +95,5 @@ uv run python scripts/research/run_first_yellow_pullback_entry_matrix.py --stage
 uv run python scripts/research/run_first_yellow_pullback_regime_matrix.py --stage dev --profiles bull550_bear15_white1
 uv run python scripts/research/run_first_yellow_pullback_regime_matrix.py --stage validation --profiles bull550_bear15_white1
 uv run python scripts/research/run_first_yellow_pullback_regime_matrix.py --stage postselection --profiles bull550_bear15_white1 --output artifacts/backtest/first_yellow_pullback_postselection_v1
+uv run python scripts/research/render_first_yellow_pullback_all_cases_dashboard.py
 ```

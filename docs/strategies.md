@@ -40,6 +40,8 @@
 
 多窗口结果中，Dev Sharpe 为 `0.62/2.18`，但 2025H2 已在探索期提前查看，不能再作为独立留出集；最终参数固定后，一次性 post-selection 2019 审计 Sharpe 为 `-0.03`，收益 `2.26%`、回撤 `11.45%`。因此该策略未达到启用门槛，也不应描述为稳健 sleeve。完整实验、逐笔交易和复现命令见 `openspec/changes/add-zhixing-first-yellow-pullback/research.md`。
 
+全部 98 个持仓周期可在 `artifacts/backtest/first_yellow_pullback_all_cases/dashboard.html` 中集中复盘；每个案例标记弱势锚点、首次触黄线、收回信号、买入与止损生效、白线止盈武装、退出判断和卖出。
+
 ### 2. Peak-KDJ (填坑战法，辅助因子)
 
 检测历史价格峰值，当前价格回归到旧峰附近（填坑），同时 KDJ 超卖。该信号默认不再单独进入每日候选池，而是以 `fill_pit_retest` 因子形式保留，用于辅助确认、解释和 B1 类策略的轻量排序加分。

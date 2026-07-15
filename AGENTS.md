@@ -330,3 +330,6 @@
 - PowerShell 双引号插值中变量名后紧跟冒号时，不要写 `"$file:$value"`；解析器会把冒号视为变量作用域语法并报非法变量引用。改用 `"${file}:$value"` 或 `-f` 格式化。
 - 修改研究 profile/window 常量前先读取精确声明；这些常量可能是带空行的 tuple 而不是预想的 list，直接按猜测上下文 `apply_patch` 会 verification failed。应先用 `Get-Content`/`Select-String -SimpleMatch` 定位真实片段，再做小补丁。
 - PowerShell `Select-String` 的 `-Pattern` 默认按正则解析；搜索含未闭合括号的字面代码片段（如 `parser.add_argument("--stage"`）会报 regex parse error。字面检索必须加 `-SimpleMatch`，或完整转义括号。
+- 复用 `trade_dashboard.build_trade_cases` 后不要再用重新格式化的 `buy_price` 关联原始交易 metadata；`_num` 舍入后的浮点在 4 位小数边界可能从 `22.8455` 变成 `22.8454` 并触发 `KeyError`。metadata 关联应保留原始分组键，或使用同一持仓周期内稳定的 `code + buy_date`。
+- Windows PowerShell 5.1 的 `Split-Path` 不支持 `-LeafBase`；需要无扩展名文件名时使用 `[IO.Path]::GetFileNameWithoutExtension($path)`，避免 `ParameterBindingException`。
+- PowerShell 里只读哨兵检查也不要把 `foreach (...) { ... }` 语句块直接接管道；解析器会报 `An empty pipe element is not allowed`，应先把结果赋给 `$rows` 再执行 `$rows | Format-Table`。
