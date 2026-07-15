@@ -333,3 +333,10 @@
 - 复用 `trade_dashboard.build_trade_cases` 后不要再用重新格式化的 `buy_price` 关联原始交易 metadata；`_num` 舍入后的浮点在 4 位小数边界可能从 `22.8455` 变成 `22.8454` 并触发 `KeyError`。metadata 关联应保留原始分组键，或使用同一持仓周期内稳定的 `code + buy_date`。
 - Windows PowerShell 5.1 的 `Split-Path` 不支持 `-LeafBase`；需要无扩展名文件名时使用 `[IO.Path]::GetFileNameWithoutExtension($path)`，避免 `ParameterBindingException`。
 - PowerShell 里只读哨兵检查也不要把 `foreach (...) { ... }` 语句块直接接管道；解析器会报 `An empty pipe element is not allowed`，应先把结果赋给 `$rows` 再执行 `$rows | Format-Table`。
+- 研究/回测案例的 HTML 可视化默认复用 `src/mytrading/backtest/first_yellow_pullback_dashboard_template.html` 的单页复盘样式：顶部筛选与统计、单个选中案例主图、全案例索引、响应式窄屏布局，并在图表和时间线中明确标记每个关键动作；只有用户明确指定其他样式时才偏离。
+- 构造 pandas 行情测试夹具时，`white`、`yellow` 等可选序列的默认长度必须从 `closes` 的实际长度派生；不要硬编码固定 3 行，否则变长/变短场景会先报 `ValueError: All arrays must be of the same length`，掩盖真正待测行为。
+- 同一文件存在多段相似关键字参数调用时，`apply_patch` 不能只靠重复的参数上下文定位；补丁后必须读取两个调用点核对参数落位，否则可能把展示参数传进卖出函数并触发 `unexpected keyword argument`。
+- TDD 红灯测试返回非零是预期行为，但必须确认失败正好来自尚未实现的断言或交互，而不是夹具、路径、依赖或语法错误；确认后再进入实现，不能把所有非零都当成有效红灯。
+- 在回测引擎测试中继承带 `precompute_signals` 的真实策略并自定义 `select` 时，必须显式让测试子类的 `precompute_signals` 返回 `None`；否则引擎会采用继承的预计算空索引并完全跳过自定义 `select`，表现为没有开仓和交易。
+- PowerShell here-string 管道给 Playwright/Python 做中文 UI 断言时，预期文本也必须写成 Python Unicode 转义；直接硬编码中文会变成 `?`，导致页面内容正确但断言失败。
+- 拆分或重命名枚举值（如把通用 `stop` 拆成 `stop` / `yellow_stop`）时，必须同步检查测试夹具中按旧枚举分支生成动作或字段的条件；只改调用参数会让 e2e 在渲染前就缺少目标动作。

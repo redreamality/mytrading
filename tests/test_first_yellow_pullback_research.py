@@ -18,6 +18,9 @@ from first_yellow_pullback_research_profiles import (  # noqa: E402
 from first_yellow_pullback_research_windows import select_windows  # noqa: E402
 from first_yellow_pullback_research_metrics import research_metrics  # noqa: E402
 from first_yellow_pullback_research_report import write_research_outputs  # noqa: E402
+from compare_first_yellow_pullback_yellow_stop import (  # noqa: E402
+    build_window_comparison,
+)
 
 
 def test_first_yellow_pullback_profile_includes_fixed_entry_params() -> None:
@@ -27,6 +30,7 @@ def test_first_yellow_pullback_profile_includes_fixed_entry_params() -> None:
     assert params["min_white_above_days"] == 20
     assert params["stop_anchor"] == "buy_bar"
     assert params["fly_trim_ratio"] == 0.5
+    assert params["yellow_exit_confirm_days"] == 2
 
 
 def test_research_profile_and_window_filters_reject_unknown_profiles() -> None:
@@ -100,6 +104,40 @@ def test_research_metrics_keep_engine_sharpe_and_use_zero_risk_free_rate() -> No
     assert metrics["engine_sharpe_ratio"] == 9.0
     assert metrics["sharpe_ratio"] != 9.0
     assert not any(isinstance(value, complex) for value in metrics.values())
+
+
+def test_yellow_stop_comparison_reports_window_metric_deltas() -> None:
+    baseline = {
+        "windows": [
+            {
+                "profile": "candidate",
+                "window": "dev1",
+                "sharpe_ratio": 0.5,
+                "total_return": 0.04,
+                "max_drawdown": 0.08,
+                "total_trades": 10,
+            }
+        ]
+    }
+    current = {
+        "windows": [
+            {
+                "profile": "candidate",
+                "window": "dev1",
+                "regime": "range",
+                "sharpe_ratio": 0.8,
+                "total_return": 0.06,
+                "max_drawdown": 0.07,
+                "total_trades": 11,
+            }
+        ]
+    }
+
+    row = build_window_comparison(current, [baseline], "candidate")[0]
+
+    assert row["sharpe_delta"] == 0.3
+    assert row["return_delta"] == 0.02
+    assert row["drawdown_delta"] == -0.01
 
 
 def _window_row() -> dict:

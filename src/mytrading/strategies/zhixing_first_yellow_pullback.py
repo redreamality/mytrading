@@ -5,7 +5,7 @@ from datetime import date
 import pandas as pd
 
 from mytrading.factors import build_first_yellow_pullback_snapshot
-from mytrading.stoploss import PositionInfo, TickStopLoss
+from mytrading.stoploss import PositionInfo
 from mytrading.strategies.base_methods import base_get_entry_context
 from mytrading.strategies.first_yellow_pullback_exit import (
     first_yellow_pullback_sell_signal,
@@ -17,6 +17,9 @@ from mytrading.strategies.first_yellow_pullback_presentation import (
 from mytrading.strategies.first_yellow_pullback_score import (
     SCORE_PROFILES,
     score_first_yellow_pullback,
+)
+from mytrading.strategies.first_yellow_pullback_stop import (
+    build_first_yellow_pullback_stop,
 )
 from mytrading.strategies.registry import register
 from mytrading.strategies.zhixing_blue_factor_strategies import BlueFactorStrategyBase
@@ -51,6 +54,7 @@ class ZhixingFirstYellowPullbackStrategy(BlueFactorStrategyBase):
         self.fly_activate_profit = float(self.params.get("fly_activate_profit", 0.08))
         self.fly_pullback_pct = float(self.params.get("fly_pullback_pct", 0.05))
         self.fly_trim_ratio = float(self.params.get("fly_trim_ratio", 0.5))
+        self.yellow_exit_confirm_days = int(self.params.get("yellow_exit_confirm_days", 2))
         self.white_exit_min_profit = float(self.params.get("white_exit_min_profit", 0.03))
         self.white_exit_confirm_days = int(self.params.get("white_exit_confirm_days", 1))
         if self.lookback_days < 2:
@@ -73,6 +77,8 @@ class ZhixingFirstYellowPullbackStrategy(BlueFactorStrategyBase):
             raise ValueError("fly thresholds must be between 0 and 1")
         if not 0 <= self.fly_trim_ratio <= 1:
             raise ValueError("fly_trim_ratio must be between 0 and 1")
+        if self.yellow_exit_confirm_days < 0:
+            raise ValueError("yellow_exit_confirm_days must be non-negative")
         if self.white_exit_min_profit < 0 or self.white_exit_confirm_days < 0:
             raise ValueError("white exit parameters must be non-negative")
 
@@ -121,12 +127,11 @@ class ZhixingFirstYellowPullbackStrategy(BlueFactorStrategyBase):
         ]
 
     def get_stop_loss(self):
-        anchor_key = "entry_buy_bar_low" if self.stop_anchor == "buy_bar" else "entry_low"
-        return TickStopLoss(
+        return build_first_yellow_pullback_stop(
+            anchor=self.stop_anchor,
             tick_buffer=self.stop_tick_buffer,
-            anchor_key=anchor_key,
-            fallback_key="entry_low",
             use_close=self.stop_use_close,
+            yellow_confirm_days=self.yellow_exit_confirm_days,
         )
 
     def get_profit_runner(self):
@@ -181,6 +186,7 @@ class ZhixingFirstYellowPullbackStrategy(BlueFactorStrategyBase):
             fly_activate_profit=self.fly_activate_profit,
             fly_pullback_pct=self.fly_pullback_pct,
             fly_trim_ratio=self.fly_trim_ratio,
+            yellow_exit_confirm_days=self.yellow_exit_confirm_days,
             white_exit_min_profit=self.white_exit_min_profit,
             white_exit_confirm_days=self.white_exit_confirm_days,
         )

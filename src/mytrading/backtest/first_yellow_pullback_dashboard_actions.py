@@ -11,9 +11,10 @@ ACTION_ORDER = {
     "signal_reclaim": 2,
     "buy": 3,
     "stop_active": 4,
-    "white_armed": 5,
-    "exit_decision": 6,
-    "sell": 7,
+    "yellow_watch": 5,
+    "white_armed": 6,
+    "exit_decision": 7,
+    "sell": 8,
 }
 
 
@@ -39,6 +40,16 @@ def build_first_yellow_pullback_actions(
         stop = case.get("initial_stop_price")
         if stop is not None:
             _add(actions, "stop_active", frame, buy_pos, None, "只输一根止损生效", f"实际买入 K 线低点下方 {params.get('stop_tick_buffer', 0.05):.2f}。", stop)
+    for watch_pos in _yellow_watch_positions(case, frame, yellow):
+        _add(
+            actions,
+            "yellow_watch",
+            frame,
+            watch_pos,
+            frame["close"],
+            "收盘跌破黄线观察",
+            f"第 1 根收盘低于黄线，观察下一根能否站回 {float(yellow.iloc[watch_pos]):.2f}。",
+        )
     armed_pos = _white_armed_position(case, frame, white, params)
     if armed_pos is not None:
         _add(actions, "white_armed", frame, armed_pos, white, "白线止盈武装", f"收益达到 {float(params.get('white_exit_min_profit', 0.03)):.1%} 且收盘站上白线。")
@@ -86,12 +97,7 @@ def _nearest_position(frame: pd.DataFrame, day: str) -> int | None:
 
 def _white_armed_position(case, frame, white, params):
     buy_pos = dashboard_date_position(frame, case["buy_date"])
-    end_positions = [
-        position
-        for sell in case["sells"]
-        if (position := _nearest_position(frame, sell["decision_date"])) is not None
-    ]
-    end_pos = max(end_positions, default=-1)
+    end_pos = _holding_end_position(case, frame)
     if buy_pos is None or end_pos < buy_pos:
         return None
     closes = frame["close"].astype(float)
@@ -104,6 +110,26 @@ def _white_armed_position(case, frame, white, params):
         & (closes >= white)
     ]
     return None if len(matches) == 0 else int(matches[0])
+
+
+def _yellow_watch_positions(case, frame, yellow) -> list[int]:
+    buy_pos = dashboard_date_position(frame, case["buy_date"])
+    end_pos = _holding_end_position(case, frame)
+    if buy_pos is None or end_pos < buy_pos:
+        return []
+    below = frame["close"].astype(float) < yellow.astype(float)
+    held_below = below.loc[buy_pos:end_pos]
+    starts = held_below & ~held_below.shift(1, fill_value=False)
+    return [int(position) for position in held_below.index[starts]]
+
+
+def _holding_end_position(case, frame) -> int:
+    positions = [
+        position
+        for sell in case["sells"]
+        if (position := _nearest_position(frame, sell["decision_date"])) is not None
+    ]
+    return max(positions, default=-1)
 
 
 def _add(actions, action_type, frame, pos, series, label, detail, price=None):
@@ -138,6 +164,8 @@ def _append_action(actions, action_type, day, plot_day, value, label, detail):
 
 
 def _decision_label(sell: dict[str, Any]) -> str:
+    if "黄线止损" in str(sell.get("exit_reason", "")):
+        return "黄线二次收盘止损判断"
     if sell.get("reason_key") == "strategy_stop_loss":
         return "只输一根止损判断"
     if "白线" in str(sell.get("exit_reason", "")):

@@ -42,6 +42,7 @@ def test_first_yellow_pullback_is_configured_disabled() -> None:
     assert params["stop_anchor"] == "buy_bar"
     assert params["fly_activate_profit"] == 0.08
     assert params["fly_trim_ratio"] == 0.0
+    assert params["yellow_exit_confirm_days"] == 2
     assert params["white_exit_confirm_days"] == 1
     assert params["score_profile"] == "duration"
     gate = config["zhixing_first_yellow_pullback"]["red_layer_gate"]
@@ -52,6 +53,7 @@ def test_first_yellow_pullback_is_configured_disabled() -> None:
     assert strategy.lookback_days == 120
     assert strategy.min_white_above_days == 20
     assert strategy.stop_anchor == "buy_bar"
+    assert strategy.yellow_exit_confirm_days == 2
 
 
 def test_red_layer_gate_is_configurable_for_target_strategies() -> None:

@@ -11,16 +11,25 @@ from mytrading.backtest.first_yellow_pullback_dashboard_cases import (
 from mytrading.backtest.trade_dashboard import build_trade_cases
 
 
-FINAL_REPORT_PATTERNS = (
-    "first_yellow_pullback_bull_interpolation_v1/dev/portfolio/reports/bull550_bear15_white1/*.json",
-    "first_yellow_pullback_bull_interpolation_v1/validation/portfolio/reports/bull550_bear15_white1/*.json",
-    "first_yellow_pullback_postselection_v1/postselection/portfolio/reports/bull550_bear15_white1/*.json",
+FINAL_REPORT_PATTERN_GROUPS = (
+    (
+        "first_yellow_pullback_yellow2_v1/all/portfolio/reports/"
+        "bull550_bear15_white1/*.json",
+    ),
+    (
+        "first_yellow_pullback_bull_interpolation_v1/dev/portfolio/reports/bull550_bear15_white1/*.json",
+        "first_yellow_pullback_bull_interpolation_v1/validation/portfolio/reports/bull550_bear15_white1/*.json",
+        "first_yellow_pullback_postselection_v1/postselection/portfolio/reports/bull550_bear15_white1/*.json",
+    ),
 )
 
 
 def discover_final_first_yellow_pullback_reports(artifacts_root: Path) -> list[Path]:
-    reports = [path for pattern in FINAL_REPORT_PATTERNS for path in artifacts_root.glob(pattern)]
-    return sorted(reports, key=lambda path: (path.stem, str(path)))
+    for patterns in FINAL_REPORT_PATTERN_GROUPS:
+        reports = [path for pattern in patterns for path in artifacts_root.glob(pattern)]
+        if reports:
+            return sorted(reports, key=lambda path: (path.stem, str(path)))
+    return []
 
 
 def build_first_yellow_pullback_dashboard_payload(

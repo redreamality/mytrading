@@ -44,10 +44,12 @@ def test_dashboard_filters_and_case_selection_update_visible_state(tmp_path: Pat
         expect(page.locator("#visible-count")).to_have_text("展示 1 / 2")
         expect(page.locator("#selected-code")).to_have_text("000002")
         expect(page.locator("#trade-chart")).to_have_attribute("data-rendered-case", "2")
-        expect(page.locator("#action-timeline")).to_contain_text("只输一根止损判断")
+        expect(page.locator('[data-action-type="yellow_watch"]')).to_have_count(1)
+        expect(page.locator("#rule-state")).to_contain_text("连续 2 根收盘低于黄线止损")
+        expect(page.locator("#action-timeline")).to_contain_text("黄线二次收盘止损判断")
 
         page.locator("#window-filter").select_option("")
-        page.locator("#exit-filter").select_option("stop")
+        page.locator("#exit-filter").select_option("yellow_stop")
         expect(page.locator("#visible-count")).to_have_text("展示 1 / 2")
         expect(page.locator("#selected-code")).to_have_text("000002")
 
@@ -78,7 +80,7 @@ def test_dashboard_filters_and_case_selection_update_visible_state(tmp_path: Pat
 def _payload() -> dict:
     cases = [
         _case(1, "000001", "dev1", "white", 0.08),
-        _case(2, "000002", "audit", "stop", -0.03),
+        _case(2, "000002", "audit", "yellow_stop", -0.03),
     ]
     return {
         "title": "test",
@@ -104,10 +106,12 @@ def _case(case_id: int, code: str, window: str, exit_kind: str, result: float) -
             "exit_decision",
             "2024-01-08",
             10.0,
-            "白线止盈判断" if exit_kind == "white" else "只输一根止损判断",
+            "白线止盈判断" if exit_kind == "white" else "黄线二次收盘止损判断",
         ),
         _action("sell", "2024-01-09", 9.95, "次日开盘卖出"),
     ]
+    if exit_kind == "yellow_stop":
+        actions.insert(6, _action("yellow_watch", "2024-01-05", 9.9, "首次收盘跌破黄线"))
     prices = [
         {
             "date": day,
@@ -148,6 +152,7 @@ def _case(case_id: int, code: str, window: str, exit_kind: str, result: float) -
         "rules": {
             "stop_tick_buffer": 0.05,
             "fly_enabled": False,
+            "yellow_exit_confirm_days": 2,
             "white_exit_min_profit": 0.03,
         },
         "sells": [

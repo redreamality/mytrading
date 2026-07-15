@@ -276,6 +276,7 @@
       "fly_activate_profit": 0.08,
       "fly_pullback_pct": 0.05,
       "fly_trim_ratio": 0.0,
+      "yellow_exit_confirm_days": 2,
       "white_exit_min_profit": 0.03,
       "white_exit_confirm_days": 1
     },

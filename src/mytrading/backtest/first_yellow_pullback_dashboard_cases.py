@@ -98,6 +98,8 @@ def _chart_prices(frame, white, yellow, start_day, end_day):
 
 def _exit_kind(case: dict[str, Any]) -> str:
     keys = set(case.get("reason_keys", []))
+    if any("黄线止损" in str(sell.get("exit_reason", "")) for sell in case["sells"]):
+        return "yellow_stop"
     if "strategy_stop_loss" in keys:
         return "stop"
     if any("白线" in str(sell.get("exit_reason", "")) for sell in case["sells"]):
@@ -111,6 +113,7 @@ def _rules(params: dict[str, Any]) -> dict[str, Any]:
     return {
         "fly_enabled": float(params.get("fly_trim_ratio", 0)) > 0,
         "fly_trim_ratio": float(params.get("fly_trim_ratio", 0)),
+        "yellow_exit_confirm_days": int(params.get("yellow_exit_confirm_days", 2)),
         "white_exit_min_profit": float(params.get("white_exit_min_profit", 0.03)),
         "white_exit_confirm_days": int(params.get("white_exit_confirm_days", 1)),
         "stop_tick_buffer": float(params.get("stop_tick_buffer", 0.05)),

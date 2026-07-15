@@ -5,6 +5,7 @@ ENTRY_PARAMS = {
     "lookback_days": 120,
     "min_white_above_days": 20,
     "stop_tick_buffer": 0.05,
+    "yellow_exit_confirm_days": 2,
     "white_exit_min_profit": 0.03,
 }
 

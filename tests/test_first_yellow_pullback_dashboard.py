@@ -4,6 +4,8 @@ import json
 import re
 from pathlib import Path
 
+import pandas as pd
+
 from mytrading.backtest.first_yellow_pullback_dashboard import (
     build_first_yellow_pullback_dashboard_payload,
     discover_final_first_yellow_pullback_reports,
@@ -70,8 +72,13 @@ def test_dashboard_html_embeds_all_cases_and_interaction_hooks(tmp_path: Path) -
     assert "白线止盈武装" in html
 
 
-def test_discover_final_reports_covers_dev_validation_and_postselection(tmp_path: Path) -> None:
+def test_discover_final_reports_prefers_current_yellow_stop_research(tmp_path: Path) -> None:
+    current = (
+        "first_yellow_pullback_yellow2_v1/all/portfolio/reports/"
+        "bull550_bear15_white1/current.json"
+    )
     roots = [
+        current,
         "first_yellow_pullback_bull_interpolation_v1/dev/portfolio/reports/bull550_bear15_white1/dev.json",
         "first_yellow_pullback_bull_interpolation_v1/validation/portfolio/reports/bull550_bear15_white1/audit.json",
         "first_yellow_pullback_postselection_v1/postselection/portfolio/reports/bull550_bear15_white1/post.json",
@@ -83,7 +90,7 @@ def test_discover_final_reports_covers_dev_validation_and_postselection(tmp_path
 
     reports = discover_final_first_yellow_pullback_reports(tmp_path)
 
-    assert {path.name for path in reports} == {"dev.json", "audit.json", "post.json"}
+    assert {path.name for path in reports} == {"current.json"}
 
 
 def test_actions_after_last_kline_keep_actual_date_and_use_last_bar_marker(tmp_path: Path) -> None:
@@ -110,10 +117,37 @@ def test_actions_after_last_kline_keep_actual_date_and_use_last_bar_marker(tmp_p
     assert sells[0]["plot_date"] == case["prices"][-1]["date"]
 
 
+def test_dashboard_marks_first_yellow_close_before_confirmed_stop(tmp_path: Path) -> None:
+    data_root = _write_market_data(tmp_path, "000001")
+    data_path = data_root / "kline" / "cn-equity" / "day" / "qfq" / "000001.csv"
+    frame = pd.read_csv(data_path, encoding="utf-8-sig")
+    frame.loc[28, ["open", "high", "low", "close"]] = [10.0, 10.1, 9.8, 9.9]
+    frame.loc[29, ["open", "high", "low", "close"]] = [9.9, 10.0, 9.7, 9.8]
+    frame.to_csv(data_path, index=False, encoding="utf-8-sig")
+    report = _write_report(tmp_path / "yellow-stop.json", "000001", "audit", -0.02)
+    payload = json.loads(report.read_text(encoding="utf-8"))
+    trade = payload["trades"][0]
+    trade["reason_key"] = "strategy_stop_loss"
+    trade["exit_reason"] = "黄线止损: 连续 2 日收盘低于黄线，9.80 < 10.00。"
+    trade["sell_decision_date"] = frame.loc[29, "date"]
+    trade["sell_date"] = frame.loc[30, "date"]
+    report.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+    case = build_first_yellow_pullback_dashboard_payload(
+        [report], data_root=data_root
+    )["cases"][0]
+    watch = [action for action in case["actions"] if action["type"] == "yellow_watch"]
+    decision = [action for action in case["actions"] if action["type"] == "exit_decision"]
+
+    assert watch[0]["date"] == frame.loc[28, "date"]
+    assert decision[0]["label"] == "黄线二次收盘止损判断"
+    assert case["exit_kind"] == "yellow_stop"
+
+
 def _write_market_data(tmp_path: Path, *codes: str) -> Path:
     root = tmp_path / "data" / "kline" / "cn-equity" / "day" / "qfq"
     root.mkdir(parents=True)
-    dates = [str(day.date()) for day in __import__("pandas").date_range("2024-01-01", periods=30, freq="B")]
+    dates = [str(day.date()) for day in pd.date_range("2024-01-01", periods=31, freq="B")]
     for code in codes:
         rows = ["date,open,high,low,close,volume,zx_white,zx_yellow"]
         for idx, day in enumerate(dates):

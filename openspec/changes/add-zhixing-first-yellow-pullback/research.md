@@ -10,6 +10,7 @@
 - 不要求 60 日价格区间、贴近 BBI、BBI 平/上、BBI 前高盈亏比
 - 0AMV 红层：单日上涨超过 5.5% 才切 bull，单日下跌超过 1.5% 切 bear；bear 阻断新开仓
 - 初始止损：下一交易日实际买入 K 线低点下方 0.05 元，收盘确认
+- 黄线止损：首次收盘跌破黄线只观察，连续第二根收盘仍低于黄线时确认退出
 - 放飞：关闭；实验显示部分减仓削弱精选强市信号右尾
 - 白线止盈：持仓曾盈利至少 3% 且站上白线后，首次收盘跌破白线全退
 - 候选排序：保留 duration profile；其他黄白线质量排序未改善最终候选
@@ -71,7 +72,25 @@
 | Audit 2026YTD | 近期样本 | 0.07 | 1.50% | 8.79% | 24 |
 | Post-selection 2019 | 未用于调参的反弹与震荡 | -0.03 | 2.26% | 11.45% | 13 |
 
-审阅发现 `regime_threshold_v1` 曾在 Dev 候选仍为负时运行 validation，因此 2025H2 不再被称为独立 holdout。固定参数后，2019 post-selection 一次性审计共 13 笔，胜率 69.23%、盈亏比 1.38、收益为正，但 Sharpe `-0.03` 且回撤 11.45%。合并既有窗口共 98 笔后，证据仍不满足“整体效果好、Sharpe 高”的启用门槛，因此停止继续调参并保持默认关闭。
+审阅发现 `regime_threshold_v1` 曾在 Dev 候选仍为负时运行 validation，因此 2025H2 不再被称为独立 holdout。固定参数后，2019 post-selection 一次性审计共 13 笔，胜率 69.23%、盈亏比 1.38、收益为正，但 Sharpe `-0.03` 且回撤 11.45%。原始白线-only 候选合并既有窗口共 98 笔，证据仍不满足“整体效果好、Sharpe 高”的启用门槛。
+
+## 黄线二次收盘止损复测
+
+用户指定的规则固定为：第一根持仓 K 线收盘低于当日黄线只观察，连续第二根仍低于黄线则当日确认风险退出、下一交易日开盘成交。该规则未根据以下窗口调参；但所有窗口此前均已查看，因此本轮没有新的独立留出集。
+
+| 窗口 | 市场 | 原 Sharpe | 新 Sharpe | 新收益 | 新最大回撤 | 新交易数 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Dev1 2024-01~08 | 震荡修复 | 0.62 | 0.28 | 3.53% | 7.55% | 17 |
+| Dev2 2024-09~2025-04 | 快速牛市与震荡 | 2.18 | 2.15 | 44.50% | 12.66% | 16 |
+| Validation 2025H2 | 探索期验证 | 0.00 | 0.00 | 0.00% | 0.00% | 0 |
+| Audit 2020-04~2021-02 | 牛市 | 0.19 | 0.80 | 12.85% | 8.42% | 24 |
+| Audit 2021-03~2022-04 | 熊市 | 1.21 | 1.21 | 13.24% | 3.88% | 10 |
+| Audit 2022-05~10 | 熊市与反弹 | 0.03 | -3.21 | -1.04% | 1.04% | 2 |
+| Audit 2023 | 震荡偏弱 | 0.00 | 0.00 | 0.00% | 0.00% | 0 |
+| Audit 2026YTD | 近期样本 | 0.07 | -0.16 | -0.19% | 8.83% | 24 |
+| Post-selection 2019 | 已复用审计窗口 | -0.03 | -0.02 | 2.30% | 11.42% | 13 |
+
+新规则共生成 106 个持仓周期，其中 19 笔由黄线二次收盘止损退出、26 笔由“只输一根”价格止损退出、50 笔由白线止盈退出、2 笔停牌清算、9 笔其他/期末退出。窗口 Sharpe 中位数 `0.00`、最差 `-3.21`，只有 4/9 窗口为正。它改善了 2020 牛市，但显著伤害 2022 和 2026 样本，整体效果和 Sharpe 仍不合格；保留用户指定的风险语义，策略继续默认关闭且不再基于这些已查看窗口调参。
 
 ## 透明产物
 
@@ -85,7 +104,9 @@
 - 最终 bull 阈值 Dev/Validation：`artifacts/backtest/first_yellow_pullback_bull_interpolation_v1/`
 - 旧 validation 独立性更正：`artifacts/backtest/first_yellow_pullback_bull_interpolation_v1/AUDIT_NOTE.md`
 - 固定参数 post-selection 2019：`artifacts/backtest/first_yellow_pullback_postselection_v1/`
-- 98 个持仓周期关键动作单页复盘：`artifacts/backtest/first_yellow_pullback_all_cases/dashboard.html`
+- 黄线二次收盘止损 9 窗口复测：`artifacts/backtest/first_yellow_pullback_yellow2_v1/all/portfolio/`
+- 新旧窗口对比：`artifacts/backtest/first_yellow_pullback_yellow2_v1/all/portfolio/yellow-stop-window-comparison.csv`
+- 106 个持仓周期关键动作单页复盘：`artifacts/backtest/first_yellow_pullback_all_cases/dashboard.html`
 
 ## 复现命令
 
@@ -95,5 +116,7 @@ uv run python scripts/research/run_first_yellow_pullback_entry_matrix.py --stage
 uv run python scripts/research/run_first_yellow_pullback_regime_matrix.py --stage dev --profiles bull550_bear15_white1
 uv run python scripts/research/run_first_yellow_pullback_regime_matrix.py --stage validation --profiles bull550_bear15_white1
 uv run python scripts/research/run_first_yellow_pullback_regime_matrix.py --stage postselection --profiles bull550_bear15_white1 --output artifacts/backtest/first_yellow_pullback_postselection_v1
+uv run python scripts/research/run_first_yellow_pullback_regime_matrix.py --stage all --profiles bull550_bear15_white1 --output artifacts/backtest/first_yellow_pullback_yellow2_v1
+uv run python scripts/research/compare_first_yellow_pullback_yellow_stop.py
 uv run python scripts/research/render_first_yellow_pullback_all_cases_dashboard.py
 ```
