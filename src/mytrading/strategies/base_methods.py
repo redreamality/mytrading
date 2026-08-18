@@ -42,7 +42,7 @@ def base_select(
             continue
         if pd.Timestamp(hist["date"].iloc[-1]).normalize() != target_ts:
             continue
-        if not _latest_bar_is_tradable(hist):
+        if not is_tradable_bar(hist.iloc[-1]):
             continue
         hist = strategy._prepare_history(hist)
         try:
@@ -59,7 +59,7 @@ def base_select_single(strategy, hist: pd.DataFrame) -> bool:
     """
     if hist.empty:
         return False
-    if not _latest_bar_is_tradable(hist):
+    if not is_tradable_bar(hist.iloc[-1]):
         return False
     hist = strategy._prepare_history(hist)
     try:
@@ -69,12 +69,11 @@ def base_select_single(strategy, hist: pd.DataFrame) -> bool:
         return False
 
 
-def _latest_bar_is_tradable(hist: pd.DataFrame) -> bool:
-    latest = hist.iloc[-1]
+def is_tradable_bar(bar: pd.Series) -> bool:
     for column in ("volume", "amount"):
-        if column not in latest.index:
+        if column not in bar.index:
             continue
-        value = pd.to_numeric(pd.Series([latest[column]]), errors="coerce").iloc[0]
+        value = pd.to_numeric(pd.Series([bar[column]]), errors="coerce").iloc[0]
         if pd.isna(value):
             continue
         if float(value) <= 1.0:

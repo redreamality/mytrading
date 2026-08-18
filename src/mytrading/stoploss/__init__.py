@@ -24,6 +24,7 @@ from mytrading.stoploss.trailing import (
     TrailingStopLoss,
 )
 from mytrading.stoploss.composite import CompositeStopLoss
+from mytrading.stoploss.yellow_line import YellowLineConfirmStopLoss
 
 
 def build_all_stop_loss() -> StopLossCondition:
@@ -55,5 +56,6 @@ __all__ = [
     "MAStopLoss",
     "TrailingStopLoss",
     "CompositeStopLoss",
+    "YellowLineConfirmStopLoss",
     "build_all_stop_loss",
 ]

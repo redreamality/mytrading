@@ -63,14 +63,28 @@ def load_active_market_regime_state(paths: MarketDataPaths) -> ActiveMarketRegim
     )
 
 
-def build_active_market_regime_state(df: pd.DataFrame) -> ActiveMarketRegimeState:
-    states = build_active_market_regime_states(df)
+def build_active_market_regime_state(
+    df: pd.DataFrame,
+    *,
+    bull_start_threshold: float = BULL_START_THRESHOLD,
+    bear_start_threshold: float = BEAR_START_THRESHOLD,
+) -> ActiveMarketRegimeState:
+    states = build_active_market_regime_states(
+        df,
+        bull_start_threshold=bull_start_threshold,
+        bear_start_threshold=bear_start_threshold,
+    )
     if not states:
         raise ValueError("active market value data is empty")
     return states[-1]
 
 
-def build_active_market_regime_states(df: pd.DataFrame) -> list[ActiveMarketRegimeState]:
+def build_active_market_regime_states(
+    df: pd.DataFrame,
+    *,
+    bull_start_threshold: float = BULL_START_THRESHOLD,
+    bear_start_threshold: float = BEAR_START_THRESHOLD,
+) -> list[ActiveMarketRegimeState]:
     ordered = _standardize(df)
     if ordered.empty:
         return []
@@ -83,11 +97,11 @@ def build_active_market_regime_states(df: pd.DataFrame) -> list[ActiveMarketRegi
         day = str(row.date)
         signal: RegimeSignal = "none" if previous_close is None else "hold"
         change = None if previous_close is None else (close / previous_close) - 1.0
-        if change is not None and change > BULL_START_THRESHOLD:
+        if change is not None and change > bull_start_threshold:
             regime = "bull"
             started_on = day
             signal = "bull_start"
-        elif change is not None and change < BEAR_START_THRESHOLD:
+        elif change is not None and change < bear_start_threshold:
             regime = "bear"
             started_on = day
             signal = "bear_start"
@@ -100,6 +114,8 @@ def build_active_market_regime_states(df: pd.DataFrame) -> list[ActiveMarketRegi
                 previous_close=previous_close,
                 change_pct=change,
                 signal=signal,
+                bull_start_threshold=bull_start_threshold,
+                bear_start_threshold=bear_start_threshold,
             )
         )
         previous_close = close
