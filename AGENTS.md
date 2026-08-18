@@ -426,3 +426,4 @@
 - 临时脚本直接调用 `ak.stock_zh_a_spot_em()`、`stock_zh_a_stop_em()` 等非项目封装接口前先执行项目的 `_force_disable_proxies()` 或显式清理代理；否则可能命中不可用本地/系统代理并报 `ProxyError`、`RemoteDisconnected`，不要把这类失败误判为股票停牌或数据源无数据。
 - 用 `rg` 做乱码或控制字符校验时不要把 `\0` / `\u0000` 放进普通正则；`rg` 会报 `pattern contains "\0"`，且无匹配也会以 1 退出。NUL 字节用 PowerShell/Python 读 bytes 检查，普通乱码关键词用 `Select-String` 或显式容忍 `rg` no-match。
 - 读取 0AMV/活跃市值实现前先用 `rg --files src\mytrading\market_data | rg 'active|0amv'` 定位真实文件；当前实现是 `active_market_value.py` / `active_market_client.py` / `active_market_transport.py`，不要猜成不存在的 `active_market.py`。
+- `git fetch origin` 成功后，紧接着的 HTTPS `git push --force-with-lease` 仍可能因 GitHub 443 端口瞬时不可达而失败；先确认 rebase 是否实际改写历史并重试一次，仍失败时使用命令级 SSH push URL，禁止因此取消 lease 保护或改写全局远端配置。
