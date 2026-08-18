@@ -272,6 +272,7 @@
 - `max_gain_percentiles.csv` 的最大值列名是 `max`，不是 `p100`；临时聚合分位表前先读 header，避免因猜列名在已输出核心统计后 `KeyError: 'p100'`。
 - `artifacts/backtest/keyk_tail_candidate_scoreboard/` 的主表文件名是 `candidate_scoreboard.csv`，不是 `scoreboard.csv`；读取候选榜前先 `Get-ChildItem -File` 或使用脚本默认参数。
 - `analyze_keyk_tail_score_candidate_robustness.py` 输出的 `year_summary.csv` / `leave_one_year_out.csv` 聚合交易数字段名是 `trades`，不是原始窗口表里的 `total_trades`；临时汇总前先读 header，避免 `KeyError: "['total_trades'] not in index"`。
+- 用 PowerShell `Invoke-WebRequest -Method Head` 探测深交所/巨潮公告 PDF 时可能因响应头对象异常报 `Object reference not set to an instance of an object`；不要据此判断链接失效，改用 `GET` 并检查 `StatusCode`、`RawContentLength`、`Content-Type` 或 PDF 魔数。
 - PowerShell here-string 里的临时 Python 统计脚本不要保留半成品 f-string 或占位代码；先用最小语法检查/目视检查再跑长统计，避免 `SyntaxError: f-string: expecting '}'` 被误判为数据或研究脚本问题。
 - `artifacts/backtest/keyk_tail_candidate_profiles/` 由 `export_keyk_tail_candidate_profiles.py` 生成，当前只有 `candidate_profiles.json` 和 `README.md`，没有 `summary.json`；校验 profile 导出时读取这两个真实文件，避免把缺失 summary 误判为导出失败。
 - 复算 qboost/quality-boost 前向收益统计时，PowerShell here-string 管道到 `uv run --no-sync python -` 仍可能在业务代码前报用户级 uv cache `failed to create directory ... os error 183`；这是 uv cache 竞争/权限问题，不是收益统计脚本失败，直接用同一命令提权重跑并检查 `artifacts/research/latest_profit_metrics_qboost_q2_recheck/` 等目标产物。
@@ -340,3 +341,88 @@
 - 在回测引擎测试中继承带 `precompute_signals` 的真实策略并自定义 `select` 时，必须显式让测试子类的 `precompute_signals` 返回 `None`；否则引擎会采用继承的预计算空索引并完全跳过自定义 `select`，表现为没有开仓和交易。
 - PowerShell here-string 管道给 Playwright/Python 做中文 UI 断言时，预期文本也必须写成 Python Unicode 转义；直接硬编码中文会变成 `?`，导致页面内容正确但断言失败。
 - 拆分或重命名枚举值（如把通用 `stop` 拆成 `stop` / `yellow_stop`）时，必须同步检查测试夹具中按旧枚举分支生成动作或字段的条件；只改调用参数会让 e2e 在渲染前就缺少目标动作。
+- PowerShell `Select-Object` 没有 `-Join` 参数；需要拼接前 N 行时先 `($items | Select-Object -First N) -join ','`，不要写 `$items | Select-Object -First N -Join ','`。
+- `uv run python -m mytrading data sync --daily` / `data fetch-kline` 的 K 线批量 future 没有单票超时，少数 worker 可能长时间占 CPU 且主命令无输出；若长时间无新增落盘，应只清理本轮 PID，单独补跑 `fetch-index` / `fetch-active-market`，并统计当前 mktcap universe 的当日 K 线覆盖率。覆盖不足时禁止执行当日选股，避免只在部分股票池上产生误导性候选。
+- Windows PowerShell 里未加引号的逗号参数会被当数组/数字处理；运行 `data fetch-kline --codes ...` 时把整段代码列表加引号，避免 `000001` 被传成 `1` 等非预期命令行。
+- PowerShell `>` 在 Windows PowerShell 5.1 下可能写出 UTF-16 文本；生成给 Python 读取的临时代码清单/JSON/CSV 时用 Python 或 `[System.IO.File]::WriteAllText(..., (New-Object System.Text.UTF8Encoding($false)))` 显式写 UTF-8 无 BOM。
+- Windows PowerShell 5.1 不支持 `Set-Content -Encoding utf8NoBOM`；需要无 BOM UTF-8 时不要假设该参数可用，改用 .NET `UTF8Encoding($false)` 写入。
+- Windows 下不要从 `uv run python -` / stdin 脚本里启动 `ProcessPoolExecutor`；spawn worker 会尝试打开 `<stdin>`，在包含 `【investment】` 等特殊字符路径时可能报 `OSError: Invalid argument`。需要多进程时写成真实 `.py` 文件并使用 `if __name__ == "__main__"` 入口。
+- `build_universe_from_mktcap` 当前是 keyword-only API；临时脚本必须写 `build_universe_from_mktcap(mktcap=..., min_mktcap=..., max_mktcap=..., exclude_gem_star_bj=...)`，不要传位置参数。
+- 选股配置文件是 `configs/strategies.json`，K 线加载器是 `src/mytrading/market_data/kline_loader.py`；读取前先用 `rg --files` 定位，不要猜成 `configs/strategies.yaml` 或 `market_data/loader.py`。
+- CLI 子命令文件拆分在 `src/mytrading/cli/data_fetch*.py`、`data_sync.py` 等具体文件中；不要凭记忆读取不存在的 `src/mytrading/cli/data.py`，先用 `rg --files src/mytrading/cli` 定位真实文件。
+- `fetch_kline_batch` / 临时分块脚本的 `ok` 只表示抓取函数成功返回并通过质量检查，不保证 CSV 最新行等于目标交易日；执行当日选股前必须额外统计目标 mktcap universe 的 `last_date == select_date` 覆盖率。
+- PowerShell 不支持 Bash/JS 风格的内联 `if` 表达式作为命令参数（如 `Join-Path (if (...) { ... }) ...`）；先把条件结果赋给变量，再传给 `Join-Path`。
+- 强制清理 `uv/python` 数据同步进程后可能留下 `data/meta/provenance.lock`，后续 `fetch-mktcap` / `fetch-active-market` 会先等待 300 秒再自动删除 stale lock；不要直接手动删除 `data/` 下锁文件，先确认无本轮 `uv/python` 残留，再重跑一个会记录 provenance 的 CLI 并等待自愈。
+- 自动化收尾读取多路径状态时同样不要写 `foreach (...) { ... } | Format-List` / `Format-Table`；PowerShell 会在解析期报 `An empty pipe element is not allowed`。必须先把对象累积到 `$rows`，再单独执行 `$rows | Format-*`。
+- Skills 清单里的插件缓存版本路径可能已经轮换或未落盘；读取插件 `SKILL.md` 前先对完整路径和父目录做 `Test-Path`，不存在时不要继续对缺失目录运行 `rg`，应改查现有缓存根或使用当前可用工具完成等价诊断。
+- 统计全市场 K 线覆盖率时不要用 `csv.DictReader` 完整扫描几千个历史 CSV；大文件会让只读诊断超时并留下 `uv/python` 子进程。应只读取每个 CSV 末尾非空行提取 `date`，或使用已有轻量索引。
+- K 线抓取相关实现位于 `src/mytrading/market_data/kline_sources.py` 和 `kline_fetch.py`；不要凭空读取不存在的 `src/mytrading/market_data/providers.py`，先用 `rg --files src/mytrading/market_data` 定位真实文件。
+- 目标日 `data fetch-kline` 后若 stdout 长时间为空且 mktcap universe 的尾日覆盖率不变，即使 worker 持续占 CPU 也应视为无效推进；停止前只清理本轮 PID，并在最终报告说明当日 K 线覆盖不足而未执行目标日选股。
+- `data fetch-kline --start <target> --end <target>` 可能返回 `ok=updated`，但数据源实际只给到前一交易日，CSV 尾行不会等于 `<target>`；冒烟命令后也要立刻读取代表股票尾行，不能把 `updated` 当作目标日已补齐。
+- `uv run python -m mytrading select --date ...` 在全市场数据较碎时可能超过工具超时但子进程继续运行并最终写出 `summary.json`；超时后先检查本轮 `uv/python` 进程和 summary `LastWriteTime`，不要立刻重复启动或误判无产物。
+- K 线源选择逻辑已拆到 `src/mytrading/market_data/kline_source_selection.py`，测试 `fetch_one_kline` 的抓源行为时应 patch `kline_fetch.fetch_covering_end` 或 `kline_source_selection` 内的源函数；继续 patch `kline_fetch.fetch_kline_mootdx` 可能不会拦住真实网络并导致测试超时。
+- 临时 here-string/stdin Python 脚本里不要用 `fetch_kline_batch(..., workers>1)` 做性能验证；Windows spawn 会尝试读取 `<stdin>` 并触发 `OSError: Invalid argument`。多进程验证必须写成真实 `.py` 文件并带 `if __name__ == "__main__"`，或显式用 `workers=1`。
+- 不要把 akshare/Sina K 线抓取改成 `ThreadPoolExecutor` 并发；`py_mini_racer` 可能触发 `Check failed: !IsConfigurablePoolInitialized()` 原生崩溃。K 线批量并发继续使用多进程，临时诊断脚本不要用线程池压测这些源。
+- 临时脚本直接调用 `ak.stock_zh_a_spot_em()` 可能绕过项目网络封装并命中不可用代理或 Eastmoney `RemoteDisconnected`；探测 akshare 前先导入并执行 `_force_disable_proxies()`，且不要把 spot 批量源当作日 K 线同步的可靠兜底。
+- `uv run python -m mytrading data sync --daily` 即使超过 90 分钟工具超时，也可能仍有本轮 `uv/python` worker 在后台持续推进 K 线落盘；超时后先按本轮 PID 监控进程、最新 CSV 写盘时间和 mktcap universe 当日覆盖率，若覆盖仍增长则等待自然结束，不要立刻重复启动或清理。
+- `uv run python -m mytrading data sync --daily` 前台直跑即使在 120 分钟工具上限被截断且 stdout 为空，后台 worker 仍可能随后完成指数/活跃市值阶段；先确认无残留进程并复核哨兵与覆盖率，再按需单独 `fetch-mktcap --snapshot-date today --force-refresh` 补当天市值快照。
+- 统计 mktcap universe 覆盖率时不要猜 `load_latest_mktcap_snapshot`；当前 `src/mytrading/market_data/mktcap.py` 暴露的是 `fetch_mktcap_snapshot` 与 `build_universe_from_mktcap`，只读统计可直接读取最新 `mktcap_*.csv` 后调用 keyword-only `build_universe_from_mktcap`。
+- `MarketDataPaths` 没有 `kline_day_qfq_dir` 属性；临时脚本读取前复权日 K 时用 `paths.kline_day_path(code=<code>, adjust="qfq")`，不要拼错目录属性导致只读诊断失败。
+- 自动化只读定位 CLI 文件时，不要再次凭历史模块名读取不存在的 `src/mytrading/cli/data.py`；先用 `rg --files src/mytrading/cli` 或 `Get-ChildItem -Filter 'data_*.py'` 列真实拆分文件。
+- PowerShell 下不要把 `src\mytrading\cli\data_*.py` 这类 glob 当作 `rg` 的普通路径参数，尤其工作区路径含 `【` 等特殊字符时会报 os error 123；先用 `Get-ChildItem -Filter` 枚举文件后再逐个读取或搜索目录配合 `-g`。
+- 临时覆盖率脚本调用 `build_universe_from_mktcap` 前先确认完整 keyword-only 签名；即使不排除创业板/科创/北交所，也必须显式传 `exclude_gem_star_bj=False`，否则会在只读统计阶段抛 `TypeError`。
+- `uv run python -m mytrading data sync --daily` 可能因少数 K 线数据源未覆盖目标日而以 1 退出，但 `mktcap`、`index`、`active_market_value` 已成功；遇到 `missing requested end <date>` 时先强制刷新当天市值快照、按 mktcap universe 复核 CSV 尾日覆盖率并低并发补抓 stale 票，覆盖足够后再执行当日选股，不要把非零退出直接等同于全量同步失败。
+- `MarketDataPaths` 没有 `kline_dir` 属性；统计/读取日 K 覆盖率时用 `paths.kline_day_path(code=<code>, adjust="qfq")`，不要猜通用目录属性导致只读脚本 `AttributeError`。
+- `uv run python -m mytrading data sync --daily` 若运行数小时后 CPU 极低且 `mktcap`、指数、0AMV 等关键文件没有推进到目标日，不要无限等待；先只清理本轮 PID，再改用 `fetch-mktcap`、`fetch-index`、`fetch-active-market` 和目标日 stale K 线补抓的单步路线。
+- PowerShell 自动化里不要把 `foreach (...) { ... }` 语句块直接接到 `ConvertTo-Json` / `Format-*` 管道；这同样会在解析期报 `An empty pipe element is not allowed`。先累积 `$rows`，再单独执行 `$rows | ConvertTo-Json`。
+- 大批量 `data fetch-kline --codes <many>` 可能在工具超时后仍由后台 `uv/python` 继续写盘；超时后先监控本轮 PID 与 mktcap universe 覆盖率，若覆盖继续增长则等待自然结束，结束后只对剩余少量 stale 票用 `--workers 1` 重试。
+- 目标日 K 线刚开始出数时，直接跑全市场 `data fetch-kline --start <date> --end <date>` 会对几千只存量 CSV 做一致性抽检，可能 2 小时仍只推进一部分；确认源已覆盖目标日后，优先用真实 `.py` 脚本分批调用 `fetch_kline_batch(..., verify_consistency=False, skip_mootdx=True)`，并带 `if __name__ == "__main__"` 避免 Windows stdin 多进程失败。
+- sync automation 开局用 `rg` 探测入口时，不要把 `README*` 这类 glob 作为普通路径参数与目录混用；PowerShell 下会把特殊字符工作区里的字面 glob 判为非法路径并让 `rg` 以 1 退出，应先用 `rg --files -g 'README*'` 枚举真实 README 文件。
+- `uv run python -m mytrading data sync --daily` 可能因极少数股票数据源未给到目标日而以 1 退出，但市值、指数、0AMV 与绝大多数 K 线已成功；遇到这种情况先强制刷新当日 mktcap、按 universe 统计尾日覆盖并只补抓 stale 票，剩余少量 stale 明示后再执行选股。
+- Windows PowerShell 5.1 不支持 PowerShell 7 的空值条件语法 `?.`；自动化脚本里不要写 `(Resolve-Path ...)?.Path`，改用显式变量、`if`/`Test-Path` 判断，否则会在解析期报 `Unexpected token '?.Path'`。
+- Windows PowerShell 5.1 不支持 `Set-Content -Encoding utf8NoBOM`；生成后台 runner、memory 或 JSON 时应使用 `[System.IO.File]::WriteAllText($path, $content, (New-Object System.Text.UTF8Encoding($false)))`，避免参数绑定失败或 BOM 问题。
+- `fetch-mktcap` CLI 注册在 `src/mytrading/cli/data_import.py`，不是 `src/mytrading/cli/data_fetch_mktcap.py`；读取 CLI 实现前先 `rg --files src/mytrading/cli` 定位真实文件，避免路径不存在打断自动化。
+- `MarketDataPaths.index_path` 与 `build_universe_from_mktcap` 都是 keyword-only 风格；临时覆盖率脚本必须写 `paths.index_path(code=...)` 和 `build_universe_from_mktcap(mktcap=..., ...)`，不要传位置参数。
+- 直接调用 `fetch_one_kline` 做单票诊断时必须传完整质量参数 `max_null_ratio` 与 `min_rows_threshold`；不要只照 CLI 参数写半截，否则会因缺少 keyword-only 参数触发 `TypeError`，掩盖真实数据源状态。
+- 下载公告 PDF 前先确认响应确实是 PDF；上交所静态直链可能返回 `acw_sc__v2` 反爬 HTML，公司官网旧 `/upload/...` 附件路径也可能返回 404。遇到这种情况优先用巨潮 `hisAnnouncement/query` 查真实 `announcementId`，再从 `static.cninfo.com.cn/finalpage/...` 下载。
+- 单日全市场补 K 线时，普通 `uv run python -m mytrading data fetch-kline --start <date> --end <date> --min-mktcap ...` 仍会走默认一致性验证，可能 2 小时只推进少量股票并留下本轮 `uv/python` 进程；遇到覆盖率增长很慢时先只清理本轮 PID，再用真实 `.py` 分批调用 `fetch_kline_batch(..., verify_consistency=False, skip_mootdx=True)`，每批后按 mktcap universe 统计尾日覆盖率。
+- 当前 Windows 环境里 `uv run python -` / here-string stdin 可能触发 `failed to create directory C:\Users\Remy\AppData\Local\uv\cache ... os error 183`，即使 `uv run python -c` 正常；自动化临时脚本优先写成真实 `.py` 文件再用 `uv run python <file>` 执行。
+- 不要为了绕过 uv cache 创建错误随手把 `UV_CACHE_DIR` 改到项目子目录；本环境可能随即在查询解释器时报 `Failed to query Python interpreter ... os error 5`。若前台 `uv run python -c` 正常，优先保持默认 cache 并改用真实脚本文件。
+- `build_universe_from_mktcap` 的 `max_mktcap` 不能传 `None`；需要“无上限”时传 `float("inf")`，否则覆盖率诊断会在 `float(max_mktcap)` 处抛 `TypeError`。
+- automation memory 位于 `$CODEX_HOME/automations/<id>/memory.md` 时，即使 Windows ACL 显示 `CodexSandboxUsers` 可 Modify，当前受限工具沙箱仍可能对 `.codex` 路径写入返回 `UnauthorizedAccessException`；遇到时把待追加摘要写入仓库内 `artifacts/automation/<id>/memory_update_<date>.md` 并在最终报告说明 memory 未落盘，避免误报已写成功。
+- `fetch-active-market` 首次可能因 0AMV 私有 TCP 源 `timed out` 或 `unexpected auth actions=[]` 失败；不要立即判定 0AMV 不可用，先间隔后重试一次，若成功但 `latest` 仍停在旧交易日，则按“服务端最新有效日未推进”报告。
+- 目标日 K 线源刚部分放数时，可能出现少数股票已写到目标日、代表票/指数/0AMV仍停在上一交易日的混合状态；必须按当日 mktcap universe 统计覆盖率，覆盖极低（如个位数/几千只）时禁止执行目标日选股，改用最新完整可用交易日并明示原因。
+- `data fetch-kline --codes <single>` 也可能在默认一致性验证或源请求阶段 30 秒以上无输出；单票诊断优先直接调用 `fetch_one_kline(..., verify_consistency=False, skip_mootdx=True)`，但即使个别股票成功，也不能外推全市场源已覆盖。
+- 当前 Windows PowerShell 5.1 的 `Add-Content` 也不支持 `-Encoding utf8NoBOM`；追加 automation memory 或 JSON/Markdown 片段时使用 `[System.IO.File]::AppendAllText($path, $content, (New-Object System.Text.UTF8Encoding($false)))`，不要把 `Add-Content -Encoding utf8NoBOM` 当作可用写法。
+- 用东方财富公告 PDF 链接时不要凭 `H2/H22/H3` 前缀猜测后直接跑 `pdftotext`；先检查下载文件长度和 PDF 魔数/响应类型，零字节或非 PDF 会让 `pdftotext` 报 xref/trailer 错误并导致后续读取 `.txt` 失败。
+- 逐股研究下载公告/投关材料时不要假设 `pypdf`/`PyPDF2` 已安装；先用 `Get-Command pdftotext` 或 `uv run python -c "import importlib.util; ..."` 探测可用解析器。巨潮查询必须先从公司官网/公告页确认真实 `orgId`，不要用猜测 orgId 或猜测 static/finalpage URL；猜错会返回空公告、500 或 404。清理临时材料时不要在 PowerShell 命令字符串里拼复杂嵌套引号，容易被策略拒绝，优先用简单 `Remove-Item -LiteralPath ...` 或分步检查。
+- PowerShell 里用 `rg` 搜复杂正则时不要混用双引号、反斜杠和多个路径参数；例如 `add_parser\\(\"...` 容易被 shell/regex 双重解析成坏 pattern。优先用单引号包裹完整正则，或拆成多条简单 `rg`。
+- 读取策略配置前先用 `rg --files configs` 定位真实文件；当前策略配置是 `configs/strategies.json`，不要猜成不存在的 `configs/strategies.toml`。
+- 当前 `mootdx 0.11.7` 的行情协议依赖包名是 `tdxpy`，不是旧生态常见的 `pytdx`；读取内置服务器池时用 `tdxpy.constants.hq_hosts`，直接 `import pytdx` 会报 `ModuleNotFoundError`。
+- 重试目标日 K 线前，数据源可用性检查必须实际拉取多个代表代码并校验响应 `max_date == target_date`，且给每个样本/数据源设置独立硬超时；只检查端口、HTTP 成功或返回非空会漏掉“服务在线但只到上一交易日”，串行共享超时又会被单个慢请求拖死。`data sync --daily` 若仅因少数 K 线 `missing requested end` 以 1 退出，应按 Sync Report 分任务判断并核对目标股票池覆盖率，不能据此认定全部行情服务器不可用。
+- 当前仓库 `uv` 环境不保证安装 `pypdf`；读取公司公告 PDF 前先检查系统 `pdftotext`，若可用则直接用 `pdftotext -layout -enc UTF-8` 提取，不要因 `ModuleNotFoundError: pypdf` 临时增加项目依赖。
+- 当前仓库 `uv` 环境也不保证安装 `pdfplumber`；公告/年报 PDF 调研不要先写依赖 `pdfplumber` 的临时脚本，优先使用已验证可用的系统 `pdftotext`，否则会因 `ModuleNotFoundError: No module named 'pdfplumber'` 中断。
+- 当前工具策略可能连显式多文件 `Remove-Item -LiteralPath ... -Force` 也拒绝；清理 `tmp/pdfs` 前先确认策略允许，若被拒绝就停止重复尝试，保留被 Git 忽略的临时文件并在交付中说明。
+- Codex bundled runtime 的 `pdfinfo.cmd` override 可能指向缺失的实际程序并报 `The system cannot find the path specified`，即使同目录的 `pdftotext` 可正常使用；只做公告文本调研时直接使用已验证的 `pdftotext`，确需页数/元数据时先检查 `pdfinfo` 的真实定义和目标文件是否存在，再改用其他可用解析器。
+- Windows `curl.exe` 下载公告或 PDF 若报 `CRYPT_E_REVOCATION_OFFLINE` / revocation server offline，通常是 SChannel 吊销检查失败；可用 `curl.exe --ssl-no-revoke -L ...` 重试，并继续校验文件魔数/长度，避免把网络证书问题误判为公告不存在。
+- PowerShell 调用 `cmd` 执行带空格或绝对路径的外部程序时，不要把可执行文件路径写成带反斜杠转义的字面引号（如 `'\"C:\...\tool.exe\"'`）；`cmd` 会把引号当文件名导致 command not found。优先用 PowerShell 变量加 call operator，或在 `cmd` 中使用原生引号语法。
+- 临时 Python 脚本读取 `$env:TEMP`/自定义目录时，先显式设置并检查对应环境变量，不要在脚本里假设 `TMPDIR` 一定存在；Windows Codex 会话未设置时会触发 `KeyError: 'TMPDIR'`。
+- 逐股研究抓取公告时，`Invoke-WebRequest` 访问部分公告镜像页可能抛 `NullReferenceException`；不要据此判断网页不可用，优先改用 Python `requests` 抓取，或解析页面 JS 调用的 JSON/JSONP 接口（如东方财富公告正文接口 `np-cnotice-stock.eastmoney.com/api/content/ann`）。
+- 官方行业网站请求可能在网络层长时间无输出并超过工具边界；调研时给每个 URL 设置短超时，若仍卡住先确认本轮 `python/uv` 进程是否已退出，只清理本轮 PID，并使用可打开的权威转载或公司年报引用口径交叉验证。
+- `Stop-Process -Id ...` 查询/清理本轮临时 PID 时，PID 可能已自然退出而报 `NoProcessFoundForGivenId`；这属于正常竞态，先复核现存进程列表，不要重复杀无关长期运行的 `python.exe`。
+- 新浪公告镜像 PDF 路径不要按公告 id、日期或目录结构猜测；猜错会返回 `NoSuchKey`/404 并导致后续文件读取失败。先从已打开公告页提取真实附件链接，或用巨潮正确 `orgId` 查询 `adjunctUrl`，再用 `HEAD` 校验 `Content-Type=application/pdf` 和长度。
+- 上交所公告 JSON 可能同时包含 `SSEDATE` 和 `SSEDate` 等仅大小写不同的键，Windows PowerShell 5.1 `ConvertFrom-Json` 会报 duplicated keys；解析此类接口时改用 Python `json.loads`，不要用 PowerShell 对象转换。
+- 公司官网公告详情和 PDF 附件可能偶发 `RemoteDisconnected`、TLS EOF 或长时间读超时；先重试并解析页面附件路径，PDF 下载超时后改用交易所/新浪/东方财富公告镜像交叉核验，避免把传输失败误判为公告不存在。
+- PowerShell here-string 管道给 Python 做中文关键词检索时，中文关键词可能被替换成 `?` 导致全文无匹配；应把中文源文件先写成 UTF-8 文本，再在 Python 脚本中用 Unicode 转义关键词或从文件中读取关键词。
+- Windows PowerShell 命令行里直接放较长中文 `Select-String -Pattern` 正则时，Codex 工具层可能在 `CreateProcess` 阶段报 `Access is denied (os error 5)`；改用 ASCII shell 命令，把中文匹配逻辑放进临时 Python 脚本并用 Unicode 转义关键词，或拆成短命令。
+- 逐股研究解析上交所公告 PDF 时，`Invoke-WebRequest` 或 Python 直连静态 PDF 链接可能拿到 `acw_sc__v2` 反爬 HTML，随后 `pypdf` 会报 `invalid pdf header b'<html'` 或 `EOF marker not found`；下载后先检查文件魔数/长度与响应内容，非 PDF 时改用交易所公告清单确认 URL、东方财富/新浪公告镜像或浏览器可打开页面交叉核验。
+- Windows 下用 `rg --files` 管道给第二个 `rg` 过滤路径时，不要只写 POSIX `/` 分隔符正则（如 `(^|/)src/...`）；`rg --files` 可能输出反斜杠路径并导致无匹配退出码 1。跨平台过滤用 `[\\\\/]`，或先用 `rg --files <dir>` 缩小目录再匹配文件名。
+- 临时 K 线覆盖率脚本不要猜 `MarketDataPaths.kline_dir`；当前路径 API 是 `kline_day_dir` / `kline_day_path(code=..., adjust=...)`，猜错会在同步后诊断阶段触发 `AttributeError`。
+- 目标日 K 线源端尚未完整放数时，分批 `fetch_kline_batch(... start=target, end=target ...)` 可能在前两批几十只里几乎全失败并把正常 A 股写进 `data/meta/failed_stocks.txt`；遇到这种覆盖无效推进应主动停止，只保留历史异常票（如旧 `920xxx`）到失败清单，禁止继续全市场选股。
+- sync automation 使用 sub agent 做逐股调研时，个别 agent 可能只返回“已读取基线”或空结果；不要把这类输出当作完成调研，必须重试或用本地完整基线笔记加当日公告复核兜底，并在最终报告中明确该票的增量判断来源。
+- 写 automation memory 时如果内容包含 Markdown 反引号，禁止使用 PowerShell 双引号 here-string；解析期可能把 `` `u`` 当 Unicode escape 并报 “The Unicode escape sequence is not valid”。改用单引号 here-string + 占位符替换时间/耗时。
+- Windows PowerShell 中再次不要执行 Bash heredoc（如 `uv run python - <<'PY'`）；即使只是只读探测也会被解析成重定向并报 `Missing file specification after redirection operator`，临时 Python 必须用 PowerShell here-string 管道或真实 `.py` 文件。
+- 目标日全市场补 K 线时，`fetch_kline_batch(... skip_mootdx=True)` 仍可能被 akshare/Sina 单票请求拖到整批无输出且覆盖率停滞；若最近 CSV 写盘和 mktcap universe 覆盖率 10 分钟以上不变，应中断本轮进程，改用真实 `.py` 脚本给每批/每请求设置硬超时，必要时用可校验的单票替代源（如 Sohu `hisHq`）补齐特殊代码。
+- 临时脚本直接调用 `ak.stock_zh_a_spot_em()`、`stock_zh_a_stop_em()` 等非项目封装接口前先执行项目的 `_force_disable_proxies()` 或显式清理代理；否则可能命中不可用本地/系统代理并报 `ProxyError`、`RemoteDisconnected`，不要把这类失败误判为股票停牌或数据源无数据。
+- 用 `rg` 做乱码或控制字符校验时不要把 `\0` / `\u0000` 放进普通正则；`rg` 会报 `pattern contains "\0"`，且无匹配也会以 1 退出。NUL 字节用 PowerShell/Python 读 bytes 检查，普通乱码关键词用 `Select-String` 或显式容忍 `rg` no-match。
+- 读取 0AMV/活跃市值实现前先用 `rg --files src\mytrading\market_data | rg 'active|0amv'` 定位真实文件；当前实现是 `active_market_value.py` / `active_market_client.py` / `active_market_transport.py`，不要猜成不存在的 `active_market.py`。
