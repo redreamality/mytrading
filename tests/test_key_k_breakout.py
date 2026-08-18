@@ -29,9 +29,15 @@ def test_key_k_strategy_registration_and_context() -> None:
     strategy = get_strategy("zhixing_key_k_breakout")
     df = _make_key_k_frame()
 
-    assert isinstance(strategy, ZhixingKeyKBreakoutStrategy)
+    assert isinstance(strategy.inner, ZhixingKeyKBreakoutStrategy)
     assert strategy.select_single(df) is True
-    assert strategy.get_factor_hits(df) == ["KEY_K_BREAKOUT", "VOLUME_CONFIRM", "RANGE_BREAKOUT"]
+    assert strategy.get_factor_hits(df) == [
+        "KEY_K_BREAKOUT",
+        "VOLUME_CONFIRM",
+        "RANGE_BREAKOUT",
+        "ZX_WHITE_ABOVE_YELLOW",
+        "CLOSE_ABOVE_ZX_YELLOW",
+    ]
     assert strategy.get_entry_context(df)["use_zhixing_lifecycle"] is True
 
 
@@ -59,7 +65,7 @@ def test_key_k_precompute_matches_strategy_filter() -> None:
 def test_b2_key_k_strategy_requires_b2_confirmation() -> None:
     strategy = get_strategy("zhixing_b2_key_k")
 
-    assert isinstance(strategy, ZhixingB2KeyKStrategy)
+    assert isinstance(strategy.inner, ZhixingB2KeyKStrategy)
     assert strategy.select_single(_make_b2_key_k_frame()) is True
     assert strategy.select_single(_make_key_k_frame()) is False
 

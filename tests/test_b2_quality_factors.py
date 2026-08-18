@@ -57,15 +57,16 @@ def test_b2_quality_strategies_are_registered_and_precomputed() -> None:
     active = get_strategy("zhixing_b2_eager_active_market")
     combo = get_strategy("zhixing_b2_eager_double30_active")
 
-    assert isinstance(double30, ZhixingB2EagerDouble30Strategy)
-    assert isinstance(active, ZhixingB2EagerActiveMarketStrategy)
-    assert isinstance(combo, ZhixingB2EagerDouble30ActiveStrategy)
-    double30.require_red_layer_uptrend = False
-    active.require_red_layer_uptrend = False
-    combo.require_red_layer_uptrend = False
-    assert double30.precompute_signals({"hit": df}, [day]) == {"hit": [day]}
-    assert active.precompute_signals({"hit": df}, [previous, day]) == {"hit": [day]}
-    assert combo.precompute_signals({"hit": df}, [previous, day]) == {"hit": [day]}
+    assert isinstance(double30.inner, ZhixingB2EagerDouble30Strategy)
+    assert isinstance(active.inner, ZhixingB2EagerActiveMarketStrategy)
+    assert isinstance(combo.inner, ZhixingB2EagerDouble30ActiveStrategy)
+    double30.inner.require_red_layer_uptrend = False
+    active.inner.require_red_layer_uptrend = False
+    combo.inner.require_red_layer_uptrend = False
+    assert double30.inner.precompute_signals({"hit": df}, [day]) == {"hit": [day]}
+    assert active.inner.precompute_signals({"hit": df}, [previous, day]) == {"hit": [day]}
+    assert combo.inner.precompute_signals({"hit": df}, [previous, day]) == {"hit": [day]}
+    assert double30.precompute_signals({"hit": df}, [day]) == {}
 
 
 def test_b2_quality_suite_accepts_eager_double30_or_disaster_rebuild() -> None:
@@ -75,12 +76,16 @@ def test_b2_quality_suite_accepts_eager_double30_or_disaster_rebuild() -> None:
     disaster_day = disaster["date"].iloc[-1].date()
     strategy = get_strategy("zhixing_b2_quality_suite")
 
-    assert isinstance(strategy, ZhixingB2QualitySuiteStrategy)
-    strategy.require_red_layer_uptrend = False
-    assert strategy.precompute_signals(
+    assert isinstance(strategy.inner, ZhixingB2QualitySuiteStrategy)
+    strategy.inner.require_red_layer_uptrend = False
+    assert strategy.inner.precompute_signals(
         {"eager": eager, "disaster": disaster},
         [eager_day, disaster_day],
     ) == {"eager": [eager_day], "disaster": [disaster_day]}
+    assert strategy.precompute_signals(
+        {"eager": eager, "disaster": disaster},
+        [eager_day, disaster_day],
+    ) == {"disaster": [disaster_day]}
 
 
 def _with_turnover(df: pd.DataFrame, *, turnover: float, amount: float = 1000.0) -> pd.DataFrame:

@@ -195,13 +195,15 @@ def _days() -> list[date]:
 
 
 def _stock_frame() -> pd.DataFrame:
+    periods = 140
+    closes = [10.0 + index * 0.02 for index in range(periods)]
     return pd.DataFrame(
         {
-            "date": pd.date_range("2026-01-01", periods=4, freq="D").date,
-            "open": [10.0, 10.0, 10.0, 10.0],
-            "high": [10.5, 10.5, 10.5, 10.5],
-            "low": [9.8, 9.8, 9.8, 9.8],
-            "close": [10.1, 10.2, 10.3, 10.4],
-            "volume": [1000.0, 1000.0, 1000.0, 1000.0],
+            "date": pd.date_range(end="2026-01-04", periods=periods, freq="D").date,
+            "open": closes,
+            "high": [value + 0.2 for value in closes],
+            "low": [value - 0.2 for value in closes],
+            "close": closes,
+            "volume": [1000.0] * periods,
         }
     )

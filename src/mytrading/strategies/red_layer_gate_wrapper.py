@@ -55,7 +55,9 @@ class RedLayerGatedStrategy(StrategyBase):
         return self._passes_filters(hist)
 
     def get_strategy_metadata(self) -> dict[str, Any]:
-        return {"red_layer_gate": self._gate_report()}
+        payload = dict(self.inner.get_strategy_metadata())
+        payload["red_layer_gate"] = self._gate_report()
+        return payload
 
     def get_trade_profile(self) -> dict[str, Any]:
         profile = dict(self.inner.get_trade_profile())

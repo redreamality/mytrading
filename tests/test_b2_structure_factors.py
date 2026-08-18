@@ -64,13 +64,15 @@ def test_b2_structure_strategies_are_registered_and_precomputed() -> None:
     disaster_strategy = get_strategy("zhixing_b2_disaster_rebuild")
     eager_strategy = get_strategy("zhixing_b2_eager_move")
 
-    assert isinstance(disaster_strategy, ZhixingB2DisasterRebuildStrategy)
-    assert isinstance(eager_strategy, ZhixingB2EagerMoveStrategy)
+    assert isinstance(disaster_strategy.inner, ZhixingB2DisasterRebuildStrategy)
+    assert isinstance(eager_strategy.inner, ZhixingB2EagerMoveStrategy)
     assert disaster_strategy.select_single(disaster) is True
-    eager_strategy.require_red_layer_uptrend = False
-    assert eager_strategy.select_single(eager) is True
+    eager_strategy.inner.require_red_layer_uptrend = False
+    assert eager_strategy.inner.select_single(eager) is True
+    assert eager_strategy.select_single(eager) is False
     assert disaster_strategy.precompute_signals({"hit": disaster}, [disaster_day]) == {"hit": [disaster_day]}
-    assert eager_strategy.precompute_signals({"hit": eager}, [eager_day]) == {"hit": [eager_day]}
+    assert eager_strategy.inner.precompute_signals({"hit": eager}, [eager_day]) == {"hit": [eager_day]}
+    assert eager_strategy.precompute_signals({"hit": eager}, [eager_day]) == {}
 
 
 def _make_disaster_rebuild_frame() -> pd.DataFrame:

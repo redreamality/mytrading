@@ -27,14 +27,15 @@ def test_red_layer_gate_can_be_disabled_for_pure_blue_test() -> None:
 
 def test_b2_parallel_strategy_is_registered_with_yellow_lifecycle(monkeypatch) -> None:
     strategy = get_strategy("zhixing_b2_parallel")
-    assert isinstance(strategy, ZhixingB2ParallelStrategy)
-    strategy.require_red_layer_uptrend = False
-    monkeypatch.setattr(strategy, "_build_snapshot", lambda hist: _passed_parallel_snapshot())
+    assert isinstance(strategy.inner, ZhixingB2ParallelStrategy)
+    strategy.inner.require_red_layer_uptrend = False
+    monkeypatch.setattr(strategy.inner, "_build_snapshot", lambda hist: _passed_parallel_snapshot())
     df = _make_downtrend_bounce_df()
 
-    assert strategy.select_single(df) is True
-    assert strategy.get_factor_hits(df) == ["B2_PARALLEL", "PARALLEL_CANNON", "VOLUME_CONTRACTION"]
-    assert strategy.get_entry_context(df)["use_zhixing_lifecycle"] is True
+    assert strategy.inner.select_single(df) is True
+    assert strategy.select_single(df) is False
+    assert strategy.inner.get_factor_hits(df) == ["B2_PARALLEL", "PARALLEL_CANNON", "VOLUME_CONTRACTION"]
+    assert strategy.inner.get_entry_context(df)["use_zhixing_lifecycle"] is True
 
 
 def test_b2_parallel_precompute_matches_red_layer_gate() -> None:

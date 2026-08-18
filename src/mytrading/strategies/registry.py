@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any, Type
 
 from mytrading.strategies.base import StrategyBase
+from mytrading.strategies.zhixing_uptrend_gate_wrapper import ZhixingUptrendGatedStrategy
 
 
 # 全局策略注册表
@@ -58,7 +59,7 @@ def get_strategy(name: str, **params: Any) -> StrategyBase:
     """
     if name not in _REGISTRY:
         raise KeyError(f"Strategy '{name}' not found. Available: {list(_REGISTRY.keys())}")
-    return _REGISTRY[name](**params)
+    return ZhixingUptrendGatedStrategy(_REGISTRY[name](**params))
 
 
 def list_strategies() -> list[str]:
@@ -111,4 +112,4 @@ def get_all_strategies(**common_params: Any) -> dict[str, StrategyBase]:
     dict[str, StrategyBase]
         策略名称到实例的映射
     """
-    return {name: cls(**common_params) for name, cls in _REGISTRY.items()}
+    return {name: get_strategy(name, **common_params) for name in _REGISTRY}

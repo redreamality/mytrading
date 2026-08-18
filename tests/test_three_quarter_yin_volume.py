@@ -52,7 +52,7 @@ def test_three_quarter_yin_volume_rejects_wrong_volume_band() -> None:
 def test_b2_three_quarter_exit_strategy_is_registered() -> None:
     strategy = get_strategy("zhixing_b2_three_quarter_exit")
 
-    assert isinstance(strategy, ZhixingB2ThreeQuarterExitStrategy)
+    assert isinstance(strategy.inner, ZhixingB2ThreeQuarterExitStrategy)
 
 
 def test_b2_three_quarter_exit_triggers_after_entry() -> None:

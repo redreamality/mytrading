@@ -427,3 +427,8 @@
 - 用 `rg` 做乱码或控制字符校验时不要把 `\0` / `\u0000` 放进普通正则；`rg` 会报 `pattern contains "\0"`，且无匹配也会以 1 退出。NUL 字节用 PowerShell/Python 读 bytes 检查，普通乱码关键词用 `Select-String` 或显式容忍 `rg` no-match。
 - 读取 0AMV/活跃市值实现前先用 `rg --files src\mytrading\market_data | rg 'active|0amv'` 定位真实文件；当前实现是 `active_market_value.py` / `active_market_client.py` / `active_market_transport.py`，不要猜成不存在的 `active_market.py`。
 - `git fetch origin` 成功后，紧接着的 HTTPS `git push --force-with-lease` 仍可能因 GitHub 443 端口瞬时不可达而失败；先确认 rebase 是否实际改写历史并重试一次，仍失败时使用命令级 SSH push URL，禁止因此取消 lease 保护或改写全局远端配置。
+- 用临时 Python 断言构造 bug 红灯时，命令会按预期以非零退出；应在诊断记录中明确这是“成功复现”而非环境失败。若后续还要并行收集其他证据，把红灯复现单独执行，避免一个预期 `AssertionError` 掩盖同批其他命令的结果。
+- `git fetch origin` 若在无 Git/环境代理配置时直接报 GitHub 443 无法连接，而 `ssh -T git@github.com` 认证成功，可用 `git fetch git@github.com:<owner>/<repo>.git main:refs/remotes/origin/main` 刷新现有远端跟踪引用；完成后用 `git rev-list --left-right --count main...origin/main` 核对，不必改写仓库 remote。
+- 引入全局策略包装器后，`get_strategy()` 返回的是外层运行时策略；需要隔离验证具体策略因子或临时关闭其内部条件时，应显式操作 `strategy.inner`，同时单独断言外层门槛仍会拒绝不合格候选。不要给外层对象赋同名属性冒充修改内层，也不要沿用 `isinstance(strategy, ConcreteStrategy)` 的旧断言。
+- 通过并行工具调用启动可能超过首个 yield 窗口的全量 pytest/回测时，必须保留 `exec_command` 返回的 `session_id` 并继续轮询；不要只拼接 `output` 后丢弃会话标识，否则可能只看到中途进度和失败计数，拿不到最终 traceback。
+- 新增文件暂存后必须执行 `git diff --cached --check`；若报告 `new blank line at EOF`，提交前删除文件末尾的多余空白行并重新暂存，避免把格式问题带入主分支。

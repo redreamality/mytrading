@@ -20,6 +20,7 @@ from mytrading.strategies import (
     ZhixingB3BasicStrategy,
     ZhixingPullTicketStrategy,
     ZhixingBrickTurnStrategy,
+    ZhixingUptrendGatedStrategy,
     get_strategy,
     list_strategies,
     register,
@@ -46,7 +47,8 @@ class TestStrategyRegistry:
 
     def test_get_strategy_returns_instance(self):
         strategy = get_strategy("bbi_kdj")
-        assert isinstance(strategy, BBIKDJStrategy)
+        assert isinstance(strategy, ZhixingUptrendGatedStrategy)
+        assert isinstance(strategy.inner, BBIKDJStrategy)
 
     def test_get_strategy_with_params(self):
         strategy = get_strategy("bbi_kdj", j_threshold=-10)

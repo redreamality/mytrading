@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from mytrading.strategies.base import StrategyBase
+from mytrading.strategies.zhixing_uptrend_gate_wrapper import ZhixingUptrendGatedStrategy
 from mytrading.strategies.registry import (
     register,
     get_strategy,
@@ -48,6 +49,7 @@ from mytrading.strategies.zhixing_key_k import ZhixingB2KeyKStrategy, ZhixingKey
 __all__ = [
     # Base
     "StrategyBase",
+    "ZhixingUptrendGatedStrategy",
     # Registry
     "register",
     "get_strategy",

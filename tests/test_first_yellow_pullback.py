@@ -128,6 +128,8 @@ def test_first_yellow_pullback_strategy_selects_approved_structure() -> None:
         "FIRST_YELLOW_PULLBACK",
         "WHITE_ABOVE_YELLOW",
         "FIRST_YELLOW_RECLAIM",
+        "ZX_WHITE_ABOVE_YELLOW",
+        "CLOSE_ABOVE_ZX_YELLOW",
     ]
 
 

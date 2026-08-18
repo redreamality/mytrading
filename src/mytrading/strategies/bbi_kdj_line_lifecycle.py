@@ -30,6 +30,9 @@ class LineLifecycleEntrySnapshot:
 class BBIKDJLineLifecycleStrategy(BBIKDJStrategy):
     description = "少妇战法线生命周期版：B1当日形态 + 黄白线趋势 + 白线黄线生命周期防线"
 
+    def _prepare_history(self, hist: pd.DataFrame) -> pd.DataFrame:
+        return hist
+
     def _passes_filters(self, hist: pd.DataFrame) -> bool:
         snapshot = self._build_line_entry_snapshot(hist)
         return snapshot.passed and not has_recent_s1_before_selection(hist, lookback_days=self.s1_lookback_days)

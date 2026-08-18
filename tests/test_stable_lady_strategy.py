@@ -73,6 +73,15 @@ def test_line_lifecycle_requires_yellow_white_uptrend() -> None:
     assert strategy.select_single(frame) is False
 
 
+def test_line_lifecycle_raw_ohlcv_precompute_matches_select_single() -> None:
+    strategy = BBIKDJLineLifecycleStrategy()
+    frame = _raw_line_lifecycle_frame()
+    day = frame["date"].iloc[-1]
+
+    assert strategy.precompute_signals({"000001": frame}, [day]) == {"000001": [day]}
+    assert strategy.select_single(frame) is True
+
+
 def test_line_lifecycle_backtest_exits_full_position_on_white_line() -> None:
     strategy = BBIKDJLineLifecycleStrategy()
     frame = _line_lifecycle_trade_frame()
@@ -251,6 +260,27 @@ def _with_prior_s1(frame: pd.DataFrame, *, days_before: int) -> pd.DataFrame:
     out.at[idx, "open"] = close / 0.95
     out.at[idx, "volume"] = 25000.0
     return out
+
+
+def _raw_line_lifecycle_frame() -> pd.DataFrame:
+    signal = _stable_lady_frame()
+    dates = pd.date_range(
+        end=pd.Timestamp(signal["date"].iloc[0]) - pd.Timedelta(days=1),
+        periods=80,
+        freq="D",
+    )
+    closes = [6.0 + index * 0.05 for index in range(80)]
+    prefix = pd.DataFrame(
+        {
+            "date": dates.date,
+            "open": [value + 0.03 for value in closes],
+            "high": [value + 0.2 for value in closes],
+            "low": [value - 0.2 for value in closes],
+            "close": closes,
+            "volume": [10000.0] * len(closes),
+        }
+    )
+    return pd.concat([prefix, signal], ignore_index=True)
 
 
 def _without_prior_high_reward(frame: pd.DataFrame) -> pd.DataFrame:
