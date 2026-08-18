@@ -308,10 +308,9 @@ def test_fetch_one_kline_incremental_merges(monkeypatch, tmp_path: Path) -> None
 
     captured: dict[str, str] = {}
 
-    def fake_mootdx(*, code: str, start: str, end: str, adjust: str) -> pd.DataFrame:
-        captured["start"] = start
-        captured["end"] = end
-        # return overlap starting 2020-01-04
+    def fake_fetch_covering_end(**kwargs: object):
+        captured["start"] = str(kwargs["start"])
+        captured["end"] = str(kwargs["end"])
         new = pd.DataFrame(
             {
                 "date": [
@@ -330,10 +329,9 @@ def test_fetch_one_kline_incremental_merges(monkeypatch, tmp_path: Path) -> None
                 "volume": [20] * 7,
             }
         )
-        return standardize_kline_df(new)
+        return standardize_kline_df(new), "mootdx", ""
 
-    monkeypatch.setattr(mod, "fetch_kline_mootdx", fake_mootdx)
-    monkeypatch.setattr(mod, "fetch_kline_akshare", lambda **_: pd.DataFrame())
+    monkeypatch.setattr(mod, "fetch_covering_end", fake_fetch_covering_end)
 
     r = fetch_one_kline(
         code="000001",
@@ -346,6 +344,7 @@ def test_fetch_one_kline_incremental_merges(monkeypatch, tmp_path: Path) -> None
         incremental=True,
         max_null_ratio=0.3,
         min_rows_threshold=1,
+        verify_consistency=False,
     )
     assert r.ok is True
     assert captured["start"] == "20200104"  # last_date - 1 day
@@ -363,8 +362,7 @@ def test_failed_list_written_on_empty_fetch(monkeypatch, tmp_path: Path) -> None
     paths = MarketDataPaths(data_root)
     prov = ProvenanceStore(paths.provenance_path)
 
-    monkeypatch.setattr(mod, "fetch_kline_mootdx", lambda **_: pd.DataFrame())
-    monkeypatch.setattr(mod, "fetch_kline_akshare", lambda **_: pd.DataFrame())
+    monkeypatch.setattr(mod, "fetch_covering_end", lambda **_: (pd.DataFrame(), None, "fetch returned empty"))
 
     r = fetch_one_kline(
         code="000001",

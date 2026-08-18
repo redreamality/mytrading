@@ -22,6 +22,7 @@ from mytrading.market_data.kline_failures import (
 from mytrading.market_data.kline_sources import (
     _mootdx_client, fetch_kline_akshare, fetch_kline_mootdx,
 )
+from mytrading.market_data.kline_source_selection import fetch_covering_end, source_covers_end
 from mytrading.market_data.kline_validator import (
     check_kline_quality, find_inconsistency_boundary, verify_cache_consistency,
 )
@@ -52,6 +53,7 @@ def fetch_one_kline(
     max_null_ratio: float, min_rows_threshold: int,
     verify_consistency: bool = True,
     consistency_sample_days: int = 3, consistency_tolerance: float = 0.01,
+    skip_mootdx: bool = False,
 ) -> FetchOneResult:
     code = normalize_cn_equity_code(code)
     adjust = normalize_adjust(adjust)
@@ -91,39 +93,28 @@ def fetch_one_kline(
     consistency_failed = False
     inconsistent_since: dt.date | None = None
     if verify_consistency and old_df is not None and not old_df.empty and incremental:
+        consistency_mootdx = (lambda **_: pd.DataFrame()) if skip_mootdx else fetch_kline_mootdx
         ok_c, _, _ = verify_cache_consistency(
             code=code, cached_df=old_df, adjust=adjust, sample_days=1,
             tolerance=consistency_tolerance,
-            fetch_mootdx_fn=fetch_kline_mootdx, fetch_akshare_fn=fetch_kline_akshare,
+            fetch_mootdx_fn=consistency_mootdx, fetch_akshare_fn=fetch_kline_akshare,
         )
         if not ok_c:
             inconsistent_since, _ = find_inconsistency_boundary(
                 code=code, cached_df=old_df, adjust=adjust,
                 tolerance=consistency_tolerance, max_expand_rounds=consistency_sample_days,
-                fetch_mootdx_fn=fetch_kline_mootdx, fetch_akshare_fn=fetch_kline_akshare,
+                fetch_mootdx_fn=consistency_mootdx, fetch_akshare_fn=fetch_kline_akshare,
             )
             if inconsistent_since is not None:
                 consistency_failed = True
                 effective_start_ymd = to_yyyymmdd(inconsistent_since)
 
-    # fetch: mootdx then akshare
-    df, src = pd.DataFrame(), None
-    try:
-        df = fetch_kline_mootdx(code=code, start=effective_start_ymd, end=end_ymd, adjust=adjust)
-        if not df.empty:
-            src = "mootdx"
-    except Exception:
-        df = pd.DataFrame()
-    if df.empty:
-        try:
-            df = fetch_kline_akshare(code=code, start=effective_start_ymd, end=end_ymd, adjust=adjust)
-            if not df.empty:
-                src = "akshare"
-        except Exception:
-            df = pd.DataFrame()
-
+    df, src, detail = fetch_covering_end(
+        code=code, start=effective_start_ymd, end=end_ymd, adjust=adjust,
+        end_date=end_d, skip_mootdx=skip_mootdx,
+    )
     if df.empty or src is None:
-        return _fail(code, paths, None, "fetch returned empty")
+        return _fail(code, paths, None, f"missing requested end {end_d}: {detail}")
     ok, msg = check_kline_quality(df, max_null_ratio=max_null_ratio)
     if not ok:
         return _fail(code, paths, src, f"quality check failed: {msg}")
@@ -160,10 +151,19 @@ def fetch_kline_batch(
     max_null_ratio: float, min_rows_threshold: int,
     verify_consistency: bool = True,
     consistency_sample_days: int = 3, consistency_tolerance: float = 0.01,
+    skip_mootdx: bool = False,
 ) -> tuple[list[FetchOneResult], list[str]]:
     codes = [normalize_cn_equity_code(c) for c in codes]
     if not codes: return [], []
     workers = max(1, int(workers or 1))
+    end_d = parse_date(end)
+    if not skip_mootdx and len(codes) > 1:
+        end_ymd = to_yyyymmdd(end_d)
+        probes = codes[: min(3, len(codes))]
+        skip_mootdx = not any(
+            source_covers_end(code=c, start=end_ymd, end=end_ymd, adjust=adjust, end_date=end_d)
+            for c in probes
+        )
     results: list[FetchOneResult] = []
     failed: list[str] = []
     kwargs = dict(
@@ -173,6 +173,7 @@ def fetch_kline_batch(
         verify_consistency=verify_consistency,
         consistency_sample_days=consistency_sample_days,
         consistency_tolerance=consistency_tolerance,
+        skip_mootdx=skip_mootdx,
     )
     if workers <= 1 or len(codes) <= 1:
         for code in codes:
@@ -194,7 +195,6 @@ def fetch_kline_batch(
             if not r.ok:
                 failed.append(c)
     return results, sorted(set(failed))
-
 
 def load_failed_codes(paths: MarketDataPaths) -> list[str]:
     return _load_failed_list(paths.failed_stocks_path)

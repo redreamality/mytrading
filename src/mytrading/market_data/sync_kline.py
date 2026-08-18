@@ -83,6 +83,7 @@ def sync_kline(
                 incremental=True,
                 max_null_ratio=0.3,
                 min_rows_threshold=50,
+                verify_consistency=False,
             )
             all_results.extend(results)
 
