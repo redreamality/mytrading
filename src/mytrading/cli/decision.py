@@ -18,6 +18,7 @@ from mytrading.market_data.paths import DATA_ROOT_ENV, MarketDataPaths, default_
 from mytrading.strategies import list_strategies
 
 from mytrading.cli.select import _parse_date
+from mytrading.close_decision.paper_ledger import export_session, load_session, prepare_session, post_session
 
 
 logger = logging.getLogger(__name__)
@@ -30,6 +31,7 @@ def add_decision_args(subparsers) -> None:
     parser.add_argument("--adjust", default="qfq", choices=["qfq", "hfq", "none"])
     parser.add_argument("--output", default="", help="Decision artifact root.")
     parser.add_argument("--portfolio-root", default="", help="Model portfolio state root.")
+    parser.add_argument("--paper", action="store_true", help="独立模拟账户：结算上期计划并生成次日计划")
     parser.add_argument("--limit", type=int, default=0, help="Limit stocks (0 = no limit).")
     parser.add_argument("--initial-capital", type=float, default=100000.0)
     parser.add_argument("--max-positions", type=int, default=5)
@@ -45,18 +47,38 @@ def add_decision_args(subparsers) -> None:
 def run_decision(args) -> int:
     data_root = Path(args.data_root) if args.data_root else default_data_root()
     paths = MarketDataPaths(data_root)
-    decision_root = Path(args.output) if args.output else (data_root.parent / "artifacts" / "decision")
-    portfolio_root = Path(args.portfolio_root) if args.portfolio_root else (data_root.parent / "artifacts" / "portfolio")
     decision_date = _parse_date(args.date)
+    paper = getattr(args, "paper", False)
+    base = data_root.parent
+    if paper and base.name == "selection_inputs":
+        if data_root.name != decision_date.strftime("%Y%m%d"):
+            raise ValueError("冻结行情日期与决策日期不符")
+        base = base.parent.parent
+    decision_root = Path(args.output) if args.output else (base / "artifacts" / "decision")
+    portfolio_root = Path(args.portfolio_root) if args.portfolio_root else (base / "artifacts" / "portfolio")
+    if paper:
+        portfolio_root /= "paper"
+        decision_root /= "paper"
+        ledger = portfolio_root / f"{decision_date}.json"
+        if ledger.exists():
+            record = load_session(ledger, args)
+            export_session(decision_root / decision_date.strftime("%Y%m%d"), record)
+            print(f"已结算，沿用原账本: {ledger}")
+            return 0
 
     logger.info(f"Loading kline data from {paths.kline_day_dir}...")
     data = load_kline_data(paths, adjust=args.adjust, limit=(args.limit if args.limit > 0 else None))
     if not data:
         raise ValueError("No kline data loaded")
 
+    if paper:
+        prior_state, record = prepare_session(portfolio_root, paths, decision_date, data, args)
+    else:
+        prior_state = load_state_before(portfolio_root, decision_date, float(args.initial_capital))
     strategies = _build_strategy_instances(args.strategy, paths)
+    if paper and not strategies:
+        raise ValueError("模拟账户没有可用策略")
     candidates = build_candidates_for_strategies(strategies=strategies, decision_date=decision_date, data=data)
-    prior_state = load_state_before(portfolio_root, decision_date, float(args.initial_capital))
     market_regime = _resolve_market_regime(args, decision_date)
     bundle, next_state = build_close_decision(
         decision_date=decision_date,
@@ -70,9 +92,15 @@ def run_decision(args) -> int:
     bundle.market_status["strategy_metadata"] = _strategy_metadata(strategies)
 
     out_dir = ensure_dir(decision_root / decision_date.strftime("%Y%m%d"))
-    write_json(out_dir / "decision.json", bundle.to_dict())
-    (out_dir / "review.md").write_text(render_review_markdown(bundle), encoding="utf-8")
-    save_state(portfolio_root, next_state)
+    review = render_review_markdown(bundle)
+    if paper:
+        post_session(ledger, record, bundle, review)
+        export_session(out_dir, record)
+        print(f"模拟账本: {ledger}")
+    else:
+        write_json(out_dir / "decision.json", bundle.to_dict())
+        save_state(portfolio_root, next_state)
+        (out_dir / "review.md").write_text(review, encoding="utf-8")
 
     print(f"\n日终决策完成: {decision_date.isoformat()}")
     print(f"  候选数: {len(candidates)}")
