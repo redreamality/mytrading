@@ -48,6 +48,10 @@ def _read_index_csv(path) -> pd.DataFrame:
 
 
 def _write_index_csv(path, df: pd.DataFrame) -> None:
+    if path.exists():
+        # A refresh can cover only part of the cached history. Keep the fresh row on overlap.
+        combined = pd.concat([df, _read_index_csv(path)], ignore_index=True)
+        df = _standardize_index_df(combined, date_col="date")
     write_csv(path, df)
 
 
