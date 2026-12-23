@@ -43,15 +43,18 @@ def confirm(paths, target, strategy, code, name):
                 close=float(frame.iloc[-1].close), rationale=rationale)
 
 
-def prepare(out, target, frozen, selection_root, degraded):
+def prepare(out, target, frozen, selection_root, degraded, *, coverage=None):
     paths = MarketDataPaths(frozen)
     stamp = stamp_for(target)
     config = load_strategies_config()
-    names = snapshot(paths, target)
+    coverage = coverage or {}
+    names = snapshot(paths, coverage.get("snapshot_date", target))
     root = selection_root / stamp
     summary = json.loads((root / "summary.json").read_text("utf-8"))
     strategies = summary["strategies"]
     total = len(list((paths.kline_day_dir / "qfq").glob("*.csv")))
+    if coverage:
+        require(total + len(coverage["excluded"]) == coverage["pool_size"], "冻结股票池数量不符")
     require(total > 0 and summary["total_stocks"] == total and summary["date"] == target
             and set(strategies) == {n for n, c in config.items() if c.get("enabled", True)},
             "选股日期、扫描数或启用策略不符")
@@ -80,7 +83,7 @@ def prepare(out, target, frozen, selection_root, degraded):
         files=[dict(path=str(p.resolve()), sha256=digest(p.read_bytes())) for p in files]))
     save(out / "signal_evidence.json", dict(target_date=target, ok=True, results=results))
     save(out / "selection_inputs.json", dict(target_date=target, data_root=str(frozen.resolve()),
-                                            degraded=degraded, scan_codes=total))
+                                            degraded=degraded, scan_codes=total, **coverage))
 
 
 def gate_note(target, strategies, degraded):
@@ -122,9 +125,16 @@ def verified_inputs(out, target):
         require(gate["selection_allowed"] and (gate["ok"] or gate.get("degraded_selection_allowed")
                 and gate["isolated_without_0amv"] and gate["required_inputs_ok"]), "数据门禁未通过")
     degraded = gate.get("degraded", gate.get("degraded_selection_allowed", False))
-    reference = snapshot(MarketDataPaths(Path(gate["data_root"])), target)
+    stamp = gate.get("snapshot_date", target) if source.stem == "selection_inputs" else target
+    reference = snapshot(MarketDataPaths(Path(gate["data_root"])), stamp)
     require(all(names[c].strip() and names[c] == reference[c] and names[c] != c for c in codes),
-            "候选名称与当日市值快照不符")
+            "候选名称与冻结市值快照不符")
+    note = gate_note(target, strategies, degraded)
+    if source.stem == "selection_inputs" and gate.get("excluded"):
+        require(not set(codes).intersection(gate["excluded"]), "候选包含同步失败股票")
+        note += f"K 线覆盖 {gate['scan_codes']}/{gate['pool_size']}，已排除 {'、'.join(gate['excluded'])}。"
+    if stamp != target:
+        note += f"市值快照日期：{stamp}。"
     rows = signals["results"]
     require(Counter(r["strategy"] for r in rows) == Counter({n: v["picks_count"] for n, v in strategies.items()})
             and len({(r["code"], r["strategy"]) for r in rows}) == len(rows)
@@ -140,4 +150,4 @@ def verified_inputs(out, target):
         require(reason, f"{code} 缺技术理由")
         technical[code].append(f"命中{item['strategy']}，{reason}")
     return ({c: names[c] for c in codes}, {c: "；".join(v) for c, v in technical.items()},
-            strategies, gate_note(target, strategies, degraded))
+            strategies, note)

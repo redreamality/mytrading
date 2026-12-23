@@ -12,6 +12,13 @@ from stock_research import collect
 def compose(target, names, technical, strategies, note, records, errors):
     counts = "；".join(f"{k}={v['picks_count']}" for k, v in strategies.items())
     lines = [f"# {target} 当日选股与逐股调研", "", f"启用策略：{counts}；去重候选 {len(names)} 只。", ""]
+    for key, item in strategies.items():
+        gate = item.get("metadata", {}).get("red_layer_gate", {})
+        decision = gate.get("last_decisions", {}).get(target, {})
+        if (gate.get("enabled") and decision.get("regime") == "bear"
+                and decision.get("allowed") is False):
+            label = "线生命周期策略" if key == "bbi_kdj_line_lifecycle" else key
+            note += f"0AMV 处于空头区间，{label}禁止新开仓，拦截 {gate['filtered_count']} 条信号。"
     if note:
         lines += [note, ""]
     if errors:
@@ -129,10 +136,10 @@ def process(target, out, action, base, dry, deliver, closed):
         write_text(out / "run_report.md", report)
         save(out / "delivery_preflight.json", manifest(messages, report))
     summary = finish(out, messages, report, verification)
-    require(not errors, f"逐股研究未完成：{errors}")
     if deliver and not summary["notification_complete"]:
         try:
             send(messages, os.getenv("SYNC_FEISHU_WEBHOOK", ""), out / "feishu_receipts.json")
         finally:
             summary = finish(out, messages, report, verification)
+    require(not errors, f"逐股研究未完成：{errors}")
     return summary

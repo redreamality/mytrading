@@ -10,7 +10,6 @@ import argparse
 import datetime as dt
 import json
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -20,6 +19,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 ARTIFACTS = ROOT / "artifacts" / "automation" / "daily"
 sys.path.insert(0, str(ROOT / "scripts" / "research"))
+sys.path.insert(0, str(ROOT / "scripts" / "ops"))
+from daily_coverage import freeze_inputs, verified_pool
 from daily_records import output_dir, require, shanghai_now
 from research_pipeline import run
 from selection_evidence import prepare
@@ -90,35 +91,13 @@ def run_command(state: dict, path: Path, stage: str, args: list[str], *, allow_f
         raise RuntimeError(f"stage {stage} failed ({result.returncode})")
 
 
-def freeze_inputs(day: dt.date, data_root: Path, *, include_active: bool) -> Path:
-    destination = data_root / "selection_inputs" / day.strftime("%Y%m%d")
-    destination.mkdir(parents=True, exist_ok=True)
-    for source in (file for folder in ("kline", "index", "snapshots", "active_market_value")
-                   for file in (data_root / folder).rglob("*")):
-        if not source.is_file():
-            continue
-        relative = source.relative_to(data_root)
-        if relative.parts[0] == "snapshots" and source.name != f"mktcap_{day:%Y%m%d}.csv":
-            continue
-        if relative.parts[0] == "kline" and len(relative.parts) > 2 and relative.parts[2:4] != ("day", "qfq"):
-            continue
-        if not include_active and relative.parts[:1] == ("active_market_value",):
-            continue
-        target = destination / relative
-        if target.exists():
-            continue
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, target)
-    return destination
-
-
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--date", help="YYYY-MM-DD，默认上海当日")
     parser.add_argument("--data-root", default="data")
     parser.add_argument("--workers", type=int, default=3)
     parser.add_argument("--dry-run", action="store_true")
-    parser.add_argument("--send", action="store_true", help="研究通过后按回执发送飞书")
+    parser.add_argument("--send", action="store_true", help="按回执发送飞书，部分阶段失败也发送")
     args = parser.parse_args()
     day = parse_day(args.date or "today")
     path = state_path(day)
@@ -166,7 +145,9 @@ def select(day, state, path, args, out):
         py = ["uv", "run", "python", "-m", "mytrading"]
         run_command(state, path, "sync", py + ["data", "sync", "--daily", "--end", day.isoformat(),
                                                   "--workers", str(args.workers), "--allow-active-market-failure",
-                                                  "--data-root", args.data_root])
+                                                  "--data-root", args.data_root], allow_failure=True)
+        root = Path(args.data_root).resolve()
+        codes, coverage = verified_pool(day, root, state["stages"]["sync"])
         run_command(state, path, "active_market", py + ["data", "fetch-active-market", "--data-root", args.data_root],
                     allow_failure=True)
         active_path = Path(args.data_root) / "active_market_value" / "0amv_daily.csv"
@@ -174,17 +155,17 @@ def select(day, state, path, args, out):
         if active_path.exists():
             import pandas as pd
             active_ok = str(pd.read_csv(active_path, encoding="utf-8-sig")["date"].max()) == day.isoformat()
-        failed = Path(args.data_root) / "meta" / "failed_stocks.txt"
-        require(not failed.exists() or not failed.read_text("utf-8-sig").strip(), "失败股票清单非空")
-        frozen = freeze_inputs(day, Path(args.data_root).resolve(), include_active=active_ok)
+        frozen = freeze_inputs(day, root, include_active=active_ok, codes=codes,
+                               snapshot_date=coverage["snapshot_date"])
         require(active_ok or not (frozen / "active_market_value").exists(), "隔离输入存在旧 0AMV")
         state["stages"]["freeze_inputs"] = {"status": "ok", "data_root": str(frozen),
-                                               "includes_0amv": active_ok}
+                                           "includes_0amv": active_ok, "coverage": coverage}
         save_state(path, state)
     selection_root = ROOT / "artifacts" / "selection"
     run_command(state, path, "selection", ["uv", "run", "python", "-m", "mytrading", "select",
                 "--date", day.isoformat(), "--data-root", str(frozen), "--output", str(selection_root)])
-    prepare(out, day.isoformat(), frozen, selection_root, not active_ok)
+    prepare(out, day.isoformat(), frozen, selection_root, not active_ok,
+            coverage=state["stages"]["freeze_inputs"].get("coverage"))
 
 
 if __name__ == "__main__":
