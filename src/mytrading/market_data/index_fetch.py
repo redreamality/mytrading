@@ -1,11 +1,16 @@
-"""Index daily OHLCV fetching: mootdx (primary) → akshare (fallback)."""
+"""Index daily OHLCV fetching: mootdx (primary) → akshare fallbacks."""
 from __future__ import annotations
 
+import json
 import datetime as dt
 from functools import lru_cache
+import time
 from typing import Literal
+import warnings
 
 import pandas as pd
+import requests
+from urllib3.exceptions import InsecureRequestWarning
 
 from mytrading.market_data.csv_io import read_csv, write_csv
 from mytrading.market_data.date_utils import parse_date
@@ -13,7 +18,7 @@ from mytrading.market_data.paths import MarketDataPaths, normalize_index_code
 from mytrading.market_data.provenance import ProvenanceStore, utc_now_iso
 
 
-IndexSource = Literal["cache", "mootdx", "akshare"]
+IndexSource = Literal["cache", "mootdx", "akshare", "akshare-em", "tencent"]
 
 
 def _to_date_series(dt_series: pd.Series) -> pd.Series:
@@ -99,8 +104,80 @@ def _fetch_mootdx_index_daily(*, symbol: str, start_d: dt.date) -> pd.DataFrame 
     return df.reset_index(drop=True)
 
 
+def _fetch_akshare_index_daily_em(*, code: str, start_d: dt.date, end_d: dt.date) -> pd.DataFrame | None:
+    """Fetch index daily data from akshare Eastmoney endpoint."""
+    import akshare as ak
+
+    start = start_d.strftime("%Y%m%d")
+    end = end_d.strftime("%Y%m%d")
+    for attempt in range(1, 5):
+        try:
+            raw = ak.stock_zh_index_daily_em(symbol=code, start_date=start, end_date=end)
+        except Exception:
+            raw = None
+        if raw is not None and not raw.empty:
+            df = _standardize_index_df(raw, date_col="date")
+            df = df[(df["date"] >= start_d) & (df["date"] <= end_d)]
+            if not df.empty:
+                return df.reset_index(drop=True)
+        if attempt < 4:
+            time.sleep(1.5 * attempt)
+
+    return None
+
+
+def _fetch_tencent_index_daily(*, code: str, start_d: dt.date, end_d: dt.date) -> pd.DataFrame | None:
+    """Fetch index daily data from Tencent direct K-line endpoint."""
+    if not code.startswith(("sh", "sz")):
+        return None
+
+    url = "https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get"
+    params = {
+        "_var": "kline_dayqfq",
+        "param": f"{code},day,{start_d:%Y-%m-%d},{end_d:%Y-%m-%d},640,qfq",
+        "r": "0.751892490072597",
+    }
+
+    session = requests.Session()
+    session.headers.update({
+        "User-Agent": "Mozilla/5.0",
+        "Referer": "https://gu.qq.com/",
+    })
+
+    for attempt in range(1, 5):
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", InsecureRequestWarning)
+                resp = session.get(url, params=params, timeout=15, verify=False)
+            resp.raise_for_status()
+            raw = resp.text
+            payload = raw[raw.find("=") + 1 :].strip()
+            data = json.loads(payload)
+            inner = (data.get("data") or {}).get(code) or {}
+            rows = inner.get("day") or inner.get("qfqday") or []
+            if not rows:
+                continue
+            df = pd.DataFrame(rows)
+            if df.empty:
+                continue
+            df = df.iloc[:, :6]
+            df.columns = ["date", "open", "close", "high", "low", "amount"]
+            df["date"] = pd.to_datetime(df["date"], errors="coerce").dt.date
+            for column in ["open", "close", "high", "low", "amount"]:
+                df[column] = pd.to_numeric(df[column], errors="coerce")
+            df = df.dropna(subset=["date", "close"]).drop_duplicates(subset=["date"]).sort_values("date")
+            df = df[(df["date"] >= start_d) & (df["date"] <= end_d)]
+            if not df.empty:
+                return df.reset_index(drop=True)
+        except Exception:
+            pass
+        if attempt < 4:
+            time.sleep(1.5 * attempt)
+    return None
+
+
 def _fetch_akshare_index_daily(*, code: str, start_d: dt.date, end_d: dt.date) -> pd.DataFrame | None:
-    """Fetch index daily data from akshare."""
+    """Fetch index daily data from akshare legacy endpoint."""
     import akshare as ak
 
     try:
@@ -174,7 +251,39 @@ def fetch_index_daily(
     except Exception:
         pass
 
-    # 2) Fallback to akshare
+    # 2) Fallback to akshare Eastmoney endpoint
+    df = _fetch_akshare_index_daily_em(code=code, start_d=start_d, end_d=end_d)
+    if df is not None and not df.empty:
+        _write_index_csv(cache_path, df)
+        prov.record(
+            f"index/{code}",
+            {
+                "source": "akshare-em",
+                "fetched_at_utc": utc_now_iso(),
+                "rows": int(len(df)),
+                "min_date": str(df["date"].min()) if not df.empty else None,
+                "max_date": str(df["date"].max()) if not df.empty else None,
+            },
+        )
+        return df, "akshare-em"
+
+    # 3) Fallback to akshare legacy endpoint
+    df = _fetch_tencent_index_daily(code=code, start_d=start_d, end_d=end_d)
+    if df is not None and not df.empty:
+        _write_index_csv(cache_path, df)
+        prov.record(
+            f"index/{code}",
+            {
+                "source": "tencent",
+                "fetched_at_utc": utc_now_iso(),
+                "rows": int(len(df)),
+                "min_date": str(df["date"].min()) if not df.empty else None,
+                "max_date": str(df["date"].max()) if not df.empty else None,
+            },
+        )
+        return df, "tencent"
+
+    # 4) Fallback to akshare legacy endpoint
     df = _fetch_akshare_index_daily(code=code, start_d=start_d, end_d=end_d)
     if df is None or df.empty:
         raise ValueError(f"Failed to fetch index data for {code}")

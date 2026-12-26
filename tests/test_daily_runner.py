@@ -105,3 +105,74 @@ def test_sync_only_allows_optional_active_market_failure(tmp_path, monkeypatch, 
                              results=[SimpleNamespace(task=k, success=False) for k in failed])
     monkeypatch.setattr(scheduler, "run_sync", lambda *args: report)
     assert run_sync(parser.parse_args(argv)) == expected
+
+
+def test_partial_daily_sync_selects_only_verified_bars(tmp_path, monkeypatch):
+    import sys
+    import subprocess
+    import research_pipeline
+    import selection_evidence
+    from mytrading.market_data.paths import MarketDataPaths
+
+    day = dt.date(2026, 12, 17)
+    paths = MarketDataPaths(tmp_path / "data")
+    snapshot = paths.mktcap_snapshot_path(yyyymmdd="20261215")
+    snapshot.parent.mkdir(parents=True)
+    codes = [f"{i:06}" for i in range(1, 101)]
+    snapshot.write_text("code,name,mktcap\n" + "".join(f"{c},甲,6000000000\n" for c in codes), "utf-8")
+    paths.failed_stocks_path.parent.mkdir(parents=True)
+    paths.failed_stocks_path.write_text("000100\n")
+    (paths.data_root / "failed_stocks.txt").write_text("# retry\n000100\n")
+    bars = paths.kline_day_dir / "qfq"
+    bars.mkdir(parents=True)
+    for code in codes + ["000101"]:
+        (bars / f"{code}.csv").write_text("date,close\n2026-12-17,10\n")
+    out = tmp_path / "sync"
+    monkeypatch.setattr(_module, "ROOT", tmp_path)
+    monkeypatch.setattr(_module, "ARTIFACTS", tmp_path / "daily")
+    monkeypatch.setattr(_module, "shanghai_now", lambda: dt.datetime(2026, 12, 17, 18))
+    monkeypatch.setattr(research_pipeline, "shanghai_now", _module.shanghai_now)
+    monkeypatch.setattr(_module, "output_dir", lambda _: out)
+    monkeypatch.setattr(sys, "argv", ["run_daily.py", "--data-root", str(paths.data_root), "--date", str(day)])
+    monkeypatch.setattr(selection_evidence, "load_strategies_config", lambda: {"demo": {}})
+    monkeypatch.setattr(selection_evidence, "create_strategy_from_definition", lambda *a, **kw: None)
+
+    def command(args, **kwargs):
+        if "sync" in args:
+            return subprocess.CompletedProcess(args, 1, "Sync Report: 3/4 tasks succeeded, 1 failed\n"
+                "  [OK] mktcap: date=20261215\n  [FAILED] kline: total=100 ok=99 updated=99 failed=1\n"
+                "  [OK] index: 7/7 indices\n  [OK] active_market_value: done\n", "")
+        if "select" in args:
+            frozen = MarketDataPaths(Path(args[args.index("--data-root") + 1]))
+            assert sorted(p.stem for p in (frozen.kline_day_dir / "qfq").glob("*.csv")) == codes[:-1]
+            root = tmp_path / "artifacts/selection/20261217"
+            root.mkdir(parents=True)
+            base = dict(date=str(day), total_stocks=99)
+            (root / "summary.json").write_text(json.dumps(dict(**base, strategies={"demo": {
+                "picks_count": 0, "metadata": {}}})))
+            (root / "demo.json").write_text(json.dumps(dict(**base, strategy="demo", picks=[], metadata={})))
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr(_module.subprocess, "run", command)
+    assert _module.main() == 0
+    assert paths.failed_stocks_path.read_text() == "000100\n"
+    assert (bars / "000100.csv").exists()
+    note = (out / "run_report.md").read_text("utf-8")
+    assert "000100" in note and "99/100" in note and "2026-12-15" in note
+    record = load_state(_module.state_path(day), day)["stages"]["sync"]
+    (bars / "000001.csv").write_text("date,close\n2026-12-16,10\n")
+    with pytest.raises(ValueError, match="000001"):
+        _module.verified_pool(day, paths.data_root, record)
+    paths.failed_stocks_path.write_text("000099\n")
+    with pytest.raises(ValueError, match="清单"):
+        _module.verified_pool(day, paths.data_root, record)
+
+
+@pytest.mark.parametrize("total,failed,index_status", [(1000, 50, "OK"), (1000, 1, "FAILED")])
+def test_daily_blocks_large_gaps_or_failed_index(tmp_path, total, failed, index_status):
+    record = dict(returncode=1, stdout_tail=(
+        "  [OK] mktcap: date=20261217\n"
+        f"  [FAILED] kline: total={total} ok={total-failed} updated=0 failed={failed}\n"
+        f"  [{index_status}] index: result\n  [OK] active_market_value: done\n"))
+    with pytest.raises(ValueError, match="覆盖不足|必需任务失败|失败数达到门槛"):
+        _module.verified_pool(dt.date(2026, 12, 17), tmp_path, record)

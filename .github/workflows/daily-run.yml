@@ -40,9 +40,9 @@ jobs:
       - name: Sync market data
         run: |
           if [ "${{ inputs.force_refresh || false }}" = "true" ]; then
-            uv run python -m mytrading data sync --daily --force-refresh
+            uv run python -m mytrading data sync --daily --force-refresh --allow-active-market-failure
           else
-            uv run python -m mytrading data sync --daily
+            uv run python -m mytrading data sync --daily --allow-active-market-failure
           fi
 
       # 选股

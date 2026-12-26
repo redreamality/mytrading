@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-import os
-
 from daily_records import dated, digest, exclusive, require, save, shanghai_now, write_text
 from feishu_delivery import audit, send
+from feishu_destination import webhook
 from feishu_parts import body, build_messages, validate
 from selection_evidence import verified_inputs
 from stock_research import collect
@@ -138,7 +137,7 @@ def process(target, out, action, base, dry, deliver, closed):
     summary = finish(out, messages, report, verification)
     if deliver and not summary["notification_complete"]:
         try:
-            send(messages, os.getenv("SYNC_FEISHU_WEBHOOK", ""), out / "feishu_receipts.json")
+            send(messages, webhook(), out / "feishu_receipts.json")
         finally:
             summary = finish(out, messages, report, verification)
     require(not errors, f"逐股研究未完成：{errors}")

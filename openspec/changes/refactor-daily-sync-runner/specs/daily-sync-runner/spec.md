@@ -6,9 +6,13 @@ The local scheduler MUST invoke one fixed command and let scripts control stage 
 - **WHEN** a run is interrupted after market data verification
 - **THEN** a restart revalidates dated evidence and resumes unfinished work without duplicating valid stages or running concurrent writers
 
+#### Scenario: Isolated daily bar failures
+- **WHEN** at most five stocks fail after retries, at least 99% of the sync universe is covered and the failure lists agree with the report
+- **THEN** exclude those stocks, retain retry records, and report the actual snapshot date, coverage and exclusions while selecting on verified target-day bars
+
 #### Scenario: Required data missing
-- **WHEN** any tradable stock lacks verified data after bounded retries
-- **THEN** selection is blocked and the run reports incomplete coverage
+- **WHEN** coverage falls outside these limits, evidence conflicts, or a required non-stock task fails
+- **THEN** block selection and report the failure
 
 #### Scenario: Active market value late
 - **WHEN** only target-day 0AMV is unavailable

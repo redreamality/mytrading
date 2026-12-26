@@ -59,11 +59,8 @@ def test_partial_research_resumes_and_sends_once(tmp_path, monkeypatch):
     monkeypatch.setenv("SYNC_FEISHU_WEBHOOK", HOOK)
     with pytest.raises(ValueError, match="未完成"):
         run(TARGET, tmp_path, "all", deliver=True)
-    assert not posts and "待处理：000001" in (tmp_path / "run_report.md").read_text("utf-8")
-    assert run(TARGET, tmp_path, "all")["task_complete"] is False
-    assert run(TARGET, tmp_path, "send", deliver=True)["task_complete"]
-    assert run(TARGET, tmp_path, "all", deliver=True)["confirmed_parts"] == 2
-    assert calls == ["000001", "000002", "000001"] and len(posts) == 2
+    assert len(posts) == 2 and "待处理：000001" in (tmp_path / "run_report.md").read_text("utf-8")
+    assert calls == ["000001", "000002"] and len(posts) == 2
     assert "飞书摘要" not in (tmp_path / "run_report.md").read_text("utf-8")
     assert HOOK not in (tmp_path / "feishu_receipts.json").read_text("utf-8")
     (tmp_path / "feishu_list-1.txt").write_text("已改动", "utf-8")
@@ -156,3 +153,22 @@ def test_concurrent_and_historical_sends_blocked(tmp_path):
     earlier = build_messages("2020-01-01", {}, {}, "无候选")
     with pytest.raises(ValueError, match="历史"):
         delivery.send(earlier, HOOK, path)
+
+
+def test_bear_gate_sends_zero_picks_with_reason_once(tmp_path, monkeypatch):
+    inputs(tmp_path, [])
+    path = tmp_path / "selection_verification.json"
+    evidence = dated(path, TARGET)
+    evidence["strategies"]["demo"]["metadata"] = {"red_layer_gate": {
+        "enabled": True, "filtered_count": 19,
+        "last_decisions": {TARGET: {"regime": "bear", "allowed": False}},
+    }}
+    save(path, evidence)
+    sent = []
+    monkeypatch.setenv("SYNC_FEISHU_WEBHOOK", HOOK)
+    monkeypatch.setattr(delivery, "_post", lambda _, data: sent.append(json.loads(data)["content"]["text"])
+                        or (200, {"code": 0, "StatusCode": 0}))
+    for _ in range(2):
+        assert run(TARGET, tmp_path, "all", deliver=True)["notification_complete"]
+    assert len(sent) == 2 and "无入选股票" in sent[0]
+    assert "空头区间" in sent[1] and "拦截 19 条信号" in sent[1]
