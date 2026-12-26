@@ -57,7 +57,14 @@ def fetch_active_market_value_daily(
             query_timeout=query_timeout,
         )
         latest = _rows_to_df(rows)
-        if _needs_history_backfill(paths.active_market_value_daily_path, latest):
+        if latest.empty:
+            raise RuntimeError("0AMV fetch returned no daily rows")
+        old = load_active_market_value_daily(paths)
+        old_date = old["date"].max() if not old.empty else None
+        latest_date = latest["date"].max()
+        if old_date and latest_date < old_date:
+            raise RuntimeError(f"0AMV source behind cache: latest={latest_date} cached={old_date}")
+        if old_date and (latest_date - old_date).days > 1:
             history_metadata, history_rows = fetch_0amv_daily_history(
                 auth_frame=auth_frame,
                 remotes=remotes,
@@ -70,9 +77,11 @@ def fetch_active_market_value_daily(
                 max_pages=max_pages,
             )
             metadata = {**history_metadata, "backfill_reason": "latest_gap", "latest_probe": metadata}
-            df = _rows_to_df(history_rows)
-        else:
-            df = _merge_with_cache(paths.active_market_value_daily_path, latest)
+            history = _rows_to_df(history_rows)
+            if not {old_date, latest_date}.issubset(history["date"]):
+                raise RuntimeError(f"0AMV incomplete backfill: expected {old_date} through {latest_date}")
+            latest = history[history["date"] > old_date]
+        df = _standardize_daily_df(pd.concat([old, latest], ignore_index=True)) if not old.empty else latest
     if df.empty:
         raise RuntimeError("0AMV fetch returned no daily rows")
     _persist(paths=paths, prov=prov, df=df, metadata=metadata, full_history=full_history)
@@ -116,24 +125,6 @@ def _persist(
             "mode": payload["mode"],
         },
     )
-
-
-def _merge_with_cache(path: Path, latest: pd.DataFrame) -> pd.DataFrame:
-    if path.exists():
-        old = _standardize_daily_df(read_csv(path))
-        return _standardize_daily_df(pd.concat([old, latest], ignore_index=True))
-    return latest
-
-
-def _needs_history_backfill(path: Path, latest: pd.DataFrame) -> bool:
-    if not path.exists() or latest.empty:
-        return False
-    old = _standardize_daily_df(read_csv(path))
-    if old.empty:
-        return False
-    latest_date = latest["date"].max()
-    old_date = old["date"].max()
-    return bool(latest_date > old_date and (latest_date - old_date).days > 1)
 
 
 def _rows_to_df(rows: list[dict]) -> pd.DataFrame:

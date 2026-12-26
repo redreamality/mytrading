@@ -8,7 +8,7 @@ from mytrading.market_data.paths import MarketDataPaths
 from mytrading.market_data.provenance import ProvenanceStore
 
 
-@pytest.mark.parametrize("provider", ["mootdx", "akshare"])
+@pytest.mark.parametrize("provider", ["mootdx", "akshare-em", "tencent", "akshare"])
 def test_refresh_preserves_history_and_replaces_overlap(tmp_path, monkeypatch, provider):
     paths = MarketDataPaths(tmp_path / "data")
     params = dict(code="sh000001", paths=paths, prov=ProvenanceStore(paths.provenance_path))
@@ -19,7 +19,12 @@ def test_refresh_preserves_history_and_replaces_overlap(tmp_path, monkeypatch, p
     index_fetch.fetch_index_daily(**params, start=str(days[0]), end=str(days[-1]))
     monkeypatch.setattr(index_fetch, "_fetch_mootdx_index_daily",
                         lambda **kw: fresh if provider == "mootdx" else None)
-    monkeypatch.setattr(index_fetch, "_fetch_akshare_index_daily", lambda **kw: fresh)
+    monkeypatch.setattr(index_fetch, "_fetch_akshare_index_daily_em",
+                        lambda **kw: fresh if provider == "akshare-em" else None)
+    monkeypatch.setattr(index_fetch, "_fetch_tencent_index_daily",
+                        lambda **kw: fresh if provider == "tencent" else None)
+    monkeypatch.setattr(index_fetch, "_fetch_akshare_index_daily",
+                        lambda **kw: fresh if provider == "akshare" else None)
 
     window, source = index_fetch.fetch_index_daily(
         **params, start=str(days[1]), end=str(days[1]), force_refresh=True,

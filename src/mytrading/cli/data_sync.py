@@ -30,6 +30,11 @@ def add_sync_args(data_sub: argparse._SubParsersAction) -> None:
     sy.add_argument("--workers", type=int, default=3, help="Concurrency for kline fetch.")
     sy.add_argument("--min-mktcap", type=float, default=5e9, help="Min market cap for stock filtering.")
     sy.add_argument("--force-refresh", action="store_true", help="Force refresh all data.")
+    sy.add_argument(
+        "--allow-active-market-failure",
+        action="store_true",
+        help="允许仅 0AMV 抓取失败时继续后续定时任务。",
+    )
     sy.add_argument("--dry-run", action="store_true", help="Show what would be done without executing.")
     sy.add_argument(
         "--data-root",
@@ -100,7 +105,10 @@ def run_sync(args: argparse.Namespace) -> int:
     print(f"data_root={data_root}")
 
     # Return non-zero if any task failed
-    failed_count = sum(1 for r in report.results if not r.success)
+    failed_results = [r for r in report.results if not r.success]
+    if getattr(args, "allow_active_market_failure", False):
+        failed_results = [r for r in failed_results if r.task != "active_market_value"]
+    failed_count = len(failed_results)
     return 1 if failed_count > 0 else 0
 
 

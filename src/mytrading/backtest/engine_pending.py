@@ -15,6 +15,7 @@ import pandas as pd
 
 from mytrading.backtest.engine_trading import execute_buy, execute_sell
 from mytrading.backtest.exit_rules import ExitDecision
+from mytrading.backtest.price_limit import blocked_at_open
 from mytrading.backtest.research_mode import has_position_capacity
 from mytrading.backtest.signal_cache import filter_by_date
 
@@ -72,6 +73,8 @@ def execute_pending_sells(
         row = filter_by_date(data[pos.code], current_date, "eq")
         if row.empty:
             continue
+        if not use_close and _blocked(pos.code, data[pos.code], current_date, sell_ctx["config"], False):
+            continue
         price = float(row.iloc[0][price_col])
         ctx = dict(sell_ctx)
         ctx["capital"] = capital
@@ -83,6 +86,17 @@ def execute_pending_sells(
         if is_full and pos in positions:
             positions.remove(pos)
     return capital
+
+
+def _blocked(code, frame, day, config, buy):
+    hist = filter_by_date(frame, day, "le")
+    bar = hist.iloc[-1]
+    if bar.get("volume") == 0 or not (0 < float(bar["open"]) < float("inf")):
+        return True
+    if not config.enable_price_limits or len(hist) < 2:
+        return False
+    previous = float(hist.iloc[-2]["close"])
+    return not (0 < previous < float("inf")) or blocked_at_open(code, previous, float(bar["open"]), buy)
 
 
 def execute_pending_buys(
@@ -103,6 +117,8 @@ def execute_pending_buys(
             continue
         row = filter_by_date(data[code], current_date, "eq")
         if row.empty:
+            continue
+        if not use_close and _blocked(code, data[code], current_date, trading_ctx["config"], True):
             continue
         price = float(row.iloc[0][price_col])
         hist = filter_by_date(data[code], decision_date, "le")

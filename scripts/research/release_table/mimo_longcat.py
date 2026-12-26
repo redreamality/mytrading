@@ -1,0 +1,57 @@
+MI = "https://mimo.mi.com/docs/zh-CN/"
+MI_LOG = MI + "updates/model"
+MI_REPO = "https://github.com/XiaomiMiMo/MiMo"
+MI_HF = "https://huggingface.co/XiaomiMiMo/"
+CAT_LOG = "https://longcat.com/platform/docs/zh/change-log"
+CAT_HF = "https://huggingface.co/meituan-longcat/"
+
+# 同批发布的型号合列；服务公测与其后的权重开放分开计时。
+ROWS = [
+    ("小米", "MiMo-7B", "2025-04-30", MI_REPO, "开源许可",
+     "4 月 30 日开放 Base、SFT 与 RL 等权重。RL 模型卡标注 MIT，代码仓库标注 Apache-2.0。",
+     MI_HF + "MiMo-7B-RL"),
+    ("小米", "MiMo-7B-RL-0530", "2025-05-30", MI_REPO, "开源许可",
+     "5 月 30 日公布强化学习更新版。模型卡标注 MIT，代码仓库标注 Apache-2.0。",
+     MI_HF + "MiMo-7B-RL-0530"),
+    ("小米", "MiMo-V2-Flash", "2025-12-16", MI_LOG, "开源许可",
+     "12 月 16 日发布推理和编程模型，权重采用 MIT 许可。", MI_HF + "MiMo-V2-Flash"),
+    ("小米", "MiMo-V2-Flash-0112", "2026-01-12", MI_LOG, "服务更新",
+     "1 月 12 日升级思考模式编程能力并适配 Claude Code。2025-12-16 原版 MiMo-V2-Flash 权重采用 MIT 许可，未见 0112 独立权重。", ""),
+    ("小米", "MiMo-V2-Flash-0204", "2026-02-04", MI_LOG, "服务更新",
+     "2 月 4 日沿用原 API，思考模式工具调用成功率由 0112 的 64% 升至 97%。MiMo-V2-Flash 原版权重采用 MIT 许可，未见 0204 独立权重。", ""),
+    ("小米", "MiMo-V2-Pro / V2-Omni", "2026-03-18", MI_LOG, "闭源服务",
+     "3 月 18 日上线两款模型服务，发布日志未提供公开权重或许可。", ""),
+    ("小米", "MiMo-V2.5 / V2.5-Pro", "2026-04-23", MI_LOG, "尚未开放",
+     "4 月 23 日开始公测，权重至 4 月 28 日才按 MIT 许可开放。", ""),
+    ("小米", "MiMo-V2.5 / V2.5-Pro 权重开放", "2026-04-28",
+     MI + "news/latest/v2.5-open-sourced", "开源许可",
+     "4 月 28 日按 MIT 许可开放两个版本及其基座权重，支持商用和二次训练。",
+     "https://huggingface.co/collections/XiaomiMiMo/mimo-v25"),
+    ("小米", "MiMo-V2.6-Pro / V2.6-Flash", "2026-09-22", MI + "news/latest/v2-6", "开源许可",
+     "9 月 22 日同步开放 Pro、Flash 权重与训练资料，Pro-RL 模型卡标注 MIT。",
+     "https://huggingface.co/collections/XiaomiMiMo/mimo-v26"),
+    ("美团", "LongCat-Flash-Chat", "2025-08-29", CAT_LOG, "开源许可",
+     "8 月 29 日发布并同步开放模型权重及代码，采用 MIT 许可。", CAT_HF + "LongCat-Flash-Chat"),
+    ("美团", "LongCat-Flash-Thinking", "2025-09-22", CAT_LOG, "开源许可",
+     "9 月 22 日发布并同步开放深度思考模型，权重采用 MIT 许可。", CAT_HF + "LongCat-Flash-Thinking"),
+    ("美团", "LongCat-Flash-Chat 256K", "2025-12-22", CAT_LOG, "服务更新",
+     "12 月 22 日沿用原 API，上下文从 128K 扩至 256K 并增强编程。LongCat-Flash-Chat 原版 128K 权重采用 MIT 许可，未见 256K 独立权重。", ""),
+    ("美团", "LongCat-Flash-Thinking-2601", "2026-01-14", CAT_LOG, "开源许可",
+     "1 月 14 日发布推理增强版并提供 MIT 权重。", CAT_HF + "LongCat-Flash-Thinking-2601"),
+    ("美团", "LongCat-Flash-Lite", "2026-02-05", CAT_LOG, "开源许可",
+     "2 月 5 日发布轻量推理模型并列出 MIT 权重。", CAT_HF + "LongCat-Flash-Lite"),
+    ("美团", "LongCat-2.0-Preview", "2026-04-20", CAT_LOG, "闭源服务",
+     "4 月 20 日上线编程与推理模型预览服务，未公布预览版权重许可。", ""),
+    ("美团", "LongCat-2.0", "2026-06-30", CAT_LOG, "尚未开放",
+     "6 月 30 日上线正式版 API，权重于 7 月 6 日按 MIT 许可开放。", ""),
+    ("美团", "LongCat-2.0 权重开放", "2026-07-06", "https://github.com/meituan-longcat/LongCat-2.0",
+     "开源许可", "7 月 6 日对外公布开放权重，官方模型卡明确使用 MIT 许可。", CAT_HF + "LongCat-2.0"),
+    ("美团", "LongCat-2.5-Preview", "2026-09-25", CAT_LOG, "闭源服务",
+     "9 月 25 日上线支持视觉理解与编程的预览服务，未公布预览版权重许可。", ""),
+    ("美团", "LongCat-2.5", "2026-11-02", CAT_LOG, "尚未开放",
+     "11 月 2 日上线多模态编程与长程任务服务，11 月 9 日晚宣布按 MIT 许可开放权重。", ""),
+    ("美团", "LongCat-2.5 权重开放", "2026-11-09",
+     "https://index.meituan.com/reports/meituan-longcat-2-5-open-source-guangxi-tourism-citi-double11-instant-retail-2026-11",
+     "开源许可", "美团指数记载 11 月 9 日晚宣布按 MIT 许可开放权重，技术团队次日发文。港股已收盘。",
+     CAT_HF + "LongCat-2.5"),
+]

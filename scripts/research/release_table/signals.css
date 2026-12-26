@@ -1,0 +1,25 @@
+#signals{border:1px solid #b1ceca;border-radius:5px;padding:5px 8px}
+#signals.applied{color:white;background:var(--accent)}
+dialog:has(#signalCheck){width:min(900px,96vw)}
+.criteria,.commands{display:flex;align-items:center;gap:8px 19px;flex-wrap:wrap;margin:12px 0}
+#signals{white-space:nowrap}
+#minimum{width:75px;padding:4px;border:1px solid #b3c6ca;border-radius:4px}
+#steps{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-bottom:9px}
+#steps button{border-radius:4px;padding:6px;font-size:13px}
+#steps button:not([aria-pressed=true]){background:#eef3f5}
+#steps strong{display:block;font-size:18px}
+#signalRows{max-height:37dvh;overflow:auto}
+.signalLine{display:grid;grid-template-columns:2.5fr 1fr 1fr 1fr 1.5fr 1.25fr;align-items:center;gap:6px;padding:8px 6px;border-bottom:1px solid var(--line);overflow-wrap:anywhere;font-size:13px}
+.signalLine:nth-child(even){background:#f5f9fa}
+#signalCheck p{color:var(--muted);font-size:12px}
+.commands button{color:var(--accent);font-weight:600}
+#applySignal{background:var(--accent);color:white;border-radius:4px;padding:5px 14px}
+#applySignal:disabled{opacity:.5}
+@media(max-width:700px){
+  #steps,.signalLine{grid-template-columns:repeat(3,1fr)}
+  .signalLine>div{grid-column:1/-1}
+  .signalLine .verdict{grid-column:1/3}
+  #steps button{padding:2px}
+  .criteria{font-size:12px;gap:5px}
+  #signals{padding:3px;font-size:12px}
+}

@@ -1,0 +1,26 @@
+HF = "https://huggingface.co/"
+
+ROWS = [
+    ("腾讯", "混元 Hy4 Preview", "2026-08-28",
+     "https://hunyuan.tencent.com/research/hy4-preview?langVersion=zh", "开源许可",
+     "腾讯同日开放预览版及 FP8 权重，采用 Apache 2.0 许可。",
+     HF + "tencent/Hy4-preview"),
+    ("腾讯", "混元 Hy4", "2026-11-04",
+     "https://adp.tencent.com/zh/blog/tencent-cloud-adp-hunyuan-hy4-release", "尚未开放",
+     "腾讯云上线支持视觉理解和电脑操作的正式版，正式版权重于 11 月 20 日开放。", ""),
+    ("腾讯", "混元 Hy4 权重开放", "2026-11-20",
+     HF + "tencent/Hy4/commits/main", "开放权重",
+     "腾讯正式版仓库于 11 月 20 日公开权重，许可改用 Tencent Hy License。",
+     HF + "tencent/Hy4"),
+    ("Mistral", "Mistral Large 4 Preview", "2026-10-06",
+     "https://mistral.ai/news/mistral-large-4/", "尚未开放",
+     "Mistral Studio 先提供预览 API，公告明确权重将于月底发布。", ""),
+    ("Mistral", "Mistral Large 4 权重开放", "2026-10-29",
+     "https://mistral.ai/news/mistral-large-4-oss/", "开放权重",
+     "Mistral 发布改进后的正式版，采用 Mistral Ecosystem Open-Weight 许可，模型服务商商用须另获授权。",
+     HF + "mistralai/Mistral-Large-4-1T-A52B"),
+    ("Thinking Machines Lab", "Inkling 2 Mini", "2026-11-20",
+     "https://thinkingmachines.ai/model-card/inkling-2-mini/", "开源许可",
+     "Thinking Machines Lab 官方模型卡确认 11 月 20 日按 Apache 2.0 许可开放多模态权重。",
+     HF + "thinkingmachines/Inkling-2-Mini"),
+]
