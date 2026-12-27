@@ -89,7 +89,7 @@ def _fetch_mktcap_datacenter() -> tuple[pd.DataFrame | None, MktcapSource]:
             timeout=15,
         )
         probe.raise_for_status()
-        latest_date = probe.json()["result"]["data"][0]["TRADE_DATE"][:10]
+        latest_date = probe.json()["result"]["data"][0]["TRADE_DATE"]
 
         page = 1
         while True:

@@ -4,6 +4,7 @@ import pandas as pd
 
 from mytrading.close_decision.candidate_contract import TradeCandidate
 from mytrading.close_decision.decision_actions import action_order, fill_target_weights
+from mytrading.close_decision.decision_actions import skip_action
 from mytrading.close_decision.decision_bundle import DecisionBundle
 from mytrading.close_decision.entry_allocation import allocate_new_positions
 from mytrading.close_decision.model_portfolio import ModelPortfolioState
@@ -30,11 +31,18 @@ def build_close_decision(
         decision_date=decision_date,
         warnings=warnings,
     )
+    eligible = candidates
+    if state_before.pricing_basis == "paper_open":
+        working_state.pricing_basis = "close_reference"
+        exiting = {a.code for a in actions if a.action == "sell"}
+        eligible = [c for c in candidates if c.code not in exiting]
+        actions.extend(skip_action(c, ["退出优先，当轮不回补。"], reason_key="exit_priority")
+                       for c in candidates if c.code in exiting)
     actions.extend(
         allocate_new_positions(
             decision_date=decision_date,
             state=working_state,
-            candidates=candidates,
+            candidates=eligible,
             max_positions=max_positions,
             default_position_size=default_position_size,
             market_regime=market_regime,

@@ -1,434 +1,52 @@
 # 仓库协作说明
 
-## 必须遵守
-- 使用中文沟通，Python 依赖与命令统一走 `uv`
-- 设计原则遵循 SOLID、GRASP、YAGNI
-- 源码文件硬上限 200 行，测试文件硬上限 400 行；接近上限时先按单一职责拆分
-- 注释只解释“为什么”，不要解释“代码在做什么”；不要写分节横幅，不要写重复函数签名的 docstring
-- 文件名必须具体明确，禁止使用 `helpers`、`utils`、`common`、`misc`、`shared`
-- 涉及新能力、破坏性变更、架构调整或提案时，先阅读 `openspec/AGENTS.md`；提案未批准前不要直接实现
-- 市场数据默认根目录是 `data/`
-- 永远不要删除、清空或重建 `data/` 及其子目录；需要释放空间或替换数据时，必须先征得用户明确确认，并优先只追加、覆盖目标数据文件或移除确认过的链接本身
-- 非市场数据输出统一放在 `artifacts/`
-- RQ1 运行工作区固定为 `research/rq1/`；`src/rq1/` 仅表示源码包
-- 当前仓库不包含 `web/` 实现；不要在文档、配置、测试或 CLI 中继续引用 `web/`
+## 基本规则
 
-## 仓库索引
-- `src/mytrading/`：主交易系统源码
-- `src/mytrading/cli/`：数据、选股、回测命令
-- `src/mytrading/market_data/`：数据路径、抓取、同步、调度
-- `src/mytrading/strategies/`：选股策略实现
-- `src/mytrading/backtest/`：回测引擎与报告生成
-- `src/mytrading/indicators/`：技术指标
-- `src/mytrading/portfolio/`、`src/mytrading/position/`、`src/mytrading/stoploss/`：仓位与风控相关模块
-- `src/rq1/`：RQ1 研究流水线源码
-- `scripts/ops/`：数据导入、同步、检查脚本
-- `scripts/backtest/`：回测辅助脚本
-- `scripts/research/`：RQ1 研究脚本
-- `docs/domain/`：交易原则与战法笔记
-- `docs/dev/`：架构、API、开发文档
-- `docs/research/`：研究主题说明
-- `research/rq1/`：RQ1 README、cache、output、output-smoke
-- `configs/`：策略与运行配置
-- `tests/`：自动化测试
-- `openspec/`：规格、提案、变更流程
-- `data/`：市场数据缓存
-- `artifacts/`：选股、回测、组合与研究产物
-- `.github/workflows/`：CI 与定时任务
+- 使用中文沟通；Python 依赖与命令统一使用 `uv`。新仓库默认保持 private。
+- 源码文件硬上限 200 行，测试文件硬上限 400 行；接近上限先按单一职责拆分。
+- 注释只解释为什么；不写重复签名的 docstring、分节横幅或无意义叙述。
+- 文件名必须具体，禁止新增 `helpers`、`utils`、`common`、`misc`、`shared` 等泛名。
+- 市场数据只放 `data/`，非市场数据产物放 `artifacts/` 或对应 `research/<rq>/`；绝不删除、清空或重建 `data/`。
+- 当前仓库没有 `web/` 实现，不要在文档、配置、测试或 CLI 中引用不存在的 web 子系统。
+- 未经用户明确要求，不提交、推送、发布或改动远端状态；保留用户已有工作区改动。
 
-## 常用入口
-- CLI 主入口：`src/mytrading/cli_main.py`
-- RQ1 CLI：`src/rq1/cli.py`
-- 文档入口：`docs/index.md`
+## 目录与入口
 
-## 已知命令避坑
-- 全量 pytest 若发生命令超时，先用 `uv run pytest -q --durations=20` 定位慢测；不要在没有断言失败输出时直接判定为测试失败。
-- 运行临时 Python 片段若要复用 `tests/conftest.py` 中的工厂函数，先设置 `PYTHONPATH=tests`，否则 `from conftest import ...` 会因 stdin 执行路径不含 `tests/` 而失败。
-- OpenSpec 全量校验必须显式使用 `openspec validate --all --strict`；单独执行 `openspec validate --strict` 在非交互终端会报 “Nothing to validate”。
-- pandas `DataFrame` 不能用于 `or`/`and` 等布尔判断；选择默认 DataFrame 时用显式 key 判断或 `is None` 判断，避免 `ValueError: The truth value of a DataFrame is ambiguous`。
-- 用日终决策引擎追踪 `bbi_kdj` 生命周期时，不要假设一定会在本地数据截止日前闭合；当前决策引擎不强制回测里的 `holding_days` 退出，若要批量生成已闭合案例，优先从 backtest JSON trades 渲染轨迹或显式扩大追踪窗口。
-- 读取不确定的源码文件前先用 `rg --files` 或 `rg -n` 定位真实路径；不要凭模块名猜路径，例如白线/黄线退出因子实际在 `src/mytrading/factors/yellow_layer.py`。
-- 当前 shell 是 PowerShell 时，不要使用 Bash heredoc（如 `python - <<'PY'`）；改用 PowerShell here-string：`@' ... '@ | uv run python -`，或用简单的 `uv run python -c "..."`。
-- Windows 路径包含 `【` 等特殊字符时，不要把路径硬编码进通过管道传给 Python 的脚本；先用 PowerShell `Resolve-Path -LiteralPath ...` 写入环境变量，再在 Python 中读取，避免路径被转成 `?`。
-- 不要在 `C:\Users\Remy` 下递归搜索大型目录来找数据缓存；优先用 `git worktree list` 定位主工作树，或定向检查 `C:\Users\Remy\sensedeal\code\projects\personal\【investment\mytrading\data`。
-- 全市场回测新策略前先确认策略实现了 `precompute_signals` 或先用小样本估算耗时；未预计算的知行形态策略可能 30 分钟仍跑不完，并可能留下 `uv run python -` 子进程，需要用 `Get-CimInstance Win32_Process` 定位后清理。
-- 在 PowerShell 里写 `uv run python -c "..."` 时避免嵌套 f-string 和复杂引号转义；复杂脚本优先用 here-string 管道，命令参数和路径用环境变量传递。
-- PowerShell here-string 管道到 Python 时不要把中文标的名/标题硬编码在脚本里，可能被转成 `?`；应让 Python 直接读取 UTF-8 源文件，脚本里只写 ASCII 控制逻辑。
-- 解析 wiki/Markdown 表格时先处理转义竖线 `\|`，否则 `split("|")` 会把 `[[标的-名称\|名称]]` 拆坏，导致列索引和日期提取错误。
-- 全市场多变体回测不要一次性跑过大的矩阵（例如 6 变体 × 6 窗口会超过 1 小时并可能无输出）；先缩到关键 Dev/Holdout 窗口，脚本中每轮写 partial JSON，确认有效后再扩展。
-- 多 worktree 仓库执行 `gh pr merge --delete-branch` 可能已完成远端合并，但本地因 `main` 被其他 worktree 占用而报 `fatal: 'main' is already used by worktree ...`；遇到此类失败先用 `gh pr view <id> --json state,mergedAt,statusCheckRollup` 确认 PR 状态，再按需单独删除远端分支。
-- worktree 可能没有本地 `data/` 或 `artifacts/` 目录；列目录前先 `Test-Path -LiteralPath ...`，全市场回测用 `Resolve-Path -LiteralPath <主工作树data>` 写入 `MYTRADING_DATA_ROOT`，输出目录显式传 `--output artifacts/backtest`。
-- 因子快照 dataclass 边界不要暴露 `numpy.bool_` / `numpy.float64` 等标量；返回前统一转成 Python `bool` / `float`，否则 `is True` 类断言和 JSON 报告可能失败。
-- 不要假设 `origin/HEAD` 一定存在；若 `git symbolic-ref refs/remotes/origin/HEAD` 报不是 symbolic ref，直接用 `git branch -a --list` 或显式检查 `origin/main`。
-- rebase 含 `AGENTS.md` 避坑区变更的分支时，常见冲突是主分支也追加了避坑规则；解决时保留两边新增条目，不要用整块覆盖。
-- `DIF` 指标实现在 `src/mytrading/indicators/macd.py`，日终候选构建在 `src/mytrading/close_decision/candidate_builder.py`；读取前先定位，避免猜成 `dif.py` 或 `strategy_candidates.py`。
-- 全市场 A 股月度回测会加载 5000+ 只股票，可能超过 5 分钟；需要完整结果时把命令超时设到 15 分钟左右，快速验证时显式加 `--limit`。
-- 测试 `use_release_profit_lifecycle=False` 时只断言不会触发 `release_profit_trim`；其他黄色层规则（如黄线观察）仍可能合法触发，不应把返回值必须为 `None` 当作断言。
-- 在 PowerShell here-string 里给 Python stdin 传中文字符串可能被替换成 `?`；生成中文说明文件时优先使用已有 UTF-8 文件、Unicode 转义或直接在 Python 内从 JSON 数据拼接，生成后用 `Select-String '?'` 检查乱码。
-- Python dict 字面量里不要写未加括号的海象表达式作为 value（如 `'k': x := {...}`），这会触发 `SyntaxError`；需要时先单独赋值或写成 `'k': (x := {...})`。
-- 策略逻辑改动后不要复用旧回测里的硬编码典型案例列表；应先重新按最新 backtest JSON 聚合 `code + buy_date + buy_price`，再挑样本，否则会因旧 case 不再存在而失败。
-- 读取研究脚本或回测报告模块前先用 `rg --files` 确认真实路径；当前没有 `scripts/research/generate_stable_lady_typical_traces.py` 或 `src/mytrading/backtest/report_json.py`，报告入口在 `src/mytrading/backtest/report.py`。
-- 在 Python f-string 中嵌入 CSS/JS 模板时，所有字面 `{}` 都必须双写；新增模板后先跑最小导入或目标测试，避免 `SyntaxError: f-string: single '}' is not allowed`。
-- 测试内嵌 JSON 的 HTML 时，不要依赖 `json.dumps` 默认空格；需要精确断言时固定 `separators=(",", ":")`，或解析数据后断言。
-- 用 Python `csv.DictReader` 读取行情 CSV 时默认使用 `encoding="utf-8-sig"`；部分文件带 BOM，直接用 `utf-8` 会把表头读成 `\ufeffdate` 并触发 `KeyError: 'date'`。
-- 用 bundled Playwright 做本地 HTML 校验时，默认 Chromium 可能未下载；优先尝试 `channel="msedge"` 使用系统 Edge，除非明确需要安装 Playwright browsers。
-- `node_repl` 是持久会话，顶层 `const` 名称会保留；重复验证脚本时用块作用域和唯一变量名，避免 `Identifier has already been declared`。
-- 全市场回测在策略语义调整后可能超过 25 分钟；命令超时时先检查目标 JSON/HTML 的 `LastWriteTime`、解析 `generated_at` 并确认无残留 python 进程，避免误判为完全未生成。
-- PowerShell `Get-Process python -ErrorAction SilentlyContinue` 在没有匹配进程时可能返回非零退出码；检查残留进程时用可容忍空结果的写法或把“无进程”视为正常状态。
-- 日频同步可能出现 `mktcap/index` 成功但 `kline` 因退市、北交所或长期失败票返回非零；先看 `Sync Report` 的 ok/failed 数和目标日覆盖率，不要把部分失败误当作全量不可用。
-- `fetch-kline --retry-failed-only` 即使全部失败也可能以 0 退出；必须解析输出中的 `failed=` 和 `data/meta/failed_stocks.txt`，不能只看退出码判断数据是否补齐。
-- 当日选股必须要求股票存在选股日当天 K 线；只用 `<= select_date` 的最后一根历史 K 线会把停牌、退市或同步失败票混进当日信号。
-- 在 PowerShell here-string 里写中文列名读取 CSV 可能变成 `????`；校验中文表头时优先用列索引、英文中间变量或脚本文件，避免 `KeyError: '????'`。
-- 测试导入 `scripts/research/` 下的独立脚本时，不要假设 `scripts` 是可导入包；在测试中显式把目标脚本目录加入 `sys.path`，或把可复用逻辑移入 `src/` 包内，避免 `ModuleNotFoundError: No module named 'scripts'`。
-- 知行双线指标实现文件是 `src/mytrading/indicators/zx_lines.py`；不要猜成 `zhixing.py`，读取前先用 `rg -n "compute_zx_lines" src/mytrading/indicators` 定位。
-- 止损变体扩展到 8 个以上后，`scripts/research/compare_stable_lady_stop_methods.py` 全市场 6 个月组合回测可能超过 25 分钟；运行正式结果时将超时设置到 45 分钟以上，并在超时后检查输出目录和残留 `python` 进程，避免误判未完成。
-- `git stash pop` 在 rebase 后可能因文档类文件冲突而以非零退出，并保留 stash；解决冲突后先 `git add` 标记，再在确认提交完成后手动 `git stash drop`，避免重复套用同一批改动。
-- PowerShell 会把 `stash@{0}` 里的花括号当作特殊语法；执行 `git stash drop`、`git stash show` 等命令时把引用写成引号形式：`git stash drop 'stash@{0}'`。
-- Codex 临时 worktree 可能没有 `data/` 缓存；全市场回测前先用 `Resolve-Path -LiteralPath <主工作树>\data` 显式传 `--data-root` 或环境变量，不要假设当前 worktree 的 `data\kline\...` 存在。
-- 对比 `precompute_signals` 与慢路径时，测试交易日不要超过个股最后一根 K 线；默认慢路径会复用 `<= date` 的最后历史，而预计算通常要求当日精确命中，否则会出现“预计算少信号”的假失败。
-- 已删除文件参与同一提交时，不要用普通 pathspec 单独 `git add <deleted-file>`；PowerShell/Git 会报 `pathspec ... did not match any files`，应使用 `git add -A` 或 `git add -u` 同步删除状态。
-- PowerShell 中执行 Git 上游引用命令时要给 `@{u}` 加引号，例如 `git rev-parse --abbrev-ref --symbolic-full-name '@{u}'`，否则会被解析成 PowerShell 哈希字面量并报 `Missing '=' operator after key in hash literal`。
-- 非交互 rebase 解决冲突后继续时，先设置 `$env:GIT_EDITOR='true'` 再执行 `git rebase --continue`，避免 Git 尝试打开编辑器卡住；若冲突集中在 `AGENTS.md` 避坑区，保留双方新增条目后再继续。
-- Windows 临时 worktree 里给 `data/` 建目录链接时，`New-Item -ItemType SymbolicLink` 可能因缺少管理员权限报 `NewItemSymbolicLinkElevationRequired`；无提权环境优先用 `New-Item -ItemType Junction -Path data -Target <主工作树data>`，再用 `Test-Path data\kline` 验证。
-- PowerShell `Get-ChildItem` 传多个根路径时不要直接写成多个位置参数（如 `Get-ChildItem -Recurse -File a b`），会报 `A positional parameter cannot be found`；应使用数组参数：`Get-ChildItem -Path @('a','b') -Recurse -File`。
-- 全市场对比默认回测与 `--research-signal-mode` 时不要在同一临时 Python 片段里连续跑多套 BBI-KDJ 全量回测；即使只取少数交易日也可能因每轮全市场预计算指标而超过 5 分钟。先用已知信号股票子集或单套 CLI 验证，超时后检查并清理残留 `python -` 进程。
-- PowerShell 里用 `uv run ... > log 2>&1` 跑回测时，`uv`/logging 写 stderr 可能被封装成 `NativeCommandError`，即使回测已生成 JSON/HTML；遇到此类非零先检查日志和产物，正式捕获日志优先用 `Start-Process -RedirectStandardOutput/-RedirectStandardError -Wait -PassThru` 看真实 ExitCode。
-- 临时 Python 片段不要直接 `import tests.test_xxx`；`tests` 目录不是可导入包。需要复用测试 fixture 时设置 `PYTHONPATH=tests` 后按文件名导入（如 `from test_xxx import ...`），或把可复用构造器放到 `tests/conftest.py`。
-- 新 B2/知行策略变体做全市场回测前先确认有等价 `precompute_signals`；无预计算会走逐日全市场慢路径，15 分钟可能仍跑不完并留下 `python.exe` 子进程，超时后用 `Get-CimInstance Win32_Process -Filter "name = 'python.exe'"` 核对命令行，只清理本次回测对应 PID。
-- PowerShell 里 `rg -n "a|b|含\"引号" file` 这类混合双引号和转义容易触发解析错误；复杂 pattern 优先用单引号包裹（如 `rg -n 'a|b|已知' file`），或拆成多个简单 `rg` 命令。
-- PowerShell 里不要把 `foreach (...) { ... }` 语句块直接接管道；这会被解析成空管道元素。需要管道处理时用 `$items | ForEach-Object { ... } | Sort-Object`，或先把 `foreach` 结果赋给变量再管道。
-- 用 `data enrich-kline` 补成交额/换手率时，Eastmoney/akshare 可能返回 `RemoteDisconnected`；不要让单票失败中断全量任务，优先小批量、低并发（`--workers 1` 或 `2`，配合 `--offset/--limit`）重试，并检查 `failed` 数与样本 CSV。
-- `data enrich-kline` 走 Sina/akshare 时不要开线程并发；`py_mini_racer` 可能触发 `Check failed: !IsConfigurablePoolInitialized()` 原生崩溃。先用 `--workers 1` 分批跑，必要时再做进程级分片。
-- PowerShell `Select-Object -Index` 不接受裸字符串形式的范围参数；不要写 `Select-Object -Index 1..180`，需要用括号 `Select-Object -Index (1..180)`，或先赋值给数组再传入。
-- PowerShell `Get-Content -LiteralPath` 不支持通配符；读取一批日志不要写 `Get-Content -LiteralPath artifacts\data\...\*.log`，应先 `Get-ChildItem -Path ... -Filter *.log | ForEach-Object { Get-Content -LiteralPath $_.FullName }`。
-- `Get-CimInstance Win32_Process` 在 Python/uv 进程较多时 10 秒可能超时；排查残留进程先用 `Get-Process` 快速筛查，必须看命令行时给 shell 命令更长 timeout。
-- 查某个 PID 是否还活着时，不要把 `Get-Process -Id <pid> -ErrorAction SilentlyContinue` 的非零退出码当成异常；PID 已结束时空结果就是正常结论，后续应改用现存进程列表或 `Get-CimInstance` 再确认。
-- `git rebase --show-current-patch` 不能和 `--stat` 组合使用；查看当前冲突补丁时直接运行 `git rebase --show-current-patch`，需要文件概览再单独跑 `git status --short`。
-- 新建或本地未推送分支可能没有 upstream；执行 `git rev-parse ... '@{u}'` 前先用 `git status --short --branch` 或 `git branch -vv` 确认，上游缺失时直接 `git push -u origin HEAD`。
-- `gh pr merge --delete-branch` 可能已完成远端合并与远端分支删除，但本地同步因临时代理报 `Failed to connect to localhost port <port>` 或 `not possible to fast-forward`；遇到时先用 `gh pr view <id> --json state,mergedAt,mergeCommit` 确认 PR 状态，不要重复 merge。
-- 直接推送 `main` 若报 `! [rejected] main -> main (fetch first)`，说明远端已有本地没有的新提交；不要 force push，先 `git fetch origin` 再 `git rebase origin/main`，若 `AGENTS.md` 冲突则保留双方新增避坑条目后继续。
-- 关闭临时 worktree 前若建过 Windows junction（如 `data/`），先单独删除 junction；`Remove-Item` 有时会删除成功后仍抛 `NullReferenceException`，应再用 `Test-Path` 验证。`git worktree remove` 可能已移除登记但因目录被占用留下空目录，之后从父目录验证目录为空再单独删除。
-- 删除临时 worktree 时不能递归删除或清空关联的 `./data` 数据；若 `data/` 是 junction/symlink/reparse point，必须先读取 `LinkType/Target/Attributes`，确认只移除链接本身，禁止对目标数据目录执行 `Remove-Item -Recurse`、`git clean` 或任何清空操作。
-- PowerShell 管道给 Python 的 here-string 中不要硬编码中文文件名（如 `因子-B2.md`）或 wiki 链接名；可能被转成 `??` 并触发 `OSError: Invalid argument`。改用 `Resolve-Path` 写环境变量传根目录，中文文件名在 Python 里用 Unicode 转义或从目录枚举结果匹配。
-- Windows/PowerShell 中不要把含通配符的绝对路径直接传给 `rg`（如 `<wiki>\\标的-*.md`），尤其路径含 `【` 等字符时会报 os error 123；应让 `rg` 搜目录并用 `-g '标的-*.md'` 过滤。
-- `data fetch-kline --codes ...` 可能整体以 0 退出但仍输出 `failed>0` 并写 `data/meta/failed_stocks.txt`；关键标的小池验证前必须解析输出或读取失败清单，不能只看退出码。
-- PowerShell 数组里拼 `$HOME` 路径时不要把 `$HOME` 放在单引号中；单引号不会展开变量，会让 `rg` 等命令查找字面量 `$HOME\...` 并报路径不存在。优先用 `Join-Path $HOME ...` 或双引号。
-- 读取可选研究产物前先用 `Test-Path -LiteralPath ...` 判断是否存在；`Get-Content -ErrorAction SilentlyContinue` 在文件缺失时仍可能让命令返回非零，不能当作无害探测。
-- 解析 Codex session JSONL 时不要假设 `payload.arguments` 一定是字符串或对象；它也可能是列表/嵌套结构。先做类型归一化或递归提取 `command/workdir`，避免 `TypeError: expected string or bytes-like object, got 'list'`。
-- 周线实现文件是 `src/mytrading/market_data/weekly.py`，批量入口是 `src/mytrading/market_data/weekly_batch.py`；不要猜成 `weekly_fetch.py`。
-- PowerShell 内置变量 `$PID` 只读且大小写不敏感；遍历进程号时不要使用 `$pid` 作为循环变量，改用 `$targetPid` 等名称。
-- PowerShell 合并 `Get-Process` 结果时不要直接写 `$uv + $py`，单个 `Process` 对象没有 `op_Addition`；应先用数组包装：`@($uv) + @($py)`。
-- `git fetch`/`git push` 若报 `Failed to connect to localhost port <port>`，通常是 Git 代理配置指向了不可用本地代理；先检查 `git config --show-origin --get-regexp proxy` 和代理环境变量，再用临时 `-c http.proxy= -c https.proxy=` 清理代理重试。
-- 全市场重拉数据时不要直接让 `data sync --all --force-refresh` 跑完整周线阶段；当前周线会先逐票请求外部周线/复权源，5210 只股票可能拖到数小时。日线重建后优先用 `aggregate_daily_to_weekly` 从本地日线批量生成周线，再单独补跑指数、财报、板块。
-- `data fetch-sector` 依赖 Eastmoney push2，可能连续报 `RemoteDisconnected`；多次失败时改用同花顺备用源 `ak.stock_board_industry_name_ths` / `ak.stock_board_concept_name_ths` 写入 `data/sector/industry_list.csv` 和 `data/sector/concept_list.csv`。
-- PowerShell 中不要执行 `uv run python - <<'PY'` 这类 Bash heredoc；会被解析成重定向并报 `Missing file specification after redirection operator`，临时脚本应使用 PowerShell here-string：`@' ... '@ | uv run python -`。
-- 用 `rg` 探测可选配置项时，无匹配会返回退出码 1；若“没有匹配”是可接受结果，应在命令后显式容忍该退出码，避免把正常空结果误判成环境或命令失败。
-- PowerShell `Get-ChildItem Env:NAME1,Env:NAME2 -ErrorAction SilentlyContinue` 在变量都不存在时仍可能返回非零；探测可选代理环境变量时应先用 `Test-Path Env:NAME` 或显式容忍空结果。
-- GitHub HTTPS 直连/代理都失败但 `ssh -T git@github.com` 认证成功时，可不改远端配置，直接用 `git push git@github.com:<owner>/<repo>.git HEAD:refs/heads/<branch>` 推送当前分支。
-- 不要用 `uv run python -m mytrading.cli_main ...` 执行 CLI；`cli_main.py` 没有模块级 `__main__` 调用，会 0 退出但不执行命令。应使用 `uv run python -m mytrading ...`，或 `uv run python -c "from mytrading.cli_main import main; raise SystemExit(main())" ...`。
-- 全区间运行 `scripts/research/compare_stable_lady_stop_methods.py`（2024~2026YTD、8 个变体）可能 60 分钟仍无法生成 summary；该脚本只在全部变体结束后写总表，扩区间时先分窗口/分变体跑，或先改成每个变体结束后写 partial summary。
-- 用 `rg` 搜可选文件时不要把不存在的 `setup.cfg`、`setup.py` 等路径直接列入参数；`rg` 会因缺失路径返回非零。先用 `Test-Path` 过滤存在的路径，或只搜确定存在的文件。
-- PowerShell 用 `Get-Process -Id ... -ErrorAction SilentlyContinue` 查询已结束 PID 时仍可能返回非零；排查残留进程时把空结果当正常，或用 `Get-CimInstance`/`Where-Object` 过滤现有进程。
-- `git pull` 若报 `OpenSSL SSL_connect: SSL_ERROR_SYSCALL in connection to github.com:443`，先检查 `git config --show-origin --get-regexp proxy`；若全局代理指向不可用 `localhost:<port>`，用临时 `git -c http.proxy= -c https.proxy= pull --ff-only origin main` 重试，不要先改全局配置。
-- `scripts/research/run_strategy_window_matrix.py` 全市场主候选矩阵可能超过 60 分钟；该脚本每个策略结束会重写 summary，命令超时后先检查 `artifacts/backtest/unified_window_matrix/summary.csv` 和残留 `python/uv` 进程，必要时等待正在跑的最后一个策略结束，不要直接判定失败。
-- `validate_stable_lady_stop_signals.py` 全区间信号级验证可能在工具超时边界附近完成并写出完整 `summary.json`；遇到超时先检查目标输出目录和残留进程，若 summary/README/CSV 都齐全，可视为产物有效但命令层面超时。
-- 临时 Python 诊断全市场多策略 `precompute_signals` 时不要把多个策略和多个窗口放在同一个 stdin 片段里跑；可能长时间无输出并留下 `uv run python -` 进程。先单策略单窗口，并对 `print(..., flush=True)`。
-- PowerShell 中用 `rg ... | Select-Object -First N` 截断大量输出时，`rg` 可能因下游提前关闭管道返回非零；大搜索先收窄路径/模式，或把结果写入变量/文件后再截断，不要把已有匹配输出的非零直接当搜索失败。
-- `rg` 查找可选字段（如旧 JSON 是否含 `equity_curve`）没有匹配时会以 1 退出；这表示“未找到”而不是命令不可用，脚本化探测要显式区分 no-match 与真正错误。
-- `Get-Content -LiteralPath` 不展开 `*.py` 这类通配符；读取多个源码文件时先用 `Get-ChildItem -Filter *.py | ForEach-Object { Get-Content -LiteralPath $_.FullName }`，或直接读取 `rg` 定位出的具体文件。
-- `build_zhixing_uptrend_snapshot` 位于 `src/mytrading/factors/zhixing_lines.py`，不要猜成 `zhixing_uptrend.py`；读取因子实现前先 `rg -n "build_zhixing_uptrend_snapshot" src/mytrading/factors` 定位。
-- PowerShell 中不要把 `README*` 这类通配符作为普通路径参数直接传给 `rg`，尤其工作区路径含 `【` 等特殊字符时可能报 os error 123；先用 `rg --files -g 'README*'` 找到真实文件，或只传确定存在的目录/文件。
-- 轮询后台进程时不要把可能已退出的 PID 直接全部传给 `Get-Process -Id ...`；即使加 `-ErrorAction SilentlyContinue`，全部缺失时仍可能返回非零，应先用 `Get-CimInstance`/`Where-Object` 查现存进程或显式容忍空结果。
-- PowerShell `Start-Process` 不能用 `-RedirectStandardInput 'CONIN$'` 给 `uv run python -` 喂临时脚本；需要 stdin 脚本时用前台 here-string 管道，或先写入临时 `.py` 后再作为文件执行。
-- 纯 PowerShell 命令不要再套一层 `uv run python -`；那会把 `Start-Process` 之类的 shell 语句当成 Python 代码执行并直接 `SyntaxError`。只有真正的 Python here-string 才能管道给 `uv run python -`。
-- `uv run python -m mytrading data sync --daily` 可能因少量北交所 `920xxx` 代码 `fetch returned empty` 让 K 线任务失败；不要立刻重跑全市场，先读取 `data/failed_stocks.txt`，用单线程只补抓这些代码，并以最终失败清单和日期覆盖率判断同步是否可用。
-- PowerShell 里用 `rg` 搜含括号和引号的正则时，不要混用未验证的转义片段（如 `add_parser\(\"...`），容易被 shell/regex 双重解析成 `unclosed group`；复杂模式优先用单引号包裹完整正则，或拆成多个简单 `rg`。
-- 校验 `artifacts/selection/selection_result_*.csv` 时不要在 PowerShell here-string 的 Python 片段里硬编码中文表头（如“股票名称”）；会被转成 `????` 并触发 `KeyError`，应使用 `csv.reader` 按列索引读取或执行独立 UTF-8 脚本文件。
-- automation 提示里给出的 memory 路径可能写成 `$CODEX_HOME/...`，但当前 Windows Codex shell 不一定导出 `$env:CODEX_HOME`；拼路径前先判空，缺失时回退到实际 Codex 主目录（如 `C:\Users\Remy\.codex`），否则 `Join-Path`/`Test-Path` 会因 `null` 参数直接失败。
-- 读取 automation memory 时不要直接把可能为空的 `$env:CODEX_HOME` 拼成 `\automations\...`；先落到本地变量再 `Join-Path`，否则 `Get-Content`/`Test-Path` 会因为路径根丢失直接报 `PathNotFound`。
-- `uv run python -m mytrading data sync --daily` 在 5750+ 只股票环境下可能超过 20 分钟，工具超时后 `uv/python` 主进程仍会继续跑并最终把日线/指数补到最新交易日；超时后先检查最新日期与残留 `mytrading data sync --daily` 进程，必要时等待进程退出，不要立刻判定同步失败。
-- `uv run python -m mytrading data sync --daily` 可能先长时间刷新 kline 再进入 index，前台命令超时不代表任务失败；遇到这种情况先看 `Get-CimInstance Win32_Process` 的进程树和 `data/kline` / `data/index` 的 `LastWriteTime`，确认是否仍在后台继续写盘，再决定是否介入。
-- 当 `data/failed_stocks.txt` 只剩少量北交所 `920xxx` 代码时，`uv run python -m mytrading data fetch-kline --retry-failed-only --workers 1` 仍可能 10 分钟以上无结论并留下后台 `uv/python` 进程；超时后先比较失败清单是否变化，若主任务（如当日选股）已完成且仍是这批代码，优先终止该补抓进程并保留残余失败说明，不要无限等待。
-- 全市场同步高负载时，不要把并行 `rg`/`Get-Content` 这类源码探测命令的超时设到 10 秒；CPU 被 `sync` worker 占满时很容易误超时。此时优先串行读取，或把单条命令超时抬到 30 秒以上再判断是否真的卡住。
-- 用 `Start-Sleep` 轮询后台任务时，工具超时必须至少比 sleep 时长多留 20 秒余量；例如 `Start-Sleep 30` 再叠加 `Get-Process`/`Get-CimInstance`，在高负载下会轻易冲破 45 秒超时。
-- `Stop-Process` 清理空转 `uv/python` 进程时，即使命令层因工具超时被截断，也可能已经实际清理成功；先用独立的 `Get-Process` 复核 PID 是否还在，不要因为清理命令超时就立刻重复杀进程。
-- `uv run python -m mytrading select --date ...` 若在仅 3 个启用策略下仍明显慢于基线（例如跑超 20 分钟），先检查是否有上一次 `data sync --daily` 遗留的 multiprocessing worker；命令行常见 `spawn_main(parent_pid=...)`。应先清理这些残留进程，再判断选股是否真的性能退化。
-- 使用 `rg --files` 做大范围文件枚举时不要再接 `Select-Object -First N` 截断；下游提前关闭管道会让 `rg` 返回 1。只想预览时先用更窄目录或 `-g` 过滤，或把结果存入变量后再取前 N 条。
-- `MarketDataPaths` 的根目录属性名是 `data_root`，不是 `root`；临时脚本写汇总元数据时不要猜 `paths.root`，否则会在长耗时预计算后因 `AttributeError` 失败。
-- Windows 上 `msedge` 可能不在 PATH；验证本地 HTML 时不要只用 `Get-Command msedge` 探测，优先 `Test-Path` 检查 `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe` 等标准安装路径，或显式容忍空结果。
-- PowerShell here-string 生成 HTML/JSON 时不要在脚本里硬编码中文 JSON key 或 UI 标签；可能被写成 `?` 并造成候选字段为空。用 Unicode 转义访问中文 key，生成后检查 HTML 中是否有 `??`、`"code":"000000"` 等乱码/空值特征。
-- Python `re.sub` 的 replacement 参数若拼入 JSON/HTML 且包含 `\u`、路径反斜杠等转义，会被当成替换模板解析并报 `re.error: bad escape \u`；替换大段 JSON 时用函数式 replacement（`lambda _m: text`）或字符串切片，不要直接传拼接字符串。
-- in-app browser 自动化打开较大的本地 file HTML（例如内嵌数十万字节 JSON 的 dashboard）可能在连接或截图阶段超时；先用系统 Edge headless 生成截图校验 HTML，再视情况压缩内嵌数据或分离 JSON 后重试 in-app browser。
-- PowerShell 里用 `rg` 搜多文件多关键词时，不要在一个双引号正则里混入大量转义双引号和文件路径；容易把路径也吞进 pattern 并触发 regex parse error。优先用单引号包裹完整 pattern，或拆成多条简单 `rg`。
-- PowerShell 下不要把 `src/.../*.py` 这类 glob 当作普通路径参数传给 `rg`，尤其工作区路径含特殊字符时可能报 os error 123；应直接搜索目录并用 `-g '*.py'` 过滤，或先用 `rg --files`/`Get-ChildItem -Filter` 枚举真实文件。
-- PowerShell here-string 管道给 Python 解析 CSV/JSON 时不要硬编码中文表头键（如 `策略`、`时间段`）；可能被替换成 `??` 并触发 `KeyError`。对比旧中文报表时优先用列下标或先从 header 动态映射。
-- PowerShell 探测可选路径或环境变量时不要直接用 `Get-ChildItem -LiteralPath <maybe-missing>` 或 `Get-ChildItem Env:NAME`；路径/变量缺失会返回非零。先用 `Test-Path` 判断，或显式把缺失视为正常空结果。
-- Windows PowerShell 旧版 `Format-Hex` 不支持 `-Count` 参数；需要查看文件头字节时用不带 `-Count` 的 `Format-Hex` 再截断输出，或改用 Python 读取少量 bytes，避免参数绑定失败。
-- 并行读取多组 wiki/源码大文件时不要把 `rg` 超时设在 30 秒左右；包含大量 Markdown 和特殊字符路径时容易在工具边界超时。改用单文件/小范围搜索，并把单条命令超时提高到 90 秒以上。
-- 用 `rg` 探测可选工具配置（如 `pyproject.toml` 中是否含 ruff/line-length）时，无匹配会返回 1；若无匹配是正常结果，应显式容忍 no-match，或先用确定存在的文件内容读取后再判断。
-- 用 `git apply --cached` 手写暂存补丁时，普通 unified hunk 的行号/行数很容易因手工删上下文而变成 `corrupt patch`；复杂选择性暂存优先拆成多个小补丁，并用 `--unidiff-zero` 或 `--recount` 校验。
-- 只跑本地只读 Python 分析片段时，`uv run python -` 可能先尝试构建当前项目并联网解析 `build-system.requires`（如 `hatchling`），在网络受限环境会失败；若现有 `.venv` 已可用且不需要同步依赖，优先用 `uv run --no-sync python -`。
-- `compute_kdj` 返回的是带 `K`/`D`/`J` 列的 DataFrame，不是 `(K, D, J)` 三元组；临时分析脚本应先 `kdj = compute_kdj(df)`，再读取 `kdj["J"]` 等列。
-- 构造 big_bullish / B2 的“KDJ 无 B1 前置”反例时，不要复用包含深回调或低 J 洗盘的正例 fixture 再改最后一天；前 10 日可能已经出现 `J<=13`，导致 `prev_j_max` 断言失败。应单独构造平滑上行追高样本。
-- PowerShell 中用 `git diff ... | Select-Object -First N` 截断输出时，Git 可能因下游提前关闭管道返回非零；若只是想预览 diff，优先用 `git diff --stat`、限定具体文件，或把完整输出写入临时文件后再截断，避免把预览截断误判成 diff 命令失败。
-- `git push` 若报 `OpenSSL SSL_connect: SSL_ERROR_SYSCALL in connection to github.com:443`，先检查全局 `http.proxy`/`https.proxy` 是否指向不可用本地代理；可用 `git -c http.proxy= -c https.proxy= push ...` 临时清空代理重试。
-- PowerShell 中用 `foreach (...) { ... }` 生成对象后不要直接接管道做 `Format-Table` 等格式化；先赋值给 `$rows` 再管道，否则容易触发 `An empty pipe element is not allowed`。
-- 统计 5000+ 个行情 CSV 覆盖率时不要逐行读完整文件；优先只读表头和文件尾部少量字节抽取最后日期，否则简单诊断也可能超过 2 分钟工具超时。
-- 诊断本地行情最新日期时不要用 `csv.DictReader` 逐行扫描 `data/kline/cn-equity/day/qfq/*.csv`；5760 只股票会让临时脚本超过 2 分钟，先抽样代表票、看 `data/meta/provenance.json`，或实现只读文件尾部的专用扫描。
-- 高并发补全行情时不要让多个进程同时写同一个 `data/meta/provenance.json`；旧实现共享固定 `.tmp`/`.lock` 会触发 `PermissionError`、`Extra data` 或锁超时。大批量补数先关闭 provenance，或确认 JSON 写入使用唯一临时文件和足够长锁等待。
-- 北交所 `4/8/9` 号段用 AKShare/Sina 日线时应使用 `bj` 前缀（如 `bj920992`），不要把 `920xxx` 当上海 `sh` 前缀，否则会 `KeyError: 'date'` 或 raw empty。
-- `ak.stock_zh_a_hist_tx`/腾讯历史接口对部分退市、北交所或异常代码可能长时间卡住；不要把它放进全市场自动 fallback，除非先做单票超时隔离。
-- Windows Codex sandbox 用户执行 `git status` 可能因仓库 owner 不一致报 `detected dubious ownership`；不要把它当仓库损坏，改用单次 `git -c safe.directory=<repo> status ...`，或在有权限时再添加全局 safe.directory。
-- desktop sandbox 下 `uv run ...` 可能在进入项目代码前就因用户级 cache、`C:\tmp` cache 或 Python 子进程权限报 `failed to create directory` / `Failed to query Python interpreter` / `permission denied`；同步、选股等必须执行的命令应直接用提升权限重跑原始 `uv run ...`，不要误判为项目依赖或 CLI 失败。
-- 低权限 Windows sandbox 里 `Get-CimInstance Win32_Process` 可能 `拒绝访问`，`wmic process where processid=...` 也可能不可用；只需判断是否有 Python/uv 进程时先用 `Get-Process`，必须看命令行时再提升权限查询，不要凭一个未知 `python` 进程就清理。
-- 跑指定 pytest 节点前先用 `rg -n "class TestName|def test_name" tests/...` 确认真实节点名；凭记忆写错类名会直接 `ERROR: not found` 并让验证命令失败。
-- 从预计算模块拆出私有工具函数时，先 `rg -n "_old_function|old_import" src tests` 同步所有下游导入；例如 `bbi_short_long_precompute` 可能复用 `bbi_kdj_precompute` 的私有前缀和函数，漏改会在相关策略预计算测试中 ImportError。
-- `rg --files data` 会受 `.gitignore`/ignore 规则影响，可能漏掉真实存在的行情文件并让后续管道 `rg '300750\.csv$'` 返回 1；检查具体股票 CSV 时优先 `Test-Path -LiteralPath data\kline\...\<code>.csv` 或 `Get-ChildItem -LiteralPath` 定向确认。
-- sandbox 内 `uv run python -` 可能在创建用户级 uv cache 时失败，例如 `failed to create directory ... os error 183`；若必须执行项目代码，按需用已批准/提权的 `uv run` 重跑，不要误判为策略代码或依赖问题。
-- PowerShell 变量赋值必须带 `$`；例如应写 `$outDir = Resolve-Path ...`，漏写成 `outDir = ...` 会被当作命令执行并返回非零，导致截图/校验脚本失败。
-- Edge headless 截取本地 HTML 时可能已经生成截图文件但进程返回非零且无输出；遇到此类校验命令失败先用 `Test-Path`/`Get-Item` 检查截图是否存在和大小，再决定是否需要重跑或排查页面。
-- Windows PowerShell 环境里若同时存在 `Path` 和 `PATH`，`Start-Process` 可能报 `Item has already been added. Key in dictionary: 'Path'`；启动后台任务前先用 `[System.Environment]::SetEnvironmentVariable('PATH', $null, 'Process')` 去重，并用绝对可执行文件路径。
-- 当前 desktop sandbox 里的旧版 PowerShell/.NET 可能没有可用的 `ProcessStartInfo.ArgumentList` / `.Environment` / `.EnvironmentVariables` 属性；需要后台跑命令时优先修正环境后用 `Start-Process`，不要临时改写成不兼容的 .NET 启动器。
-- 当前 sandbox 可能没有裸 `python`/`py` 命令，且 `.venv\Scripts\python.exe` 会继续委托到受限的 uv managed Python；验证 Python 可执行性时先跑轻量 `uv run python -m mytrading --help` 或 `.venv\Scripts\python.exe --version`，失败为权限/环境问题，不是业务代码问题。
-- 低权限 sandbox 中 `C:\tmp` 也可能不可写，`UV_CACHE_DIR=C:\tmp\... uv run ...` 会在创建 cache 目录时报 `拒绝访问`；不要假设 writable_roots 一定等于 Windows ACL 可写，必要时改用仓库内临时 cache 或直接切到可执行的系统 Python。
-- 用 `C:\tools\miniforge3\python.exe` 兜底运行本仓库时，不要把 `.venv\Lib\site-packages` 直接放进 `PYTHONPATH` 前部；该 `.venv` 是 CPython 3.12，miniforge 是 3.10，会误加载 cp312 的 numpy/pandas wheel。若只需补 pure-python 包（如 `mootdx`），先导入 conda 的 numpy/pandas/scipy/akshare，再把 `.venv` site-packages 追加到 `sys.path` 尾部。
-- 在无外网/受限网络 sandbox 里跑 `data sync --daily`，Eastmoney/Sina 可能报 `ConnectionError`，mootdx/akshare 可能空返回，并把正常股票写进 `data/meta/failed_stocks.txt`；超时后先检查哨兵日期和失败清单前缀，若出现本轮新增的 `000xxx` 等假失败，应清理回原有失败集合后再结束。
-- 临时脚本构造 `MarketDataPaths` 时必须传 `Path('data')` 等 `Path` 对象，不能传裸字符串；裸字符串会在访问 `provenance_path` / `meta_dir` 时因 `str / str` 触发 `TypeError`。
-- 自动化探测里需要格式化 `foreach` 生成的对象时，不要写成 `foreach (...) { ... } | Format-Table`；即使语义上像管道，PowerShell 会把它解析成空管道元素并报 `An empty pipe element is not allowed`。先 `$rows = foreach (...) { ... }`，再单独 `$rows | Format-Table`。
-- Windows PowerShell 环境里若已有 `Path`/`PATH` 重复键，`Get-ChildItem Env:` 全量枚举也可能直接报 `An item with the same key has already been added`；不要用 Env: provider 枚举环境变量，改用 `$env:NAME` 或 `[Environment]::GetEnvironmentVariable(...)` 定点读取。
-- 低权限 sandbox 里不要对全量 `Get-Process` 结果直接 `Sort-Object StartTime`；很多系统进程读取 `StartTime` 会 `Access is denied` 并刷屏。先按进程名/PID 过滤，读取 `StartTime` 时逐个 `try/catch`。
-- `tasklist /FI "PID eq ..."` 在当前 sandbox 可能直接 `ERROR: Access denied`；排查残留进程优先用定向 `Get-Process -Id`，命令行必须确认时再用有权限的 `Get-CimInstance` 环境。
-- 用 `cmd /c start /b` 跑后台同步前必须先用短探针验证 wrapper 会写退出码文件；若真实任务只创建空日志但没有 `*.exit.txt` 且看不到新 `python/uv` 进程，立即放弃该后台方式，改用可拿到真实退出码的前台命令。
-- 当前 sandbox 中 PowerShell here-string 管道到 `uv run --no-sync python -` 可能触发 uv 用户级 cache 创建异常（`failed to create directory ... os error 183`），即使 `uv run --no-sync python -c ...` 和脚本文件执行正常；临时校验逻辑优先写成可复用脚本文件再用 `uv run --no-sync python <script.py>` 执行。
-- 不要为绕过 uv cache 问题临时 `New-Item C:\tmp\uv-cache` 或强行改 `UV_CACHE_DIR`；低权限 sandbox 里 `C:\tmp` 仍可能 `Access denied`，且改 cache 后可能出现 `Failed to query Python interpreter`。先尝试普通脚本文件执行，必要时再按已批准的 `uv run` 权限路径重跑。
-- 全市场 `scripts/research/run_big_bullish_overlay_matrix.py` 可能超过 20 分钟但仍在后台继续写 `artifacts/backtest/big_bullish_overlay_matrix/summary.*`；工具超时后先检查产物 `LastWriteTime` 和残留 `python/uv` 进程，若仍在跑就等待收尾，不要立即重跑。
-- 轮询长跑任务时不要把 `Get-Process -Name python,uv` 直接接在同一条必须成功的复合命令末尾；进程刚好结束时会无匹配并让整条命令返回 1。改成先收集到数组并显式输出“no process”，或把无进程视为正常完成。
-- PowerShell 里把普通探测命令和 `uv run --no-sync ...` 用分号放在同一条命令中时，前半段成功不代表后半段稳定；若 `uv` 因用户级 cache 报 `failed to create directory ... os error 183`，应单独重跑原始 `uv run` 命令，不要把前半段输出误当成整体成功或脚本失败。
-- 在 PowerShell 中不要把 `artifacts/backtest/big_bullish_*` 这类通配符路径直接作为 `rg` 的路径参数；当前路径包含特殊字符时可能触发 `os error 123`。应先用 `Get-ChildItem -Directory -Filter 'big_bullish_*'` 枚举真实目录，或让 `rg` 搜父目录后用 `-g` 过滤。
-- PowerShell `uv run --no-sync python -c "..."` 中不要嵌入需要反复转义的 HTML 片段（如 `<canvas id=\"...\">`）；双引号容易被截断并触发 `SyntaxError: unterminated string literal`。复杂 HTML 校验优先用简单子串（如 `canvas id=`）或写成临时脚本文件。
-- 不要用 `Select-String` 扫描内嵌大段 JSON 的单行 HTML（如 dashboard.html）；即使文件只有约 1MB，也可能在当前 sandbox 超时。校验这类 HTML 时优先用 Python 读取后做定点子串/JSON 边界检查。
-- 当前 sandbox 里临时设置 `UV_CACHE_DIR` 到仓库目录后，`uv run --no-sync python -` 仍可能在查询解释器时报 `Failed to query Python interpreter` / `拒绝访问`；若原始脚本无业务错误且命令必须执行，应直接提权重跑同一 `uv` 命令，不要继续更换 cache 路径反复试错。
-- PowerShell 把较长 JSON 字符串作为原生命令参数传给 Python 脚本时，可能剥掉双引号，导致 `json.loads` 报 `Expecting property name enclosed in double quotes`；复杂策略/权重配置优先写入 UTF-8 no-BOM JSON 文件，并让脚本通过 `--*-file` 读取。
-- 测试用 `importlib.util.spec_from_file_location` 加载 `scripts/research/` 下脚本时，命令行执行时自动存在的脚本目录不会自动进 `sys.path`；若脚本 import 同目录模块，测试前显式把 `path.parent` 插入 `sys.path`，否则会 `ModuleNotFoundError`。
-- 测试用 `importlib.util.spec_from_file_location` 加载含 `@dataclass` 且启用 postponed annotations 的脚本时，`exec_module` 前要先 `sys.modules[spec.name] = module`；否则 dataclasses 解析字符串注解时可能因模块未注册而报 `AttributeError: 'NoneType' object has no attribute '__dict__'`。
-- 在 sandbox 里用 PowerShell here-string 管道执行 `uv run --no-sync python -` 统计脚本时，`uv` 可能在进入业务代码前因用户级 cache 目录已存在/权限异常报 `failed to create directory ... os error 183`；这不是统计脚本失败，必须用同一 `uv run` 命令提权重跑并保留首次失败根因。
-- `big_bullish` recipe 的权威 JSON 当前在 `artifacts/backtest/big_bullish_combined_summary/recipes.json`；不要猜成 `artifacts/backtest/big_bullish_recipe_blend_matrix/recipes.json`，读取可选 recipe 前先 `Test-Path`。
-- 全市场逐笔交易诊断重跑 walk-forward 可能超过 60 分钟；脚本必须每个窗口写 partial CSV/summary，并优先用 `--window-labels` 或 `--stop-after-windows` 分片跑，避免超时后没有任何产物。
-- 运行 `scripts/research/run_keyk_big_bullish_feature_matrix.py` 这类矩阵脚本 smoke 时，sandbox 内 `uv run --no-sync` 仍可能在业务代码前因用户级 uv cache 报 `failed to create directory ... os error 183`；确认是 cache 问题后用同一命令提权重跑，不要改脚本逻辑。
-- 全市场临时探测 `key_k.get_signal_score` 分布会逐票重算因子，5 分钟可能无输出且留下 `uv run --no-sync python -` 子进程；优先把排序/过滤逻辑集成进矩阵脚本并复用一次性 ranked index，或先按窗口/样本分片写 partial。
-- 当前环境不一定安装裸 `openspec` CLI；若 `openspec validate --all --strict` 报 “not recognized”，不要把 OpenSpec 校验说成已通过，先手工检查 proposal/tasks/spec 结构，必要时再查找项目内替代入口或安装方式。
-- 不要从仓库根目录用无过滤的 `Get-ChildItem -Recurse` 做大范围探测；可能扫到 `.pytest_cache` 等权限/锁定目录并失败。优先用 `rg --files`，或把 `Get-ChildItem` 限定到明确子目录并处理缺失/权限异常。
-- `scripts/research/run_keyk_exit_matrix.py` 全市场 12 变体 × 71 rolling 窗口可能超过 45 分钟；该脚本每个窗口写 partial CSV/JSON，工具超时后先检查 `summary.csv` 行数和残留 `python/uv` 进程，继续等待原进程收尾，不要立即重跑。
-- PowerShell 直接 `[double]` 转换 CSV 中的 `inf` 会报 `Input string was not in a correct format`；聚合 `profit_factor` 等字段时先过滤 `inf`/空值或用 Python/pandas 处理，避免把正常无亏损窗口误判为数据坏。
-- 计算 key_k 信号评分分布需要全市场构建 `zhixing_b2_key_k` 预计算索引，临时 `uv run --no-sync python -` 片段可能跑 10 分钟以上；若只是为了选阈值，应把 `scores.csv` 写到 `artifacts/research/keyk_signal_score_distribution/` 复用，不要反复重算。
-- `scripts/research/run_keyk_entry_quality_matrix.py` 全市场 5 个 score 阈值 × 71 rolling 窗口可能超过 45 分钟；该脚本会每个窗口写 partial，超时后检查 `summary.csv` 是否接近 355 行和是否还有原 `python/uv` 进程，继续等待原进程收尾。
-- `scripts/research/run_keyk_entry_confirmation_matrix.py` 全市场 5 个入场确认变体 × 71 rolling 窗口也可能超过 45 分钟；该脚本每窗口写 partial，超时后检查 `summary.csv` 是否接近 355 行和残留 `python/uv` 进程，优先等待原进程完成。
-- 本地日线 K 线目录是 `data/kline/cn-equity/day/<adjust>/<code>.csv`，不是旧式 `data/kline/<adjust>/<code>.csv`；临时统计脚本优先使用 `MarketDataPaths.kline_day_path(...)` 或先 `Test-Path` 确认真实目录，避免路径不存在的误判。
-- 测试百分比阈值触发逻辑（如 20% trailing activation）时，不要把价格样本刚好设在阈值边界（如 `12 / 10 - 1 == 0.20`）；二进制浮点可能让条件不触发。用明显越过阈值的样本，或在业务代码中显式引入容差。
-- 运行短耗时研究脚本（如 `scripts/research/blend_keyk_reclaim2_filtered_tail.py`）时，sandbox 下 `uv run --no-sync` 仍可能在进入脚本前报用户级 uv cache `os error 183`；这不是脚本逻辑失败，按同一命令提权重跑即可。
-- 测试收益/回撤/PF 等浮点聚合结果时不要用精确相等断言；即使输入是简单小数，聚合后的差值也可能出现 `0.004999999999999999` 这类尾差。用 `abs(actual - expected) < tolerance` 或 `pytest.approx`。
-- Codex sandbox 用户与仓库所有者不一致时，裸 `git status` 可能报 `detected dubious ownership`；不要改全局配置，优先用 `git -c safe.directory=<workspace> status --short` 做本轮探测。
-- 读取研究产物时不要假设目录里一定有 `summary.csv`；先 `Get-ChildItem` 看真实文件名，再读取 `actual_entry_forward_stats.csv`、`scope_summary.csv` 等权威表，避免把文件名猜错当成统计失败。
-- pandas `itertuples()` 会把 `return` 等 Python 关键字列重命名成 `_5` 这类位置字段；临时诊断交易收益时优先用 `iterrows()`/`to_dict("records")`，或先把列重命名，避免 `KeyError: 'return'`。
-- PowerShell 新建包装脚本或日志文件时，不要对尚未创建的目标文件先执行 `Resolve-Path`；先 `Resolve-Path` 父目录，再用 `Join-Path` 拼目标文件路径，否则会因路径不存在导致 `WriteAllText` 空路径和 `Start-Process -ArgumentList` 空参数失败。
-- `artifacts/research/latest_keyk_big_bullish_forward_gain_stats/` 的明细文件名是 `event_gain_detail.csv`、汇总是 `event_stats.csv`，不是 `actual_entry_forward_detail.csv` / `actual_entry_forward_stats.csv`；读取该目录前先 `Get-ChildItem` 确认真实文件，避免把文件名猜错当成产物缺失。
-- 用 PowerShell here-string 管道跑一次性收益统计脚本时，若 `uv run --no-sync python -` 在业务代码前报用户级 cache `os error 183`，不要改统计口径或数据路径；按同一命令提权重跑，确认产物生成后再解读结果。
-- 运行 `scripts/research/blend_keyk_tail_regime_filter_matrix.py` 这类短耗时矩阵脚本时，sandbox 内 `uv run --no-sync` 也可能在业务代码前因用户级 uv cache `os error 183` 失败；这不是矩阵逻辑问题，直接用同一命令提权重跑并检查 `artifacts/backtest/keyk_tail_regime_filter_matrix/` 产物。
-- 测试多权益曲线线性组合时不要手算后直接写死断言；先按公式逐项核对，例如 `base*(1-tail-boost)+tail*tail+boost*boost`，避免把正确实现误判为失败。
-- 使用 `feature_matrix._write_csv` 写矩阵结果时，第一行决定 `csv.DictWriter` 的字段集合；base 行和候选行必须带同一批 key（如 `boost_weight`、`boost_trades`），否则后续行会报 `ValueError: dict contains fields not in fieldnames`。
-- 运行 `scripts/research/blend_keyk_tail_regime_boost_matrix.py` 时，sandbox 内 `uv run --no-sync` 同样可能在业务代码前触发 uv cache `os error 183`；确认不是代码错误后用同一命令提权重跑，并检查 `reference_comparison.csv` 与 `recommendation.md` 是否更新。
-- 读取新研究产物时不要把 `Get-ChildItem` 列目录和 `Get-Content` 猜测文件名放进同一个并行批次；先串行确认真实文件名，再读取，否则会把正常的“文件名不匹配”制造成路径失败。
-- PowerShell here-string 管道给 Python 生成 Markdown/HTML 时不要硬编码中文说明文本；可能被写成 `????`。中文文案优先用已有 UTF-8 文件、Unicode 转义、或生成后立即 `Select-String '??'` 检查并用 `apply_patch` 修正。
-- `artifacts/backtest/keyk_tail_score_exit_matrix/` 只包含窗口级 `summary.csv`、`scope_summary.csv` 和 `worst_windows.csv`，没有 `year_summary.csv`；年度/start-year 视图读取 `artifacts/backtest/keyk_tail_score_candidate_robustness/year_summary.csv`，或先用 `Get-ChildItem` 确认目录真实文件。
-- 运行 `scripts/research/blend_keyk_tail_score_bin_exit_matrix.py` 时，sandbox 内 `uv run --no-sync` 可能在进入脚本前触发用户级 uv cache `os error 183`；确认是 cache 问题后用同一命令提权重跑，不要修改矩阵逻辑或数据路径。
-- 读取 `artifacts/research/keyk_tail_score_latest_return_metrics` 等可选研究目录前先 `Test-Path`，不要直接 `Get-ChildItem`；该目录可能不存在，真实复核产物可能在 `artifacts/research/latest_profit_metrics_recheck/`。
-- `artifacts/backtest/keyk_tail_score_bin_exit_matrix/` 是窗口级组合回测目录，没有事件级 `trades.csv`；需要 30/60/120 天前向最大涨幅时读取 `artifacts/research/keyk_reclaim2_actual_forward_gain_stats/actual_entry_forward_detail.csv`。
-- 运行 `scripts/research/analyze_keyk_tail_score_candidate_robustness.py` 补 score-bin robustness 时，sandbox 内 `uv run --no-sync` 也可能在业务脚本前触发用户级 uv cache `os error 183`；确认不是脚本输出后用同一命令提权重跑。
-- 测试 scorebin/regime boost 权益混合时，期望值按 `base*(1-tail_weight-boost_weight)+tail*tail_weight+boost*boost_weight` 逐项计算；不要凭直觉写死数值，否则会把正确实现误判为失败。
-- 运行 `scripts/research/analyze_keyk_tail_score_candidate_robustness.py` 给 `keyk_tail_scorebin_regime_boost_matrix` 补 robustness 时，sandbox 内仍可能在业务脚本前触发 uv cache `os error 183`；用同一命令提权重跑并保留首次失败根因。
-- 运行 `scripts/research/blend_keyk_tail_scorebin_regime_boost_matrix.py` 做 scorebin/regime boost 探针（包括 `--boost-exit-overrides`）时，sandbox 内 `uv run --no-sync` 可能在业务代码前触发用户级 uv cache `os error 183`；确认是 cache 问题后用同一命令提权重跑，不要改矩阵参数或脚本逻辑。
-- `artifacts/backtest/keyk_entry_confirmation_matrix_2020_2026_selected/` 当前没有 `scope_summary.csv`；分析 entry confirmation 变体时读取 `summary.csv` 并按窗口自行聚合，或先 `Get-ChildItem` 确认真实文件，避免把缺失文件误判为产物损坏。
-- 复用 `scripts/research/run_keyk_big_bullish_feature_matrix.py::_aggregate` 聚合临时窗口行时，行字典必须包含 `variant`、`total_return`、`max_drawdown`、`sharpe_ratio`、`total_trades`；缺 `sharpe_ratio` 会在聚合时 `KeyError`，不要把它误判为行情数据问题。
-- 运行 `scripts/research/run_keyk_entry_confirmation_matrix.py --months 12 --confirm-variants reclaim2` 生成长窗口 base curves 可能超过 15 分钟；该脚本每个窗口写 partial，工具超时后先检查 `summary.csv` 行数和残留 `python/uv` 进程，等待原进程完成，不要立即重跑。
-- 轮询长跑任务结束时，`Get-Process -Name python,uv -ErrorAction SilentlyContinue` 在无匹配进程时仍可能让整条命令返回非零；若前面的产物行数已完整，这表示任务已退出，不是回测失败。
-- 生成敏感性 README 时不要假设一定存在 `offensive_plateau` 行；长窗口或更严 gate 可能只有 `diagnostic_high_return` / `needs_robustness`，报告应明确写“没有候选通过完整 gate”，而不是 `iloc[0]` 崩溃。
-- 读取本轮长窗口 base 产物时目录名是 `artifacts/backtest/keyk_entry_confirmation_matrix_2020_2026_reclaim2_12m`，不要漏写 `keyk_` 前缀成 `key_entry_confirmation...`；读取前用 `Test-Path` 或 `Get-ChildItem artifacts/backtest -Filter 'keyk_entry_confirmation*12m'` 确认。
-- 计算 30/60/120D 前向最大涨幅时，`valid_<horizon>d` 应要求完整未来交易日窗口（`len(future) >= horizon`）；不要把只有少量后续 K 线的临近数据截止日样本计入长 horizon，否则会高估/混入口径。
-- 测试最大涨幅时公式是 `future_high / buy_price - 1`，不是 `future_high / buy_price`；例如买价 10、未来最高 40，对应涨幅是 `3.0`（300%），不要把价格倍数 `4.0` 写成收益率期望。
-- 用 PowerShell here-string 管道生成一次性审计产物（如 exit_rule_audit）时，`uv run --no-sync python -` 仍可能在业务代码前因用户级 cache `os error 183` 失败；确认报错来自 uv cache 后用同一命令提权重跑，不要改审计脚本或 CSV 口径。
-- 测试窗口 PF/收益等浮点 delta 时不要用精确相等断言；Python 浮点如 `3.4 - 3.0` 会得到 `0.3999999999999999`，应使用容差比较或 `pytest.approx`。
-- 行情 DataFrame 若已用交易日期作为 index，`hit.index[0]` 是 `datetime.date` 而不是整数行号；计算持有天数或切片位置时用 `np.flatnonzero(df["date"].to_numpy() == day)` / 既有 `_date_index`，不要直接 `int(hit.index[0])`。
-- 运行 `scripts/research/analyze_keyk_tail_score_candidate_robustness.py` 给 follow-through add-on 矩阵补 robustness 时，sandbox 内 `uv run --no-sync` 可能在业务代码前触发用户级 cache `os error 183`；确认根因后用同一命令提权重跑，不要改 summary/variant 参数。
-- 当前 Windows sandbox 里 `uv run ...` 可能在 `.ps1` wrapper、后台进程或 PowerShell 重定向中报用户级 cache `os error 183` / interpreter `os error 5`，但同一命令在当前 PowerShell 前台直跑成功；例行 `data sync --daily` / `select` 优先前台直跑并从 stdout 读取结果，不要先把它封装成重定向日志后台任务。
-- Windows sandbox 用户裸跑 `git status --short` 可能因仓库 owner 不一致触发 `detected dubious ownership`；仓库状态探测用 `git -c safe.directory=<当前工作区绝对路径> status --short`，不要先改全局 Git 配置。
-- 运行 `scripts/research/blend_keyk_tail_addon_boost_matrix.py` 或其后续 `analyze_keyk_tail_score_candidate_robustness.py` 时，sandbox 内 `uv run --no-sync` 可能在业务代码前报用户级 cache `os error 183`；确认 stdout 只有 uv cache 错误后，用同一命令提权重跑，不要修改矩阵脚本或候选参数。
-- 复算 latest addboost 收益统计或 base-cash robustness 时，sandbox 内 `uv run --no-sync python -` / `uv run --no-sync python scripts/research/analyze_keyk_tail_score_candidate_robustness.py` 可能在业务代码前报 uv cache `failed to create directory ... os error 183`；这不是统计口径或候选参数错误，保留首次失败根因后用同一命令提权重重跑。
-- 用 PowerShell here-string 管道到 `uv run --no-sync python -` 读取/校验研究 JSON（例如 profile 参数）时，同样可能在业务代码前触发 uv cache `os error 183`；不要把它当成 JSON 文件损坏，按同一命令提权重重跑并确认 stdout。
-- 测试 cash/base/tail/addon/boost 权重这类小数和时不要用精确相等断言；例如 `1 - 0.55 - 0.10 - 0.08 - 0.05` 可能得到 `0.21999999999999997`，应使用容差比较。
-- 读取 forward-gain 明细做 exit payoff/capture 诊断时，临近数据截止日样本可能没有完整 120D 窗口并留下空 `max_gain_120d` / `days_to_max_120d`；脚本应跳过这些行，不能直接 `float("")`。
-- 不同 forward-gain 研究目录的明细/统计文件名不统一，可能是 `event_gain_detail.csv` / `event_stats.csv`，也可能是 `actual_entry_forward_detail.csv` / `actual_entry_forward_stats.csv`；读取前先 `Get-ChildItem -File` 确认真实文件名，不要按通用文件名硬读。
-- 探测可选源码或测试文件时不要直接 `Get-Content -LiteralPath <maybe-missing> -ErrorAction SilentlyContinue`；文件不存在仍可能让命令返回非零。先用 `Test-Path -LiteralPath` 判断，或用 `Get-ChildItem -Filter` 定位真实文件。
-- forward-gain 研究目录不一定有 `README.md`，例如 `artifacts/research/keyk_latest_addboost_forward_gain_stats/` 可能只保留 CSV/JSON 或目录名已被新产物替代；读取前先 `Get-ChildItem -File` 看真实文件，不要直接 `Get-Content <dir>\README.md`。
-- `max_gain_percentiles.csv` 的最大值列名是 `max`，不是 `p100`；临时聚合分位表前先读 header，避免因猜列名在已输出核心统计后 `KeyError: 'p100'`。
-- `artifacts/backtest/keyk_tail_candidate_scoreboard/` 的主表文件名是 `candidate_scoreboard.csv`，不是 `scoreboard.csv`；读取候选榜前先 `Get-ChildItem -File` 或使用脚本默认参数。
-- `analyze_keyk_tail_score_candidate_robustness.py` 输出的 `year_summary.csv` / `leave_one_year_out.csv` 聚合交易数字段名是 `trades`，不是原始窗口表里的 `total_trades`；临时汇总前先读 header，避免 `KeyError: "['total_trades'] not in index"`。
-- 用 PowerShell `Invoke-WebRequest -Method Head` 探测深交所/巨潮公告 PDF 时可能因响应头对象异常报 `Object reference not set to an instance of an object`；不要据此判断链接失效，改用 `GET` 并检查 `StatusCode`、`RawContentLength`、`Content-Type` 或 PDF 魔数。
-- PowerShell here-string 里的临时 Python 统计脚本不要保留半成品 f-string 或占位代码；先用最小语法检查/目视检查再跑长统计，避免 `SyntaxError: f-string: expecting '}'` 被误判为数据或研究脚本问题。
-- `artifacts/backtest/keyk_tail_candidate_profiles/` 由 `export_keyk_tail_candidate_profiles.py` 生成，当前只有 `candidate_profiles.json` 和 `README.md`，没有 `summary.json`；校验 profile 导出时读取这两个真实文件，避免把缺失 summary 误判为导出失败。
-- 复算 qboost/quality-boost 前向收益统计时，PowerShell here-string 管道到 `uv run --no-sync python -` 仍可能在业务代码前报用户级 uv cache `failed to create directory ... os error 183`；这是 uv cache 竞争/权限问题，不是收益统计脚本失败，直接用同一命令提权重跑并检查 `artifacts/research/latest_profit_metrics_qboost_q2_recheck/` 等目标产物。
-- 复算最新收益统计时，裸 `git status` 可能先因 sandbox 用户 owner 不一致报 `detected dubious ownership`，随后 `uv run --no-sync python -` 也可能因用户级 uv cache `os error 183` 在进入业务代码前失败；前者用 `git -c safe.directory=<workspace> status --short` 探测，后者保留根因后用同一命令提权重重跑，不要误改统计口径或策略代码。
-- 全市场日线覆盖率探测不要一次性逐行读取 `qfq`/`hfq`/`none` 三套全目录 CSV；5,000+ 只股票会轻易超过 120 秒。先用文件名集合确认覆盖，再只对目标 adjust 或样例代码读 `TotalCount`/`Tail`。
-- 临时 Python 探测集合差集时不要使用 `a,b` 这类易和集合变量混淆的循环名；优先写成 `left/right`、`left_codes/right_codes`，否则容易把集合减字符串并触发 `TypeError`。
-- 全市场量价扫描不要在每只股票上直接用 `pandas rolling().rank(pct=True)` 后立刻生成全量 dashboard；可能超过 15 分钟并留下 `uv run python -` 残留。先写出中间 CSV/JSON，必要时用 rolling quantile 或对候选信号再算历史分位，筛到可展示规模后再生成 dashboard。
-- 大型 trade dashboard 会把 JSON 内嵌成少数超长行，`Select-String` 在 100MB+ HTML 上可能超时；校验样例是否入选时优先查 `report_*.json` / `signals_*.csv`，不要直接扫整份 HTML。
-- 比较 `hfq` / `none` / `qfq` 多数据源截止日时，先用 `standardize_kline_df` 把 `date` 统一成 `datetime.date`；不要拿原始 CSV 字符串日期和标准化日期对象直接比较，否则会让全市场脚本把所有代码误判为异常并在空结果汇总时报 `KeyError: 'date'`。
-- `hfq` 文件存在不代表日期完整；本地可能出现 `hfq` 和 `none` 都停在旧日期、但 `qfq` 已更新到最新交易日的情况。做 hfq 前向窗口或 dashboard 前先比较三者最大日期；若 `none` 更新则用 `none + adjustment_factors/xdxr` 补算，若 `none` 也旧但 `qfq` 更新且重叠日无新除权，则用最后重叠日 `hfq/qfq` 比例延伸临时 hfq，并把派生数据写到 `artifacts/` overlay，禁止回写 `data/`。
-- 拆分后的 dashboard 分片虽然只有数 MB，但仍可能把 JSON 放在超长单行里；不要用 `Select-String` 直接扫 `dashboard_part_*.html` 查样例或脚本片段，仍可能超时。优先查 `report_part_*.json`、`signals_extreme.csv`、索引页或文件大小。
-- sync automation 开局探测工作树时也不要裸跑 `git status --short --branch`；Windows sandbox 用户可能触发 `detected dubious ownership`，应直接用 `git -c safe.directory=<workspace> status --short --branch`。
-- PowerShell `Select-Object` 没有 `-Join` 参数；需要取前几项后拼接时先包成数组再用 `-join`，例如 `(($lines | Select-Object -First 5) -join ',')`。
-- sync automation 中如果 `uv run` 因用户级 cache `os error 183`、本地 cache 下 interpreter `os error 5`、`.venv\Scripts\python.exe` 权限拒绝而无法启动，miniforge 兜底也可能跑满超时并把 `data/meta/failed_stocks.txt` 污染进正常 A 股代码；超时后先复核行情哨兵和残留进程，再把失败清单清回旧的 `920xxx` 剩余代码，不要直接执行当日选股。
-- `data fetch-kline --codes ...` 单票诊断即使 `ok=0 failed=1` 也可能以 0 退出；判断当日数据是否可用必须解析 stdout 或复核目标 CSV 最新日期，不能只看退出码。
-- 当前 sandbox 下 `C:\tmp` 也可能不可写；不要假设 writable_roots 声明等同于 PowerShell 用户实际可创建目录，`UV_CACHE_DIR` 优先使用已验证可写的 automation/workspace 子目录并先 `New-Item` 探测。
-- sync automation 收尾排查进程时，低权限 Windows sandbox 可能同时让裸 `git status` 报 `detected dubious ownership`、`Get-CimInstance Win32_Process` 报 `拒绝访问`、`tasklist /V` 报 `Access denied`；状态检查用 `git -c safe.directory=<workspace> ...`，进程仅用 `Get-Process -Id` 做存活/CPU 复核，无法确认命令行时不要误杀未知 `uv/python`。
-- sync automation 开局不要把裸 `git status --short --branch` 放进并行探测；sandbox 用户所有权不一致会直接触发 `detected dubious ownership`。统一先构造 `git -c safe.directory=<workspace> status --short --branch`，再和其他只读探测并行。
-- 在 Claude Code Bash 工具里等待长任务时，`sleep 180` / `sleep 300` 会被工具默认 120s 超时以 SIGTERM(exit 143) 杀掉；轮询长任务进度要么显式传 `timeout`（≤600000ms），要么把 `data sync` / `select` 用 `run_in_background` 启动再用 `TaskOutput` 阻塞等待完成，不要用裸长 `sleep`。
-- `uv run python -m mytrading data sync --daily` 把 stdout 重定向到日志文件时是块缓冲，进程结束前 `wc -l` 可能一直是 0；判断同步进度看行情哨兵 CSV 最新日期的推进，而不是日志行数。
-- sync automation 并行开局探测也不要裸跑 `git status --short --branch`；低权限 sandbox 用户和仓库 owner 不一致会触发 `detected dubious ownership`，统一使用 `git -c safe.directory=<workspace> status --short --branch`。
-- automation memory 位于 `$CODEX_HOME/automations/<id>/memory.md` 时可能不在当前 writable roots 内；普通 PowerShell 写入可报 `Access to the path ... is denied` 但脚本仍继续输出后续文本，必须检查错误输出，必要时请求授权写入后再确认 memory 已更新。
-- PowerShell 里通过 `uv run pytest` 传测试文件 glob（如 `tests/test_keyk_*.py`）可能不会展开，pytest 会收到字面路径并报 `file or directory not found`；先用 `Get-ChildItem -Filter` 枚举真实文件，再把路径数组传给 pytest。
-- 选择性暂存共享文件 hunk 时，手写 `git apply --cached` 容易因前序 hunk 偏移报 `patch does not apply`，PowerShell 管道喂 `git add -p` 也可能因提示输入错位导致暂存错 hunk；暂存后必须用 `git diff --cached -- <file>` 复核，复杂交织改动优先调整提交边界。
-- `uv run python -m mytrading data sync --daily` 可能因少量 K 线票写 `data/meta/provenance.lock` 权限冲突而以 1 退出，即使指数和主行情哨兵已推进到当日；遇到这种情况先读取 `data/failed_stocks.txt` / `data/meta/failed_stocks.txt` 并复核哨兵日期，若剩余失败仅是少量 `920xxx`，可单线程补抓或继续选股，不要误判全量同步失败。
-- `data fetch-kline --retry-failed-only --workers 1` 只剩少量 `920xxx` 时仍可能长时间无输出；运行前设置明确等待上限，若主行情哨兵已到当日且失败仅限 `920xxx`，不要无限等待补抓阻塞选股。当前 exec 后端可能不支持 Ctrl-C 中断会话，需要用 `Get-Process` 按启动时间定位本轮 `uv/python`，只 `Stop-Process` 精确 PID。
-- 私有 GitHub 仓库的 HTTPS `git fetch origin` 在非交互终端可能因凭据提示脚本需要 `/dev/tty` 而失败，报 `fatal: could not read Username`；即使 `gh auth status` 正常，也优先用显式 helper 重试：`git -c credential.helper='!gh auth git-credential' fetch origin`，或先执行 `gh auth setup-git`。
-- PowerShell 里 `gh api --jq` 内联拼接表达式（如 `.sha + " " + .commit.message`）可能被参数解析拆错并报 `accepts 1 arg(s), received 2`；关键校验优先用简单 `--jq .field` 分步取值，复杂格式改用 `--template` 或脚本处理。
-- 测试 0AMV 活跃市值多空区间时，单根 K 线没有上一日收盘价，状态机会正确输出 `unknown` 且 `change=n/a`；需要断言多/空区间时必须先准备至少一根历史缓存行，再追加最新行触发 `>4%` 或 `<-2.3%` 阈值。
-- 在 PowerShell here-string 里给 Python 传含 `【investment】` 等特殊字符的绝对路径时，路径可能被替换成 `?investment` 并触发 `OSError: Invalid argument`；应先用 `Resolve-Path -LiteralPath ...` 写入环境变量，再在 Python 里读取该环境变量。
-- 当前 shell 是 Windows PowerShell 时不要用 Bash 风格 `&&` 串联 `git add && git commit`；旧版 PowerShell 会报 `The token '&&' is not a valid statement separator`，应分两条命令执行或使用 PowerShell 支持的分隔方式。
-- sync automation 开局用 `rg` 查入口时，不要把 `README*` 这类 glob 作为普通路径参数和目录一起传入；Windows/PowerShell 会把它当非法路径并报 `os error 123`。先用 `rg --files -g 'README*'` 枚举真实文件，或只把确定存在的文件/目录传给 `rg`。
-- `close_decision` 下的候选/动作/组合契约文件不要凭通用名称猜成 `models.py`；当前真实契约分散在 `candidate_contract.py`、`decision_bundle.py`、`model_portfolio.py` 等文件，读取前先用 `rg --files src/mytrading/close_decision` 定位。
-- PowerShell here-string 管道给 `git apply --cached` 时中文补丁内容可能被替换成 `?`，导致 `patch does not apply`；涉及中文行的选择性暂存不要用 here-string 喂补丁，优先临时整理工作区后 `git add`，再恢复不属于本次提交的行并复核 cached diff。
-- 策略 `_passes_filters` / `select_single` 的返回值不要暴露 `numpy.bool_`；用 pandas/numpy 条件组合后返回前显式 `bool(...)`，否则测试里 `is True` / `is False` 身份断言会失败。
-- PowerShell 停止长跑 `uv run python -` 后复核 PID 时，不要直接把可能已全部退出的 PID 传给 `Get-Process -Id ...` 并依赖退出码；先包成数组并显式输出 `stopped`，或把空结果视为正常，避免清理成功后复核命令以 1 退出。
-- 临时 Python 诊断脚本实例化 `MarketDataPaths` 时必须显式传 `default_data_root()` 或目标 `Path`；不要写裸 `MarketDataPaths()`，否则会报缺少 `data_root`。全市场漏斗诊断也不要逐票调用策略慢路径 `_build_factor` 多次，优先一次性计算 BBI/KDJ/RSV/DIF 数组后统计各阶段，避免长时间无输出。
-- sync automation 开局用 `rg` 跨目录查入口时，不要把 `README*` 作为普通路径参数混在目录和文件列表里；Windows/PowerShell 会把工作区特殊字符路径下的字面 glob 判成非法路径并报 `os error 123`。先 `rg --files -g 'README*'` 枚举真实文件，或只传确定存在的路径。
-- PowerShell 双引号 here-string 会把 Markdown 反引号序列当作转义字符（如 `a`/`b`/`0` 变成控制字符），写 automation memory 或中文摘要时不要在双引号 here-string 里直接放反引号命令；改用单引号 here-string 加占位符替换，或去掉 Markdown 反引号后再写入。
-- `uv run python -m mytrading data sync --daily` 可能因并行 K 线任务写 `data/meta/failed_stocks.lock` 或 `data/meta/provenance.lock` 权限竞争而以 1 退出；先看 `Sync Report`、`data/failed_stocks.txt` 和哨兵 CSV 最新日期，若主行情/指数已到当日且剩余失败仅为少量 `920xxx`，不要重跑全市场，必要时再单线程限时补抓。
-- sync automation 开局做代码入口探测时，若需要同时搜源码、文档和 README，不要把 `README*` 这种 glob 直接作为 `rg` 路径参数；本轮在 Windows/PowerShell 下再次报 `rg: README*: ... os error 123`。应先用 `rg --files -g 'README*'` 枚举真实 README 文件，或只传确定存在的目录/文件。
-- 0AMV 活跃市值 metadata 文件名是 `data/active_market_value/0amv_daily.metadata.json`，状态文件是 `0amv_regime_state.json`；不要猜成 `metadata.json`，否则 `Get-Content` 会报路径不存在并打断诊断。
-- TDD 调试时 `uv run pytest ...` 的红测会以 1 退出，这是预期失败而非环境失败；继续前要确认失败断言命中目标 bug，修复后必须复跑同一测试到绿。
-- sync automation 非交易日轻量核对也要避免把 `README*` 这类 glob 直接作为 `rg` 路径参数，并且不要把 `foreach (...) { ... }` 语句块直接接管道；本轮分别触发 Windows 路径 `os error 123` 和 `An empty pipe element is not allowed`，应先枚举真实文件、或先把 foreach 结果收集到数组再管道输出。
-- sync automation 交易日同步中的只读进度检查也不要把 `foreach (...) { ... }` 语句块直接接管道；PowerShell 会报 `An empty pipe element is not allowed`。收尾探测残留进程时，`Get-Process -Name uv,python -ErrorAction SilentlyContinue` 在无匹配进程时可返回非零，脚本应显式把空结果视为正常。
-- PowerShell here-string 管道给 Python 做选股诊断时不要硬编码中文 CSV 列名（如 `股票代码`）；当前环境可能把列名替换成 `????` 并触发 `KeyError`。读取 `selection_result_*.csv` 时优先用 `csv.reader` 按列下标取代码，或写入独立 UTF-8 脚本文件。
-- `gh pr merge --delete-branch` 可能已完成远端合并，但随后因会话期间新出现的本地未提交改动（例如并发追加 `AGENTS.md`）无法切换分支并以 1 退出；遇到时先用 `gh pr view <id> --json state,mergedAt,mergeCommit` 确认远端状态，保留并单独提交新改动后再切回 `main`，不要重复 merge 或覆盖文件。
-- 启动全市场长跑研究前先用 `Get-CimInstance Win32_Process` 检查是否已有相同脚本进程，避免重复任务竞争写同一输出目录；中断 `uv run python ...` 的前台会话后，`uv/python` 子进程可能继续存活，必须按本次进程树 PID 单独复核并只清理自己启动的残留进程。
-- `research_signal_mode` 若仍用小额初始资金和常规单票仓位，会因忽略现金约束产生负净值，进而让年化收益变成复数并导致 JSON 序列化失败；全信号研究应使用足够大的虚拟资本与小仓位，并在写报告前拒绝或规范化非实数指标。
-- 用 `rg` 定位实现文件后不要在同一命令里继续读取猜测路径；先消费 `rg` 返回的真实文件名再 `Get-Content -LiteralPath`，避免实际实现位于 `yellow_profit_rules.py` 却误读不存在的 `release_profit.py`。
-- 研究报告新增必需的 `run_metadata` 字段时，必须同时更新 runner 的 `_run_metadata` 和报告测试夹具；只改 README 渲染契约会在测试中触发 `KeyError`。
-- `TickStopLoss` 位于 `src/mytrading/stoploss/conditions.py`；不要猜成不存在的 `src/mytrading/stoploss/tick.py`，读取止损实现前先用 `rg -n "class TickStopLoss" src/mytrading/stoploss` 定位。
-- 0AMV active market gate 的现有测试位于 `tests/test_active_market_red_layer_gate.py`；不要猜成不存在的 `tests/test_active_market_regime.py`，新增阈值行为前先用 `rg --files tests -g '*active_market*'` 定位测试文件。
-- 密集信号研究若使用 `research_signal_mode` 和 20% 单信号名义仓位，可能产生负净值与复数年化收益；退出初筛应降低名义仓位并保证至少一手可成交，使用零无风险利率计算研究 Sharpe，最终候选再按正式资金与容量约束复测。
-- PowerShell 合并多条外部命令的多行输出时，不要写 `@((git ...), (git ...))` 后直接过滤；嵌套结果可能被转成空格拼接的单个路径。应先初始化数组，再分别用 `$items += @(git ...)` 收集并 `Sort-Object -Unique`，否则 `py_compile` 和行数检查会误把整组文件名当成一个文件。
-- PowerShell 双引号插值中变量名后紧跟冒号时，不要写 `"$file:$value"`；解析器会把冒号视为变量作用域语法并报非法变量引用。改用 `"${file}:$value"` 或 `-f` 格式化。
-- 修改研究 profile/window 常量前先读取精确声明；这些常量可能是带空行的 tuple 而不是预想的 list，直接按猜测上下文 `apply_patch` 会 verification failed。应先用 `Get-Content`/`Select-String -SimpleMatch` 定位真实片段，再做小补丁。
-- PowerShell `Select-String` 的 `-Pattern` 默认按正则解析；搜索含未闭合括号的字面代码片段（如 `parser.add_argument("--stage"`）会报 regex parse error。字面检索必须加 `-SimpleMatch`，或完整转义括号。
-- 复用 `trade_dashboard.build_trade_cases` 后不要再用重新格式化的 `buy_price` 关联原始交易 metadata；`_num` 舍入后的浮点在 4 位小数边界可能从 `22.8455` 变成 `22.8454` 并触发 `KeyError`。metadata 关联应保留原始分组键，或使用同一持仓周期内稳定的 `code + buy_date`。
-- Windows PowerShell 5.1 的 `Split-Path` 不支持 `-LeafBase`；需要无扩展名文件名时使用 `[IO.Path]::GetFileNameWithoutExtension($path)`，避免 `ParameterBindingException`。
-- PowerShell 里只读哨兵检查也不要把 `foreach (...) { ... }` 语句块直接接管道；解析器会报 `An empty pipe element is not allowed`，应先把结果赋给 `$rows` 再执行 `$rows | Format-Table`。
-- 研究/回测案例的 HTML 可视化默认复用 `src/mytrading/backtest/first_yellow_pullback_dashboard_template.html` 的单页复盘样式：顶部筛选与统计、单个选中案例主图、全案例索引、响应式窄屏布局，并在图表和时间线中明确标记每个关键动作；只有用户明确指定其他样式时才偏离。
-- 构造 pandas 行情测试夹具时，`white`、`yellow` 等可选序列的默认长度必须从 `closes` 的实际长度派生；不要硬编码固定 3 行，否则变长/变短场景会先报 `ValueError: All arrays must be of the same length`，掩盖真正待测行为。
-- 同一文件存在多段相似关键字参数调用时，`apply_patch` 不能只靠重复的参数上下文定位；补丁后必须读取两个调用点核对参数落位，否则可能把展示参数传进卖出函数并触发 `unexpected keyword argument`。
-- TDD 红灯测试返回非零是预期行为，但必须确认失败正好来自尚未实现的断言或交互，而不是夹具、路径、依赖或语法错误；确认后再进入实现，不能把所有非零都当成有效红灯。
-- 在回测引擎测试中继承带 `precompute_signals` 的真实策略并自定义 `select` 时，必须显式让测试子类的 `precompute_signals` 返回 `None`；否则引擎会采用继承的预计算空索引并完全跳过自定义 `select`，表现为没有开仓和交易。
-- PowerShell here-string 管道给 Playwright/Python 做中文 UI 断言时，预期文本也必须写成 Python Unicode 转义；直接硬编码中文会变成 `?`，导致页面内容正确但断言失败。
-- 拆分或重命名枚举值（如把通用 `stop` 拆成 `stop` / `yellow_stop`）时，必须同步检查测试夹具中按旧枚举分支生成动作或字段的条件；只改调用参数会让 e2e 在渲染前就缺少目标动作。
-- PowerShell `Select-Object` 没有 `-Join` 参数；需要拼接前 N 行时先 `($items | Select-Object -First N) -join ','`，不要写 `$items | Select-Object -First N -Join ','`。
-- `uv run python -m mytrading data sync --daily` / `data fetch-kline` 的 K 线批量 future 没有单票超时，少数 worker 可能长时间占 CPU 且主命令无输出；若长时间无新增落盘，应只清理本轮 PID，单独补跑 `fetch-index` / `fetch-active-market`，并统计当前 mktcap universe 的当日 K 线覆盖率。覆盖不足时禁止执行当日选股，避免只在部分股票池上产生误导性候选。
-- Windows PowerShell 里未加引号的逗号参数会被当数组/数字处理；运行 `data fetch-kline --codes ...` 时把整段代码列表加引号，避免 `000001` 被传成 `1` 等非预期命令行。
-- PowerShell `>` 在 Windows PowerShell 5.1 下可能写出 UTF-16 文本；生成给 Python 读取的临时代码清单/JSON/CSV 时用 Python 或 `[System.IO.File]::WriteAllText(..., (New-Object System.Text.UTF8Encoding($false)))` 显式写 UTF-8 无 BOM。
-- Windows PowerShell 5.1 不支持 `Set-Content -Encoding utf8NoBOM`；需要无 BOM UTF-8 时不要假设该参数可用，改用 .NET `UTF8Encoding($false)` 写入。
-- Windows 下不要从 `uv run python -` / stdin 脚本里启动 `ProcessPoolExecutor`；spawn worker 会尝试打开 `<stdin>`，在包含 `【investment】` 等特殊字符路径时可能报 `OSError: Invalid argument`。需要多进程时写成真实 `.py` 文件并使用 `if __name__ == "__main__"` 入口。
-- `build_universe_from_mktcap` 当前是 keyword-only API；临时脚本必须写 `build_universe_from_mktcap(mktcap=..., min_mktcap=..., max_mktcap=..., exclude_gem_star_bj=...)`，不要传位置参数。
-- 选股配置文件是 `configs/strategies.json`，K 线加载器是 `src/mytrading/market_data/kline_loader.py`；读取前先用 `rg --files` 定位，不要猜成 `configs/strategies.yaml` 或 `market_data/loader.py`。
-- CLI 子命令文件拆分在 `src/mytrading/cli/data_fetch*.py`、`data_sync.py` 等具体文件中；不要凭记忆读取不存在的 `src/mytrading/cli/data.py`，先用 `rg --files src/mytrading/cli` 定位真实文件。
-- `fetch_kline_batch` / 临时分块脚本的 `ok` 只表示抓取函数成功返回并通过质量检查，不保证 CSV 最新行等于目标交易日；执行当日选股前必须额外统计目标 mktcap universe 的 `last_date == select_date` 覆盖率。
-- PowerShell 不支持 Bash/JS 风格的内联 `if` 表达式作为命令参数（如 `Join-Path (if (...) { ... }) ...`）；先把条件结果赋给变量，再传给 `Join-Path`。
-- 强制清理 `uv/python` 数据同步进程后可能留下 `data/meta/provenance.lock`，后续 `fetch-mktcap` / `fetch-active-market` 会先等待 300 秒再自动删除 stale lock；不要直接手动删除 `data/` 下锁文件，先确认无本轮 `uv/python` 残留，再重跑一个会记录 provenance 的 CLI 并等待自愈。
-- 自动化收尾读取多路径状态时同样不要写 `foreach (...) { ... } | Format-List` / `Format-Table`；PowerShell 会在解析期报 `An empty pipe element is not allowed`。必须先把对象累积到 `$rows`，再单独执行 `$rows | Format-*`。
-- Skills 清单里的插件缓存版本路径可能已经轮换或未落盘；读取插件 `SKILL.md` 前先对完整路径和父目录做 `Test-Path`，不存在时不要继续对缺失目录运行 `rg`，应改查现有缓存根或使用当前可用工具完成等价诊断。
-- 统计全市场 K 线覆盖率时不要用 `csv.DictReader` 完整扫描几千个历史 CSV；大文件会让只读诊断超时并留下 `uv/python` 子进程。应只读取每个 CSV 末尾非空行提取 `date`，或使用已有轻量索引。
-- K 线抓取相关实现位于 `src/mytrading/market_data/kline_sources.py` 和 `kline_fetch.py`；不要凭空读取不存在的 `src/mytrading/market_data/providers.py`，先用 `rg --files src/mytrading/market_data` 定位真实文件。
-- 目标日 `data fetch-kline` 后若 stdout 长时间为空且 mktcap universe 的尾日覆盖率不变，即使 worker 持续占 CPU 也应视为无效推进；停止前只清理本轮 PID，并在最终报告说明当日 K 线覆盖不足而未执行目标日选股。
-- `data fetch-kline --start <target> --end <target>` 可能返回 `ok=updated`，但数据源实际只给到前一交易日，CSV 尾行不会等于 `<target>`；冒烟命令后也要立刻读取代表股票尾行，不能把 `updated` 当作目标日已补齐。
-- `uv run python -m mytrading select --date ...` 在全市场数据较碎时可能超过工具超时但子进程继续运行并最终写出 `summary.json`；超时后先检查本轮 `uv/python` 进程和 summary `LastWriteTime`，不要立刻重复启动或误判无产物。
-- K 线源选择逻辑已拆到 `src/mytrading/market_data/kline_source_selection.py`，测试 `fetch_one_kline` 的抓源行为时应 patch `kline_fetch.fetch_covering_end` 或 `kline_source_selection` 内的源函数；继续 patch `kline_fetch.fetch_kline_mootdx` 可能不会拦住真实网络并导致测试超时。
-- 临时 here-string/stdin Python 脚本里不要用 `fetch_kline_batch(..., workers>1)` 做性能验证；Windows spawn 会尝试读取 `<stdin>` 并触发 `OSError: Invalid argument`。多进程验证必须写成真实 `.py` 文件并带 `if __name__ == "__main__"`，或显式用 `workers=1`。
-- 不要把 akshare/Sina K 线抓取改成 `ThreadPoolExecutor` 并发；`py_mini_racer` 可能触发 `Check failed: !IsConfigurablePoolInitialized()` 原生崩溃。K 线批量并发继续使用多进程，临时诊断脚本不要用线程池压测这些源。
-- 临时脚本直接调用 `ak.stock_zh_a_spot_em()` 可能绕过项目网络封装并命中不可用代理或 Eastmoney `RemoteDisconnected`；探测 akshare 前先导入并执行 `_force_disable_proxies()`，且不要把 spot 批量源当作日 K 线同步的可靠兜底。
-- `uv run python -m mytrading data sync --daily` 即使超过 90 分钟工具超时，也可能仍有本轮 `uv/python` worker 在后台持续推进 K 线落盘；超时后先按本轮 PID 监控进程、最新 CSV 写盘时间和 mktcap universe 当日覆盖率，若覆盖仍增长则等待自然结束，不要立刻重复启动或清理。
-- `uv run python -m mytrading data sync --daily` 前台直跑即使在 120 分钟工具上限被截断且 stdout 为空，后台 worker 仍可能随后完成指数/活跃市值阶段；先确认无残留进程并复核哨兵与覆盖率，再按需单独 `fetch-mktcap --snapshot-date today --force-refresh` 补当天市值快照。
-- 统计 mktcap universe 覆盖率时不要猜 `load_latest_mktcap_snapshot`；当前 `src/mytrading/market_data/mktcap.py` 暴露的是 `fetch_mktcap_snapshot` 与 `build_universe_from_mktcap`，只读统计可直接读取最新 `mktcap_*.csv` 后调用 keyword-only `build_universe_from_mktcap`。
-- `MarketDataPaths` 没有 `kline_day_qfq_dir` 属性；临时脚本读取前复权日 K 时用 `paths.kline_day_path(code=<code>, adjust="qfq")`，不要拼错目录属性导致只读诊断失败。
-- 自动化只读定位 CLI 文件时，不要再次凭历史模块名读取不存在的 `src/mytrading/cli/data.py`；先用 `rg --files src/mytrading/cli` 或 `Get-ChildItem -Filter 'data_*.py'` 列真实拆分文件。
-- PowerShell 下不要把 `src\mytrading\cli\data_*.py` 这类 glob 当作 `rg` 的普通路径参数，尤其工作区路径含 `【` 等特殊字符时会报 os error 123；先用 `Get-ChildItem -Filter` 枚举文件后再逐个读取或搜索目录配合 `-g`。
-- 临时覆盖率脚本调用 `build_universe_from_mktcap` 前先确认完整 keyword-only 签名；即使不排除创业板/科创/北交所，也必须显式传 `exclude_gem_star_bj=False`，否则会在只读统计阶段抛 `TypeError`。
-- `uv run python -m mytrading data sync --daily` 可能因少数 K 线数据源未覆盖目标日而以 1 退出，但 `mktcap`、`index`、`active_market_value` 已成功；遇到 `missing requested end <date>` 时先强制刷新当天市值快照、按 mktcap universe 复核 CSV 尾日覆盖率并低并发补抓 stale 票，覆盖足够后再执行当日选股，不要把非零退出直接等同于全量同步失败。
-- `MarketDataPaths` 没有 `kline_dir` 属性；统计/读取日 K 覆盖率时用 `paths.kline_day_path(code=<code>, adjust="qfq")`，不要猜通用目录属性导致只读脚本 `AttributeError`。
-- `uv run python -m mytrading data sync --daily` 若运行数小时后 CPU 极低且 `mktcap`、指数、0AMV 等关键文件没有推进到目标日，不要无限等待；先只清理本轮 PID，再改用 `fetch-mktcap`、`fetch-index`、`fetch-active-market` 和目标日 stale K 线补抓的单步路线。
-- PowerShell 自动化里不要把 `foreach (...) { ... }` 语句块直接接到 `ConvertTo-Json` / `Format-*` 管道；这同样会在解析期报 `An empty pipe element is not allowed`。先累积 `$rows`，再单独执行 `$rows | ConvertTo-Json`。
-- 大批量 `data fetch-kline --codes <many>` 可能在工具超时后仍由后台 `uv/python` 继续写盘；超时后先监控本轮 PID 与 mktcap universe 覆盖率，若覆盖继续增长则等待自然结束，结束后只对剩余少量 stale 票用 `--workers 1` 重试。
-- 目标日 K 线刚开始出数时，直接跑全市场 `data fetch-kline --start <date> --end <date>` 会对几千只存量 CSV 做一致性抽检，可能 2 小时仍只推进一部分；确认源已覆盖目标日后，优先用真实 `.py` 脚本分批调用 `fetch_kline_batch(..., verify_consistency=False, skip_mootdx=True)`，并带 `if __name__ == "__main__"` 避免 Windows stdin 多进程失败。
-- sync automation 开局用 `rg` 探测入口时，不要把 `README*` 这类 glob 作为普通路径参数与目录混用；PowerShell 下会把特殊字符工作区里的字面 glob 判为非法路径并让 `rg` 以 1 退出，应先用 `rg --files -g 'README*'` 枚举真实 README 文件。
-- `uv run python -m mytrading data sync --daily` 可能因极少数股票数据源未给到目标日而以 1 退出，但市值、指数、0AMV 与绝大多数 K 线已成功；遇到这种情况先强制刷新当日 mktcap、按 universe 统计尾日覆盖并只补抓 stale 票，剩余少量 stale 明示后再执行选股。
-- Windows PowerShell 5.1 不支持 PowerShell 7 的空值条件语法 `?.`；自动化脚本里不要写 `(Resolve-Path ...)?.Path`，改用显式变量、`if`/`Test-Path` 判断，否则会在解析期报 `Unexpected token '?.Path'`。
-- Windows PowerShell 5.1 不支持 `Set-Content -Encoding utf8NoBOM`；生成后台 runner、memory 或 JSON 时应使用 `[System.IO.File]::WriteAllText($path, $content, (New-Object System.Text.UTF8Encoding($false)))`，避免参数绑定失败或 BOM 问题。
-- `fetch-mktcap` CLI 注册在 `src/mytrading/cli/data_import.py`，不是 `src/mytrading/cli/data_fetch_mktcap.py`；读取 CLI 实现前先 `rg --files src/mytrading/cli` 定位真实文件，避免路径不存在打断自动化。
-- `MarketDataPaths.index_path` 与 `build_universe_from_mktcap` 都是 keyword-only 风格；临时覆盖率脚本必须写 `paths.index_path(code=...)` 和 `build_universe_from_mktcap(mktcap=..., ...)`，不要传位置参数。
-- 直接调用 `fetch_one_kline` 做单票诊断时必须传完整质量参数 `max_null_ratio` 与 `min_rows_threshold`；不要只照 CLI 参数写半截，否则会因缺少 keyword-only 参数触发 `TypeError`，掩盖真实数据源状态。
-- 下载公告 PDF 前先确认响应确实是 PDF；上交所静态直链可能返回 `acw_sc__v2` 反爬 HTML，公司官网旧 `/upload/...` 附件路径也可能返回 404。遇到这种情况优先用巨潮 `hisAnnouncement/query` 查真实 `announcementId`，再从 `static.cninfo.com.cn/finalpage/...` 下载。
-- 单日全市场补 K 线时，普通 `uv run python -m mytrading data fetch-kline --start <date> --end <date> --min-mktcap ...` 仍会走默认一致性验证，可能 2 小时只推进少量股票并留下本轮 `uv/python` 进程；遇到覆盖率增长很慢时先只清理本轮 PID，再用真实 `.py` 分批调用 `fetch_kline_batch(..., verify_consistency=False, skip_mootdx=True)`，每批后按 mktcap universe 统计尾日覆盖率。
-- 当前 Windows 环境里 `uv run python -` / here-string stdin 可能触发 `failed to create directory C:\Users\Remy\AppData\Local\uv\cache ... os error 183`，即使 `uv run python -c` 正常；自动化临时脚本优先写成真实 `.py` 文件再用 `uv run python <file>` 执行。
-- 不要为了绕过 uv cache 创建错误随手把 `UV_CACHE_DIR` 改到项目子目录；本环境可能随即在查询解释器时报 `Failed to query Python interpreter ... os error 5`。若前台 `uv run python -c` 正常，优先保持默认 cache 并改用真实脚本文件。
-- `build_universe_from_mktcap` 的 `max_mktcap` 不能传 `None`；需要“无上限”时传 `float("inf")`，否则覆盖率诊断会在 `float(max_mktcap)` 处抛 `TypeError`。
-- automation memory 位于 `$CODEX_HOME/automations/<id>/memory.md` 时，即使 Windows ACL 显示 `CodexSandboxUsers` 可 Modify，当前受限工具沙箱仍可能对 `.codex` 路径写入返回 `UnauthorizedAccessException`；遇到时把待追加摘要写入仓库内 `artifacts/automation/<id>/memory_update_<date>.md` 并在最终报告说明 memory 未落盘，避免误报已写成功。
-- `fetch-active-market` 首次可能因 0AMV 私有 TCP 源 `timed out` 或 `unexpected auth actions=[]` 失败；不要立即判定 0AMV 不可用，先间隔后重试一次，若成功但 `latest` 仍停在旧交易日，则按“服务端最新有效日未推进”报告。
-- 目标日 K 线源刚部分放数时，可能出现少数股票已写到目标日、代表票/指数/0AMV仍停在上一交易日的混合状态；必须按当日 mktcap universe 统计覆盖率，覆盖极低（如个位数/几千只）时禁止执行目标日选股，改用最新完整可用交易日并明示原因。
-- `data fetch-kline --codes <single>` 也可能在默认一致性验证或源请求阶段 30 秒以上无输出；单票诊断优先直接调用 `fetch_one_kline(..., verify_consistency=False, skip_mootdx=True)`，但即使个别股票成功，也不能外推全市场源已覆盖。
-- 当前 Windows PowerShell 5.1 的 `Add-Content` 也不支持 `-Encoding utf8NoBOM`；追加 automation memory 或 JSON/Markdown 片段时使用 `[System.IO.File]::AppendAllText($path, $content, (New-Object System.Text.UTF8Encoding($false)))`，不要把 `Add-Content -Encoding utf8NoBOM` 当作可用写法。
-- 用东方财富公告 PDF 链接时不要凭 `H2/H22/H3` 前缀猜测后直接跑 `pdftotext`；先检查下载文件长度和 PDF 魔数/响应类型，零字节或非 PDF 会让 `pdftotext` 报 xref/trailer 错误并导致后续读取 `.txt` 失败。
-- 逐股研究下载公告/投关材料时不要假设 `pypdf`/`PyPDF2` 已安装；先用 `Get-Command pdftotext` 或 `uv run python -c "import importlib.util; ..."` 探测可用解析器。巨潮查询必须先从公司官网/公告页确认真实 `orgId`，不要用猜测 orgId 或猜测 static/finalpage URL；猜错会返回空公告、500 或 404。清理临时材料时不要在 PowerShell 命令字符串里拼复杂嵌套引号，容易被策略拒绝，优先用简单 `Remove-Item -LiteralPath ...` 或分步检查。
-- PowerShell 里用 `rg` 搜复杂正则时不要混用双引号、反斜杠和多个路径参数；例如 `add_parser\\(\"...` 容易被 shell/regex 双重解析成坏 pattern。优先用单引号包裹完整正则，或拆成多条简单 `rg`。
-- 读取策略配置前先用 `rg --files configs` 定位真实文件；当前策略配置是 `configs/strategies.json`，不要猜成不存在的 `configs/strategies.toml`。
-- 当前 `mootdx 0.11.7` 的行情协议依赖包名是 `tdxpy`，不是旧生态常见的 `pytdx`；读取内置服务器池时用 `tdxpy.constants.hq_hosts`，直接 `import pytdx` 会报 `ModuleNotFoundError`。
-- 重试目标日 K 线前，数据源可用性检查必须实际拉取多个代表代码并校验响应 `max_date == target_date`，且给每个样本/数据源设置独立硬超时；只检查端口、HTTP 成功或返回非空会漏掉“服务在线但只到上一交易日”，串行共享超时又会被单个慢请求拖死。`data sync --daily` 若仅因少数 K 线 `missing requested end` 以 1 退出，应按 Sync Report 分任务判断并核对目标股票池覆盖率，不能据此认定全部行情服务器不可用。
-- 当前仓库 `uv` 环境不保证安装 `pypdf`；读取公司公告 PDF 前先检查系统 `pdftotext`，若可用则直接用 `pdftotext -layout -enc UTF-8` 提取，不要因 `ModuleNotFoundError: pypdf` 临时增加项目依赖。
-- 当前仓库 `uv` 环境也不保证安装 `pdfplumber`；公告/年报 PDF 调研不要先写依赖 `pdfplumber` 的临时脚本，优先使用已验证可用的系统 `pdftotext`，否则会因 `ModuleNotFoundError: No module named 'pdfplumber'` 中断。
-- 当前工具策略可能连显式多文件 `Remove-Item -LiteralPath ... -Force` 也拒绝；清理 `tmp/pdfs` 前先确认策略允许，若被拒绝就停止重复尝试，保留被 Git 忽略的临时文件并在交付中说明。
-- Codex bundled runtime 的 `pdfinfo.cmd` override 可能指向缺失的实际程序并报 `The system cannot find the path specified`，即使同目录的 `pdftotext` 可正常使用；只做公告文本调研时直接使用已验证的 `pdftotext`，确需页数/元数据时先检查 `pdfinfo` 的真实定义和目标文件是否存在，再改用其他可用解析器。
-- Windows `curl.exe` 下载公告或 PDF 若报 `CRYPT_E_REVOCATION_OFFLINE` / revocation server offline，通常是 SChannel 吊销检查失败；可用 `curl.exe --ssl-no-revoke -L ...` 重试，并继续校验文件魔数/长度，避免把网络证书问题误判为公告不存在。
-- PowerShell 调用 `cmd` 执行带空格或绝对路径的外部程序时，不要把可执行文件路径写成带反斜杠转义的字面引号（如 `'\"C:\...\tool.exe\"'`）；`cmd` 会把引号当文件名导致 command not found。优先用 PowerShell 变量加 call operator，或在 `cmd` 中使用原生引号语法。
-- 临时 Python 脚本读取 `$env:TEMP`/自定义目录时，先显式设置并检查对应环境变量，不要在脚本里假设 `TMPDIR` 一定存在；Windows Codex 会话未设置时会触发 `KeyError: 'TMPDIR'`。
-- 逐股研究抓取公告时，`Invoke-WebRequest` 访问部分公告镜像页可能抛 `NullReferenceException`；不要据此判断网页不可用，优先改用 Python `requests` 抓取，或解析页面 JS 调用的 JSON/JSONP 接口（如东方财富公告正文接口 `np-cnotice-stock.eastmoney.com/api/content/ann`）。
-- 官方行业网站请求可能在网络层长时间无输出并超过工具边界；调研时给每个 URL 设置短超时，若仍卡住先确认本轮 `python/uv` 进程是否已退出，只清理本轮 PID，并使用可打开的权威转载或公司年报引用口径交叉验证。
-- `Stop-Process -Id ...` 查询/清理本轮临时 PID 时，PID 可能已自然退出而报 `NoProcessFoundForGivenId`；这属于正常竞态，先复核现存进程列表，不要重复杀无关长期运行的 `python.exe`。
-- 新浪公告镜像 PDF 路径不要按公告 id、日期或目录结构猜测；猜错会返回 `NoSuchKey`/404 并导致后续文件读取失败。先从已打开公告页提取真实附件链接，或用巨潮正确 `orgId` 查询 `adjunctUrl`，再用 `HEAD` 校验 `Content-Type=application/pdf` 和长度。
-- 上交所公告 JSON 可能同时包含 `SSEDATE` 和 `SSEDate` 等仅大小写不同的键，Windows PowerShell 5.1 `ConvertFrom-Json` 会报 duplicated keys；解析此类接口时改用 Python `json.loads`，不要用 PowerShell 对象转换。
-- 公司官网公告详情和 PDF 附件可能偶发 `RemoteDisconnected`、TLS EOF 或长时间读超时；先重试并解析页面附件路径，PDF 下载超时后改用交易所/新浪/东方财富公告镜像交叉核验，避免把传输失败误判为公告不存在。
-- PowerShell here-string 管道给 Python 做中文关键词检索时，中文关键词可能被替换成 `?` 导致全文无匹配；应把中文源文件先写成 UTF-8 文本，再在 Python 脚本中用 Unicode 转义关键词或从文件中读取关键词。
-- Windows PowerShell 命令行里直接放较长中文 `Select-String -Pattern` 正则时，Codex 工具层可能在 `CreateProcess` 阶段报 `Access is denied (os error 5)`；改用 ASCII shell 命令，把中文匹配逻辑放进临时 Python 脚本并用 Unicode 转义关键词，或拆成短命令。
-- 逐股研究解析上交所公告 PDF 时，`Invoke-WebRequest` 或 Python 直连静态 PDF 链接可能拿到 `acw_sc__v2` 反爬 HTML，随后 `pypdf` 会报 `invalid pdf header b'<html'` 或 `EOF marker not found`；下载后先检查文件魔数/长度与响应内容，非 PDF 时改用交易所公告清单确认 URL、东方财富/新浪公告镜像或浏览器可打开页面交叉核验。
-- Windows 下用 `rg --files` 管道给第二个 `rg` 过滤路径时，不要只写 POSIX `/` 分隔符正则（如 `(^|/)src/...`）；`rg --files` 可能输出反斜杠路径并导致无匹配退出码 1。跨平台过滤用 `[\\\\/]`，或先用 `rg --files <dir>` 缩小目录再匹配文件名。
-- 临时 K 线覆盖率脚本不要猜 `MarketDataPaths.kline_dir`；当前路径 API 是 `kline_day_dir` / `kline_day_path(code=..., adjust=...)`，猜错会在同步后诊断阶段触发 `AttributeError`。
-- 目标日 K 线源端尚未完整放数时，分批 `fetch_kline_batch(... start=target, end=target ...)` 可能在前两批几十只里几乎全失败并把正常 A 股写进 `data/meta/failed_stocks.txt`；遇到这种覆盖无效推进应主动停止，只保留历史异常票（如旧 `920xxx`）到失败清单，禁止继续全市场选股。
-- sync automation 使用 sub agent 做逐股调研时，个别 agent 可能只返回“已读取基线”或空结果；不要把这类输出当作完成调研，必须重试或用本地完整基线笔记加当日公告复核兜底，并在最终报告中明确该票的增量判断来源。
-- 写 automation memory 时如果内容包含 Markdown 反引号，禁止使用 PowerShell 双引号 here-string；解析期可能把 `` `u`` 当 Unicode escape 并报 “The Unicode escape sequence is not valid”。改用单引号 here-string + 占位符替换时间/耗时。
-- Windows PowerShell 中再次不要执行 Bash heredoc（如 `uv run python - <<'PY'`）；即使只是只读探测也会被解析成重定向并报 `Missing file specification after redirection operator`，临时 Python 必须用 PowerShell here-string 管道或真实 `.py` 文件。
-- 目标日全市场补 K 线时，`fetch_kline_batch(... skip_mootdx=True)` 仍可能被 akshare/Sina 单票请求拖到整批无输出且覆盖率停滞；若最近 CSV 写盘和 mktcap universe 覆盖率 10 分钟以上不变，应中断本轮进程，改用真实 `.py` 脚本给每批/每请求设置硬超时，必要时用可校验的单票替代源（如 Sohu `hisHq`）补齐特殊代码。
-- 临时脚本直接调用 `ak.stock_zh_a_spot_em()`、`stock_zh_a_stop_em()` 等非项目封装接口前先执行项目的 `_force_disable_proxies()` 或显式清理代理；否则可能命中不可用本地/系统代理并报 `ProxyError`、`RemoteDisconnected`，不要把这类失败误判为股票停牌或数据源无数据。
-- 用 `rg` 做乱码或控制字符校验时不要把 `\0` / `\u0000` 放进普通正则；`rg` 会报 `pattern contains "\0"`，且无匹配也会以 1 退出。NUL 字节用 PowerShell/Python 读 bytes 检查，普通乱码关键词用 `Select-String` 或显式容忍 `rg` no-match。
-- 读取 0AMV/活跃市值实现前先用 `rg --files src\mytrading\market_data | rg 'active|0amv'` 定位真实文件；当前实现是 `active_market_value.py` / `active_market_client.py` / `active_market_transport.py`，不要猜成不存在的 `active_market.py`。
-- `git fetch origin` 成功后，紧接着的 HTTPS `git push --force-with-lease` 仍可能因 GitHub 443 端口瞬时不可达而失败；先确认 rebase 是否实际改写历史并重试一次，仍失败时使用命令级 SSH push URL，禁止因此取消 lease 保护或改写全局远端配置。
-- 用临时 Python 断言构造 bug 红灯时，命令会按预期以非零退出；应在诊断记录中明确这是“成功复现”而非环境失败。若后续还要并行收集其他证据，把红灯复现单独执行，避免一个预期 `AssertionError` 掩盖同批其他命令的结果。
-- `git fetch origin` 若在无 Git/环境代理配置时直接报 GitHub 443 无法连接，而 `ssh -T git@github.com` 认证成功，可用 `git fetch git@github.com:<owner>/<repo>.git main:refs/remotes/origin/main` 刷新现有远端跟踪引用；完成后用 `git rev-list --left-right --count main...origin/main` 核对，不必改写仓库 remote。
-- 引入全局策略包装器后，`get_strategy()` 返回的是外层运行时策略；需要隔离验证具体策略因子或临时关闭其内部条件时，应显式操作 `strategy.inner`，同时单独断言外层门槛仍会拒绝不合格候选。不要给外层对象赋同名属性冒充修改内层，也不要沿用 `isinstance(strategy, ConcreteStrategy)` 的旧断言。
-- 通过并行工具调用启动可能超过首个 yield 窗口的全量 pytest/回测时，必须保留 `exec_command` 返回的 `session_id` 并继续轮询；不要只拼接 `output` 后丢弃会话标识，否则可能只看到中途进度和失败计数，拿不到最终 traceback。
-- 新增文件暂存后必须执行 `git diff --cached --check`；若报告 `new blank line at EOF`，提交前删除文件末尾的多余空白行并重新暂存，避免把格式问题带入主分支。
+- 主系统：`src/mytrading/`；CLI 主入口：`uv run python -m mytrading`。
+- 数据管线：`src/mytrading/market_data/`；策略：`src/mytrading/strategies/`；回测：`src/mytrading/backtest/`；日终决策：`src/mytrading/close_decision/`。
+- 研究源码：`src/rq1/`、`src/rq2/`、`src/rq3/`；运行工作区分别为 `research/rq1/`、`research/rq2/`、`research/rq3/`。
+- 研究脚本：`scripts/research/`；运维脚本：`scripts/ops/`；配置事实：`configs/strategies.json`。
+- 日终选股与飞书：`uv run python scripts/ops/run_daily.py --send`，专用机器人发送脚本为 `scripts/research/feishu_delivery.py`，配置和回执见 `docs/daily-ops.md`。零入选也推送，有空头拦截须说明原因和条数；补发前核对原群与已有回执，禁止重复发送。
+- 文档入口：`README.md`、`docs/index.md`；规格流程：`openspec/`。
+
+## 正确性底线
+
+- 实现事实以源码、注册表和配置为准；`docs/` 只做解释，发现冲突时更新文档并注明口径。
+- 回测默认 T+1 开盘成交，保留成本、涨跌停、停牌和组合容量约束；`--research-signal-mode` 仅用于信号研究。
+- 交易复盘图按完整持仓周期多列展示后复权 K 线，默认保留买入前、最终清仓后各两个自然月，数据不足时标明。叠加黄白线、成交量和实际止损线；信号、买入、退出判断、每次减仓和清仓用可区分的字母圆点及引线定位到具体 K 线和对应价格，区分决策与成交，不虚构缺失点位。
+- 模拟账户使用独立 `--paper` 账本：`settled` 才是实际持仓和现金，`plan.resulting_state` 只是下一交易日目标；先结算卖出/减仓，再结算买入，禁止把目标快照当作成交结果。
+- 模拟账本按交易日顺序推进；同日重跑只能恢复原账本，参数、账本校验或必要开盘数据异常时必须暂停，不能补用收盘价成交。
+- 模拟账户目前独立于 `scripts/ops/run_daily.py` 和飞书发送流程；接入日终流水线前需补集成测试和连续净值验证。
+- 修改策略时保持逐票路径与 `precompute_signals` 等价并补 focused 测试；默认关闭未经跨窗口验证的新策略。
+- 研究必须检查披露可见性、look-ahead、首个可成交日、样本覆盖、no-signal 对照、跨年份和 OOS；RQ3 结论只引用 `clean_*.csv`。
+- 数据同步不能只看退出码，需核对 Sync Report、`data/meta/failed_stocks.txt`、文件首尾日期和目标股票池覆盖率。
+
+## 命令约定
+
+- 使用 `uv run python -m mytrading ...`、`uv run python -m rq1 ...`、`uv run python -m rq2 ...`、`uv run python -m rq3.<module> ...`；不要把 `cli_main.py` 当作模块入口。
+- PowerShell 不使用 Bash heredoc；复杂临时脚本写成真实 `.py` 后运行。`python` 必须紧跟 `uv run`，避免项目 hook 拒绝。
+- 路径含 `【` 等特殊字符时先用 `Resolve-Path -LiteralPath` 传入；CSV 默认 `utf-8-sig`，JSON/Markdown 写入 UTF-8 且 JSON 不带 BOM。
+- 全市场任务先用 `--limit` 或短窗口估时；命令超时先检查产物更新时间和本轮进程，再决定等待或清理，禁止重复启动。
+- 临时诊断脚本放 `scripts/research/`，命名 `diagnose_<topic>.py`；确认不再需要后再删除。
+
+## OpenSpec 与验证
+
+- 涉及新能力、破坏性变更或架构调整时，先阅读 `openspec/AGENTS.md`、现有 specs 和 changes；提案批准前不实现。
+- 文档改动检查链接、路径、代码块命令和编码；源码改动先跑 focused 测试。
+
+```powershell
+uv run pytest -q
+uv run pytest -q --durations=20
+```
+
+若全量测试超时，先按 `--durations=20` 定位慢测；没有断言失败输出时不要直接判定为失败。维护本文件时先去重、保持适用范围最小；超过 80 行应整理归档，不再机械追加。

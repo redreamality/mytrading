@@ -1,0 +1,374 @@
+{
+  "status": "private-development",
+  "snapshotDate": "2026-09-18",
+  "sourceBaseCommit": "ffde957a86210cc4ea77cd0c7282bbc06e204a46",
+  "sourceWorkingTree": "Contains local changes; file hashes identify the actual exported source.",
+  "files": [
+    {
+      "source": "resources/workbench-template/.gitignore",
+      "destination": "app/.gitignore",
+      "sourceSha256": "b457d0b36d894e659ffe853f099e019348b974eb16edc2acee025fe14fed5c3d",
+      "adapted": false,
+      "extractedSha256": "b457d0b36d894e659ffe853f099e019348b974eb16edc2acee025fe14fed5c3d",
+      "candidateSha256": "b457d0b36d894e659ffe853f099e019348b974eb16edc2acee025fe14fed5c3d"
+    },
+    {
+      "source": "resources/workbench-template/DESIGN.md",
+      "destination": "app/DESIGN.md",
+      "sourceSha256": "26abd39de023d2eabb50c00d5d35248e849cfdb857f091c16f87cc009df3c254",
+      "adapted": false,
+      "extractedSha256": "26abd39de023d2eabb50c00d5d35248e849cfdb857f091c16f87cc009df3c254",
+      "candidateSha256": "26abd39de023d2eabb50c00d5d35248e849cfdb857f091c16f87cc009df3c254"
+    },
+    {
+      "source": "resources/workbench-template/ENGINEERING.md",
+      "destination": "app/ENGINEERING.md",
+      "sourceSha256": "e78e54bc79f4bbcb836d1b71b0bc43593d90c8685563ca0f6aa0394ed2010283",
+      "adapted": false,
+      "extractedSha256": "112c1f0b16cca9dca1da259259f3a37382efa8cd4e6c74b08dd34e348d8ef41a",
+      "candidateSha256": "980bfa0fdac44a50b7993ecb450996848194c9344e81e51089f9b5c72bed2660"
+    },
+    {
+      "source": "resources/workbench-template/index.html",
+      "destination": "app/index.html",
+      "sourceSha256": "65a10bc1099695d69c410fd58bb29376505837304255f8161c2ff799a9863c46",
+      "adapted": false,
+      "extractedSha256": "65a10bc1099695d69c410fd58bb29376505837304255f8161c2ff799a9863c46",
+      "candidateSha256": "94b4868a662c554f2047aa2f216e4380d8e1247900c4ffcc34526870a78b6241"
+    },
+    {
+      "source": "resources/workbench-template/migrations/0001_initial.sql",
+      "destination": "app/migrations/0001_initial.sql",
+      "sourceSha256": "9a0726c40ad6cd0f49cee9027316a625f351e84d6806116f8720402cc26de3a3",
+      "adapted": false,
+      "extractedSha256": "9a0726c40ad6cd0f49cee9027316a625f351e84d6806116f8720402cc26de3a3",
+      "candidateSha256": "9a0726c40ad6cd0f49cee9027316a625f351e84d6806116f8720402cc26de3a3"
+    },
+    {
+      "source": "resources/workbench-template/package.json",
+      "destination": "app/package.json",
+      "sourceSha256": "276f33b933eaaaaaa4f863d25cb7c04b1757189052952ac054aa7a99afbf35fa",
+      "adapted": false,
+      "extractedSha256": "276f33b933eaaaaaa4f863d25cb7c04b1757189052952ac054aa7a99afbf35fa",
+      "candidateSha256": "1e646c5a057029f722d58a7693811f75d28d1c552e9e7b1d841c9f9dc19874bf"
+    },
+    {
+      "source": "resources/workbench-template/pnpm-lock.yaml",
+      "destination": "app/pnpm-lock.yaml",
+      "sourceSha256": "4c35c212e70eb622c8edba586d07579458df9c6b6c5d9e60dd8b1f7344fc4ba9",
+      "adapted": false,
+      "extractedSha256": "4c35c212e70eb622c8edba586d07579458df9c6b6c5d9e60dd8b1f7344fc4ba9",
+      "candidateSha256": "4c35c212e70eb622c8edba586d07579458df9c6b6c5d9e60dd8b1f7344fc4ba9"
+    },
+    {
+      "source": "resources/workbench-template/src/contracts/app.ts",
+      "destination": "app/src/contracts/app.ts",
+      "sourceSha256": "b196b47e09760e0992727103ac39cf91be74887c893cd937761f585ded101bdb",
+      "adapted": false,
+      "extractedSha256": "b196b47e09760e0992727103ac39cf91be74887c893cd937761f585ded101bdb",
+      "candidateSha256": "10b68bd1b7622c23b41c1382b667602a86afb8deccb3d96e68b2199932f7f7a2"
+    },
+    {
+      "source": "resources/workbench-template/src/server/app-route.ts",
+      "destination": "app/src/server/app-route.ts",
+      "sourceSha256": "d9cedf819435a608379baf74115209c0c821f59759bce6122e6a5e26937352fc",
+      "adapted": false,
+      "extractedSha256": "d9cedf819435a608379baf74115209c0c821f59759bce6122e6a5e26937352fc",
+      "candidateSha256": "8b5f89d969b6d95aecdf669c1c125cc7d084cdc035bae0e50342dabca05da6ed"
+    },
+    {
+      "source": "resources/workbench-template/src/server/index.ts",
+      "destination": "app/src/server/index.ts",
+      "sourceSha256": "5f04ac38b3f46fdef727ab69a0d6e170c52a3f442b9af909d02e96baf71f4c06",
+      "adapted": false,
+      "extractedSha256": "5f04ac38b3f46fdef727ab69a0d6e170c52a3f442b9af909d02e96baf71f4c06",
+      "candidateSha256": "5f04ac38b3f46fdef727ab69a0d6e170c52a3f442b9af909d02e96baf71f4c06"
+    },
+    {
+      "source": "resources/workbench-template/src/ui/App.tsx",
+      "destination": "app/src/ui/App.tsx",
+      "sourceSha256": "d42d650a55ab5e73c331a9c3bbb4f055804fb8925d6d53ea41734fcf46f07d36",
+      "adapted": false,
+      "extractedSha256": "d42d650a55ab5e73c331a9c3bbb4f055804fb8925d6d53ea41734fcf46f07d36",
+      "candidateSha256": "a519bf7ff6b95cee8d295c4533c1f7890612f7b04fa422c4586ed4eb4275b548"
+    },
+    {
+      "source": "resources/workbench-template/src/ui/connection.ts",
+      "destination": "app/src/ui/connection.ts",
+      "sourceSha256": "ef8a193644152d4eca1b08fc1b8f5dfa4f0ab8a9802536420e1b4a40e2e6bf35",
+      "adapted": false,
+      "extractedSha256": "ef8a193644152d4eca1b08fc1b8f5dfa4f0ab8a9802536420e1b4a40e2e6bf35",
+      "candidateSha256": "2d0ec273a496b4bdaa260c6c0aaf987bcfa9ca23977dd2d6a131d5323bbedb05"
+    },
+    {
+      "source": "resources/workbench-template/src/ui/main.tsx",
+      "destination": "app/src/ui/main.tsx",
+      "sourceSha256": "f9d8bea556729344838c17a30e18ad40273563e266946db84beb97191ec0ea8f",
+      "adapted": false,
+      "extractedSha256": "f9d8bea556729344838c17a30e18ad40273563e266946db84beb97191ec0ea8f",
+      "candidateSha256": "f9d8bea556729344838c17a30e18ad40273563e266946db84beb97191ec0ea8f"
+    },
+    {
+      "source": "resources/workbench-template/src/ui/messages.ts",
+      "destination": "app/src/ui/messages.ts",
+      "sourceSha256": "51550ce7ea1f9cd1c9e89cdb263fca3059a8c6e806a153a7fb0d3adde02c72a3",
+      "adapted": false,
+      "extractedSha256": "51550ce7ea1f9cd1c9e89cdb263fca3059a8c6e806a153a7fb0d3adde02c72a3",
+      "candidateSha256": "618e19465bf1ddc1b057c1f357bd57aecd73be14aaeae28393dc5c62cf1e3130"
+    },
+    {
+      "source": "resources/workbench-template/src/ui/style.css",
+      "destination": "app/src/ui/style.css",
+      "sourceSha256": "fb87d205718a36993466643d91c0027a5fe33c647ea4fc5798542f96ab8630cb",
+      "adapted": false,
+      "extractedSha256": "fb87d205718a36993466643d91c0027a5fe33c647ea4fc5798542f96ab8630cb",
+      "candidateSha256": "9741e1c514d60d9c76f41798451977fd7847573fd2d078ae553d86588cd4d9e9"
+    },
+    {
+      "source": "resources/workbench-template/tests/app.test.ts",
+      "destination": "app/tests/app.test.ts",
+      "sourceSha256": "b7933dcd241067337e94cdfe0c83c5e31a128b27a96317163a9443a95d210989",
+      "adapted": false,
+      "extractedSha256": "b7933dcd241067337e94cdfe0c83c5e31a128b27a96317163a9443a95d210989",
+      "candidateSha256": "d322386fd1ac4ca1462cab3fd4a439d5aa99ffdf60812b26e6e8ac1bf66c725c"
+    },
+    {
+      "source": "resources/workbench-template/tsconfig.json",
+      "destination": "app/tsconfig.json",
+      "sourceSha256": "193acba0ae171d1ab1597f6bb24e1390277a95587127544e1ceb0f901cc96a9e",
+      "adapted": false,
+      "extractedSha256": "193acba0ae171d1ab1597f6bb24e1390277a95587127544e1ceb0f901cc96a9e",
+      "candidateSha256": "193acba0ae171d1ab1597f6bb24e1390277a95587127544e1ceb0f901cc96a9e"
+    },
+    {
+      "source": "src/main/workbench/sdk/agent-contracts.mts",
+      "destination": "sdk/agent-contracts.mts",
+      "sourceSha256": "a935b5fa54a25750672d1234a33bcdfa1a16fbae6cd1ac1d3ececf351d137759",
+      "adapted": false,
+      "extractedSha256": "a935b5fa54a25750672d1234a33bcdfa1a16fbae6cd1ac1d3ececf351d137759",
+      "candidateSha256": "a935b5fa54a25750672d1234a33bcdfa1a16fbae6cd1ac1d3ececf351d137759"
+    },
+    {
+      "source": "src/main/workbench/sdk/asr-contracts.mts",
+      "destination": "sdk/asr-contracts.mts",
+      "sourceSha256": "67e7a6e5a39d9a1c6717c0bef41c8b6538fb73db55748ecc25c6d69010c44b3f",
+      "adapted": false,
+      "extractedSha256": "67e7a6e5a39d9a1c6717c0bef41c8b6538fb73db55748ecc25c6d69010c44b3f",
+      "candidateSha256": "67e7a6e5a39d9a1c6717c0bef41c8b6538fb73db55748ecc25c6d69010c44b3f"
+    },
+    {
+      "source": "src/main/workbench/sdk/browser.mts",
+      "destination": "sdk/browser.mts",
+      "sourceSha256": "1fcbd8522a264e0776036cd936b741f0d3b62d374bb24244f3c433cf697a8445",
+      "adapted": false,
+      "extractedSha256": "1fcbd8522a264e0776036cd936b741f0d3b62d374bb24244f3c433cf697a8445",
+      "candidateSha256": "1fcbd8522a264e0776036cd936b741f0d3b62d374bb24244f3c433cf697a8445"
+    },
+    {
+      "source": "src/main/workbench/sdk/data-lock.mts",
+      "destination": "sdk/data-lock.mts",
+      "sourceSha256": "a43d9d4788d6e884de49caf8832ca8d43013b43a3b1259b5743802fa6dec2a19",
+      "adapted": false,
+      "extractedSha256": "a43d9d4788d6e884de49caf8832ca8d43013b43a3b1259b5743802fa6dec2a19",
+      "candidateSha256": "a43d9d4788d6e884de49caf8832ca8d43013b43a3b1259b5743802fa6dec2a19"
+    },
+    {
+      "source": "src/main/workbench/sdk/database.mts",
+      "destination": "sdk/database.mts",
+      "sourceSha256": "16df32336846a85a445f5e5fbbe7a7d6c461b595fa2fe41e3c54fa6b193d8551",
+      "adapted": false,
+      "extractedSha256": "16df32336846a85a445f5e5fbbe7a7d6c461b595fa2fe41e3c54fa6b193d8551",
+      "candidateSha256": "16df32336846a85a445f5e5fbbe7a7d6c461b595fa2fe41e3c54fa6b193d8551"
+    },
+    {
+      "source": "src/main/workbench/sdk/errors.mts",
+      "destination": "sdk/errors.mts",
+      "sourceSha256": "f432162a6ec6c0c646005cb5c2e24284a7962693ca2d99f898819c5bcf1fbb5b",
+      "adapted": false,
+      "extractedSha256": "f432162a6ec6c0c646005cb5c2e24284a7962693ca2d99f898819c5bcf1fbb5b",
+      "candidateSha256": "f432162a6ec6c0c646005cb5c2e24284a7962693ca2d99f898819c5bcf1fbb5b"
+    },
+    {
+      "source": "src/main/workbench/sdk/host-contracts.mts",
+      "destination": "sdk/host-contracts.mts",
+      "sourceSha256": "39dee0c8d2e1a1fb7388a7e99503624e5a53d4b3fefdc61fab10df74e7db65ca",
+      "adapted": false,
+      "extractedSha256": "39dee0c8d2e1a1fb7388a7e99503624e5a53d4b3fefdc61fab10df74e7db65ca",
+      "candidateSha256": "39dee0c8d2e1a1fb7388a7e99503624e5a53d4b3fefdc61fab10df74e7db65ca"
+    },
+    {
+      "source": "src/main/workbench/sdk/host.mts",
+      "destination": "sdk/host.mts",
+      "sourceSha256": "0f2d7d71bf6f7b2118fe180bb5f16b4b85e1419dc838193a8792e03cf4983c65",
+      "adapted": false,
+      "extractedSha256": "0f2d7d71bf6f7b2118fe180bb5f16b4b85e1419dc838193a8792e03cf4983c65",
+      "candidateSha256": "0f2d7d71bf6f7b2118fe180bb5f16b4b85e1419dc838193a8792e03cf4983c65"
+    },
+    {
+      "source": "src/main/workbench/sdk/maintenance.mts",
+      "destination": "sdk/maintenance.mts",
+      "sourceSha256": "e0205a2072df1c2860f0dfa22c8a6599d9f5dd90a45665494a7984623145c941",
+      "adapted": false,
+      "extractedSha256": "e0205a2072df1c2860f0dfa22c8a6599d9f5dd90a45665494a7984623145c941",
+      "candidateSha256": "e0205a2072df1c2860f0dfa22c8a6599d9f5dd90a45665494a7984623145c941"
+    },
+    {
+      "source": "src/main/workbench/sdk/runtime-contracts.mts",
+      "destination": "sdk/runtime-contracts.mts",
+      "sourceSha256": "4bd685e61fbecbd024bc3d4089ed6f627fb617a6e50f5e83e2144943020d4b9f",
+      "adapted": false,
+      "extractedSha256": "4bd685e61fbecbd024bc3d4089ed6f627fb617a6e50f5e83e2144943020d4b9f",
+      "candidateSha256": "4bd685e61fbecbd024bc3d4089ed6f627fb617a6e50f5e83e2144943020d4b9f"
+    },
+    {
+      "source": "src/main/workbench/sdk/runtime.mts",
+      "destination": "sdk/runtime.mts",
+      "sourceSha256": "718264ca513db8c6cd3de770f6a22c025b0ef2f46eab4f0a2894c503696b57e6",
+      "adapted": false,
+      "extractedSha256": "718264ca513db8c6cd3de770f6a22c025b0ef2f46eab4f0a2894c503696b57e6",
+      "candidateSha256": "718264ca513db8c6cd3de770f6a22c025b0ef2f46eab4f0a2894c503696b57e6"
+    },
+    {
+      "source": "src/main/workbench/compiler/diagnostics.ts",
+      "destination": "tooling/compiler/diagnostics.ts",
+      "sourceSha256": "3f8b3b14fa235efeb210a52c9d925526e4f2fc066f448947d03ad8e7fa6f6c98",
+      "adapted": true,
+      "extractedSha256": "e5178fb8db87a3f92896ab91493306e245ad8b7f089d7679c5282cf678960aa0",
+      "candidateSha256": "e5178fb8db87a3f92896ab91493306e245ad8b7f089d7679c5282cf678960aa0"
+    },
+    {
+      "source": "src/main/workbench/compiler/module-structure.ts",
+      "destination": "tooling/compiler/module-structure.ts",
+      "sourceSha256": "9aae9c3c8b253801d4ad66df6866dab89899c88d51e6c1e02a5747273850b8a2",
+      "adapted": true,
+      "extractedSha256": "6b92828e27c36ae2201fb07cc61f364fd9b0c14c7248c510d69627f156704a2c",
+      "candidateSha256": "6b92828e27c36ae2201fb07cc61f364fd9b0c14c7248c510d69627f156704a2c"
+    },
+    {
+      "source": "src/main/workbench/compiler/page-entry.ts",
+      "destination": "tooling/compiler/page-entry.ts",
+      "sourceSha256": "18aef2ad12f0ef7f0d6ef759f16cf04fcb4138bb3fdd4973ac78ac4eea710214",
+      "adapted": true,
+      "extractedSha256": "eef2d72cb85fb03a12cb10458f0f482612812b84dd87b46d56ef6a5ee63796d9",
+      "candidateSha256": "eef2d72cb85fb03a12cb10458f0f482612812b84dd87b46d56ef6a5ee63796d9"
+    },
+    {
+      "source": "src/main/workbench/compiler/typecheck.ts",
+      "destination": "tooling/compiler/typecheck.ts",
+      "sourceSha256": "b21e8ba3e5876579eeab8cf9a5fc9d58b6f826a131801231f4614b6cdfdc7046",
+      "adapted": true,
+      "extractedSha256": "8ed229b431b7bc86f312a9a5e93a520de51cd5bc0fc19851ded805bd87b4cbe8",
+      "candidateSha256": "8ed229b431b7bc86f312a9a5e93a520de51cd5bc0fc19851ded805bd87b4cbe8"
+    },
+    {
+      "source": "src/main/workbench/compiler/worker.ts",
+      "destination": "tooling/compiler/worker.ts",
+      "sourceSha256": "424968c86a9608d719a8582c60935a71a83ca1066773cd033331a5791f8b6506",
+      "adapted": true,
+      "extractedSha256": "3b56f467ee044b8315d6e42061c19fdf877d71bc085af72931b813cb9fc4ec44",
+      "candidateSha256": "b41f6f8f2ff6e69a99e801cdc7dbaf40a3593088234f71f36f866603ba644862"
+    },
+    {
+      "source": "src/common/workbench/workbenchManifest.ts",
+      "destination": "tooling/contracts/workbenchManifest.ts",
+      "sourceSha256": "9440dc476ef36a6103b38cbde88247a6f3eba5758160492ee56332dc63bde8a8",
+      "adapted": true,
+      "extractedSha256": "872013e720596930bb3f3ab8acca3f27b004fac44b499789f2033fa2104eecca",
+      "candidateSha256": "47f004f4761d71911387c21ffb7f38b651e086694e32f341c4c299cf3740dd39"
+    },
+    {
+      "source": "src/common/workbench/workbenchCompilation.ts",
+      "destination": "tooling/contracts/workbenchCompilation.ts",
+      "sourceSha256": "2ecfb321159a02dfaf46422b23e9805aaf5dcba90d2abf506c22c8b7299bacd7",
+      "adapted": false,
+      "extractedSha256": "2ecfb321159a02dfaf46422b23e9805aaf5dcba90d2abf506c22c8b7299bacd7",
+      "candidateSha256": "2ecfb321159a02dfaf46422b23e9805aaf5dcba90d2abf506c22c8b7299bacd7"
+    },
+    {
+      "source": "src/common/workbench/workbenchTransfer.ts",
+      "destination": "tooling/contracts/workbenchTransfer.ts",
+      "sourceSha256": "092aa442a2454e13f2430c2fe0311c31e80020a3e1021958f016abbc27c8f6b6",
+      "adapted": true,
+      "extractedSha256": "058ef1201089f28ff837ab49bdc34f13571d51bd2b12ca81d06f7771f8ba6f0b",
+      "candidateSha256": "893d1f353b19030e91307d39077cfb51a8e3f0d8118db217fc5fe58817142c6f"
+    },
+    {
+      "source": "src/main/workbench/transfer/WorkbenchTransferArchive.ts",
+      "destination": "tooling/transfer/WorkbenchTransferArchive.ts",
+      "sourceSha256": "3c0d92574a3e561019fafbbc80728b175bda87a67c3d5491193cde0512f6a0c3",
+      "adapted": true,
+      "extractedSha256": "bc9dbff8e7037f6c1f325ad07d74f502f74d0a13af83b8f884c50a7f56d3d40a",
+      "candidateSha256": "d0757e0b5568e0fc85eacf9cdf6df8c764fc596c14cdf029c429daaed767ed2c"
+    },
+    {
+      "source": "src/main/workbench/sdk/resources.mts",
+      "destination": "sdk/resources.mts",
+      "adapted": false,
+      "sourceSha256": "0b29176f218d4703e824ac4abd0f1046b8b5c781e85138ff4af3a451557a1879",
+      "candidateSha256": "0b29176f218d4703e824ac4abd0f1046b8b5c781e85138ff4af3a451557a1879",
+      "extractedSha256": "0b29176f218d4703e824ac4abd0f1046b8b5c781e85138ff4af3a451557a1879"
+    },
+    {
+      "source": "src/common/workbench/workbenchAssets.ts",
+      "destination": "tooling/contracts/workbenchAssets.ts",
+      "adapted": false,
+      "sourceSha256": "7a0d30577b5e8cbd673b273faa46ef556b31bc0124d165946f1e8077bbd24945",
+      "candidateSha256": "7a0d30577b5e8cbd673b273faa46ef556b31bc0124d165946f1e8077bbd24945",
+      "extractedSha256": "7a0d30577b5e8cbd673b273faa46ef556b31bc0124d165946f1e8077bbd24945"
+    },
+    {
+      "source": "src/main/workbench/transfer/WorkbenchAssetTransfer.ts",
+      "destination": "tooling/transfer/WorkbenchAssetTransfer.ts",
+      "adapted": true,
+      "sourceSha256": "93662b56f0f272305298141ddc8910c52bbd4c451aefdf8d64405894713de348",
+      "candidateSha256": "062aa26fca28e9422cbbd56a124232943f07eb30dd060ccfe4bb56dfa3385291",
+      "extractedSha256": "062aa26fca28e9422cbbd56a124232943f07eb30dd060ccfe4bb56dfa3385291"
+    },
+    {
+      "source": "src/main/workbench/transfer/WorkbenchResourceSnapshot.ts",
+      "destination": "tooling/transfer/WorkbenchResourceSnapshot.ts",
+      "adapted": true,
+      "sourceSha256": "087d974e03d2f780c9c36f6f688e34963671dc89362993a63de725dde02faad7",
+      "candidateSha256": "087d974e03d2f780c9c36f6f688e34963671dc89362993a63de725dde02faad7",
+      "extractedSha256": "087d974e03d2f780c9c36f6f688e34963671dc89362993a63de725dde02faad7"
+    },
+    {
+      "source": "src/common/workbench/workbenchConnections.ts",
+      "destination": "tooling/contracts/workbenchConnections.ts",
+      "adapted": false,
+      "sourceSha256": "eeda1be4f07a6e39a852d1bb2e1ad91717fc6b0a6616340b2a7da8e2eeb2bc59",
+      "candidateSha256": "df91ae7230c3ad94f1f237744ea69923144965c11a420c6b219c79d120bd5f61"
+    }
+  ],
+  "additionalContractSources": [
+    {
+      "source": "src/common/workbench/workbenchStore.ts",
+      "sourceSha256": "1b70a21e81bf51dc1cd812780a4ce00d8c8db5254678952287a956eb3f96812c",
+      "selection": "Registry-name and stable SemVer schema declarations only; embedded in the manifest contract."
+    }
+  ],
+  "adaptations": [
+    "Compiler resolves dependencies from the standalone repository node_modules, while application-relative imports retain their boundary checks.",
+    "Manifest and transfer contracts omit Desktop-only record and IPC types.",
+    "Archive stream teardown narrows the Node readable type; transfer format and hash algorithm are unchanged.",
+    "Application adds explicit platform status and ordinary local URL refresh without page credentials.",
+    "Tooling/CLI and standalone documentation are authored for this local candidate."
+  ],
+  "resourceContract": "Declarations, resource SDK and v2 bundle export for the private template repository.",
+  "localTransportRevision": {
+    "date": "2026-09-21",
+    "protocol": 2,
+    "change": "Remove page, preview and Host SDK bearer credentials; retain loopback and account/process context."
+  },
+  "sdkSync": {
+    "date": "2026-09-21",
+    "sourceCommit": "9555ab8809a3064cc5936a51fd9c37a8725a6846",
+    "scope": "src/main/workbench/sdk/*.mts; local transport v2 and recoverable Agent events"
+  },
+  "agentConversationRevision": {
+    "date": "2026-09-21",
+    "sourceChange": "add-workbench-agent-conversations",
+    "sourceStatus": "Committed Desktop implementation; hashes identify exact SDK sources.",
+    "sourceCommit": "7024c16e22f249a11e26a3dd3fdd55479564590b"
+  }
+}

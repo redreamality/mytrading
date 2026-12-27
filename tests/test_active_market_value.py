@@ -124,6 +124,27 @@ def test_fetch_active_market_value_backfills_when_latest_skips_dates(monkeypatch
     assert round(state["change_pct"], 4) == -0.0239
 
 
+def test_gap_repair_preserves_older_cache_and_rejects_empty_probe(monkeypatch, tmp_path: Path) -> None:
+    import pytest
+    from mytrading.market_data import active_market_value as market
+
+    paths = MarketDataPaths(tmp_path / "data")
+    prov = ProvenanceStore(paths.provenance_path)
+    paths.active_market_value_dir.mkdir(parents=True, exist_ok=True)
+    path = paths.active_market_value_daily_path
+    pd.DataFrame([_row("20261204", 1478), _row("20261207", 1445)]).to_csv(path, index=False)
+    rows = [_row("20261207", 1445), _row("20261208", 1450), _row("20261209", 1451)]
+    monkeypatch.setattr(market, "fetch_latest_0amv_daily", lambda **_: ({}, rows[-1:]))
+    monkeypatch.setattr(market, "fetch_0amv_daily_history", lambda **_: ({}, rows))
+    df, _ = fetch_active_market_value_daily(paths=paths, prov=prov)
+    assert df.close.tolist() == [1478, 1445, 1450, 1451]
+    before = path.read_bytes()
+    monkeypatch.setattr(market, "fetch_latest_0amv_daily", lambda **_: ({}, []))
+    with pytest.raises(RuntimeError, match="no daily rows"):
+        fetch_active_market_value_daily(paths=paths, prov=prov)
+    assert path.read_bytes() == before
+
+
 def test_fetch_active_market_cli_writes_daily_file(monkeypatch, tmp_path: Path, capsys) -> None:
     paths = MarketDataPaths(tmp_path / "data")
     paths.active_market_value_dir.mkdir(parents=True, exist_ok=True)

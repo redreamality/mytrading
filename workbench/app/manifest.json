@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "appId": "workbench.0a0303f3-b034-4833-b774-2636e51c6ddf",
+  "registryName": "mytrading-cockpit",
+  "name": "mytrading 研究工作台",
+  "description": "面向 A 股日终研究与模型决策的只读控制面",
+  "changelog": "Phase 0：只读仓库扫描、运行账本、质量门、日终研究 cockpit、每日选股与研究结论、策略有效性筛选、回测实验室与交易图集索引。",
+  "version": "0.1.0",
+  "sdkVersion": "1.0.0",
+  "runtime": "node22-sqlite-v1",
+  "build": {
+    "profile": "typescript-react-v1",
+    "server": "src/server/index.ts",
+    "ui": "index.html"
+  },
+  "server": "dist/server/index.mjs",
+  "ui": "dist/ui",
+  "migrations": "migrations",
+  "capabilities": [],
+  "dependencies": [],
+  "resources": [],
+  "contributions": []
+}

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>隔日交易台 · MyTrading</title>
+<style>__CSS__</style>
+</head>
+<body>
+<header><div class="shell top">
+  <strong class="brand"><span id="logo"></span>MyTrading</strong>
+  <nav aria-label="交易台"><button data-page="plan">每日计划</button><button data-page="archive">交易记录</button><button data-page="test">策略检验</button></nav>
+  <span class="mode">模拟账户</span>
+</div></header>
+<main class="shell">
+  <section class="title">
+    <div><h1>隔日交易计划</h1><p id="stamp"></p></div>
+    <div class="row" id="controls">
+      <div class="row arrows"><button id="prev" title="上一交易日" aria-label="上一交易日"></button>
+      <input type="date" id="date" aria-label="计划日期">
+      <button id="next" title="下一交易日" aria-label="下一交易日"></button></div>
+      <button id="latest">最新</button>
+      <button id="export" title="导出当日计划" aria-label="导出当日计划"></button>
+    </div>
+  </section>
+  <div role="status" id="warning" hidden></div>
+  <section id="plan">
+    <div class="facts" id="facts"></div>
+    <div class="headline"><h2>买卖指令</h2><span id="counts"></span></div>
+    <div id="actions"></div>
+    <div class="split">
+      <section>
+        <div class="headline"><h2>市场广度</h2><span>近 30 个交易日 · 下跌家数占比</span></div>
+        <div id="chart"></div><p id="caption"></p>
+      </section>
+      <section><div class="headline"><h2>最近操作</h2><button class="link" data-show="archive">全部记录</button></div>
+      <div id="recent"></div></section>
+    </div>
+  </section>
+  <section id="archive" hidden></section>
+  <section id="test" hidden></section>
+  <footer>普跌反弹 · 0AMV 与白线防守　|　模拟研究，非实盘持仓　|　北京时间</footer>
+</main>
+<script>const DATA=__PAYLOAD__, icons=__ICONS__;</script>
+<script>__JS__</script>
+</body></html>

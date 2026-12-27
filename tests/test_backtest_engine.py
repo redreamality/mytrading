@@ -326,3 +326,44 @@ class TestBacktestEngine:
         engine = BacktestEngine(BacktestConfig(initial_capital=100_000, max_positions=1))
         result = engine.run(strategy, data, "2024-01-01", "2024-11-01")
         assert len(result.trades) >= 1
+
+    def test_pending_sell_is_kept_when_next_open_is_limit_down(self):
+        class LimitDownExitStrategy(StrategyBase):
+            name = "limit_down_exit"
+
+            def _validate_params(self) -> None:
+                return None
+
+            def _passes_filters(self, hist: pd.DataFrame) -> bool:
+                return False
+
+            def select(self, day: pd.Timestamp, data: dict[str, pd.DataFrame]) -> list[str]:
+                return ["000001"] if str(pd.Timestamp(day).date()) == "2024-01-01" else []
+
+            def get_stop_loss(self):
+                return None
+
+            def get_profit_runner(self):
+                return None
+
+            def get_sell_signal(self, position, current_bar, history):
+                return True, "S1 测试卖出"
+
+        dates = pd.date_range("2024-01-01", periods=6, freq="D")
+        frame = pd.DataFrame(
+            {
+                "date": dates,
+                "open": [10.0, 10.0, 9.5, 8.55, 9.3, 9.2],
+                "high": [10.2, 10.2, 9.7, 9.5, 9.5, 9.4],
+                "low": [9.8, 9.8, 9.3, 8.5, 9.1, 9.0],
+                "close": [10.0, 10.0, 9.5, 9.4, 9.3, 9.2],
+                "volume": [1000.0] * 6,
+            }
+        )
+
+        result = BacktestEngine(
+            BacktestConfig(initial_capital=100_000, max_positions=1, position_size=0.5)
+        ).run(LimitDownExitStrategy(), {"000001": frame}, "2024-01-01", "2024-01-06")
+
+        assert result.trades
+        assert result.trades[0].sell_date == date(2024, 1, 5)

@@ -32,6 +32,17 @@ def _pct_change(hist: pd.DataFrame) -> float | None:
     return cur / prev - 1.0
 
 
+def _open_pct_change(hist: pd.DataFrame) -> float | None:
+    """返回最后一根 K 线开盘相对前一收盘的涨跌幅。"""
+    if len(hist) < 2 or "open" not in hist.columns:
+        return None
+    current_open = float(hist.iloc[-1]["open"])
+    previous_close = float(hist.iloc[-2]["close"])
+    if previous_close <= 0:
+        return None
+    return current_open / previous_close - 1.0
+
+
 def is_limit_up(code: str, hist: pd.DataFrame) -> bool:
     pct = _pct_change(hist)
     if pct is None:
@@ -42,6 +53,19 @@ def is_limit_up(code: str, hist: pd.DataFrame) -> bool:
 
 def is_limit_down(code: str, hist: pd.DataFrame) -> bool:
     pct = _pct_change(hist)
+    if pct is None:
+        return False
+    threshold = -(limit_threshold(code) - LIMIT_TOLERANCE)
+    return pct <= threshold
+
+
+def blocked_at_open(code: str, previous: float, opening: float, buy: bool) -> bool:
+    change = opening / previous - 1
+    return (change if buy else -change) >= limit_threshold(code) - LIMIT_TOLERANCE
+
+
+def is_limit_down_at_open(code: str, hist: pd.DataFrame) -> bool:
+    pct = _open_pct_change(hist)
     if pct is None:
         return False
     threshold = -(limit_threshold(code) - LIMIT_TOLERANCE)

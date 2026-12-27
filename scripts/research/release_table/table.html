@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模型发布与股票涨跌幅 · 事件时间线</title>
+<style>@theme.css
+@monthly.css
+@sentiment.css
+@signals.css</style>
+<body>
+<header>
+  <div><h1>模型发布与股票涨跌幅</h1>
+  <div class="meta">2022.11 至 2026.12　 ·　 行情截至 @cutoff</div></div>
+  <button id="hardware">昇腾 910 / 950  ·  成本拆解</button>
+  <div id="period" class="segments" role="group" aria-label="观察周期">
+    <button data-p="1">次日</button><button data-p="2">后 3 日</button><button data-p="3">后一周</button>
+    <button data-p="5">两周</button><button data-p="6">一个月</button>
+    <button data-p="0">首日</button><button data-p="4">首日起 5 日</button>
+  </div>
+</header>
+<main>
+  <div class="filters">
+    <input type="search" id="query" aria-label="搜索模型或日期" placeholder="模型 / 日期">
+    <details class="multi" id="maker"></details>
+    <details class="multi" id="modality"></details>
+    <select id="scope" aria-label="事件范围">
+      <option value="">全部事件</option><option value="ascend">昇腾披露</option>
+      <option value="open">权重开放日</option><option value="weights">有权重记录（含事后）</option>
+      <option value="release">模型发布</option>
+      <option value="update">服务更新</option>
+    </select>
+    <details class="multi" id="openness"></details>
+    <details class="multi" id="market"></details>
+    <details class="multi" id="stage"></details>
+    <label><input id="only" type="checkbox">仅关联</label>
+    <button id="signals" aria-haspopup="dialog">四项筛选</button>
+    <button id="reset">重置</button>
+    <button id="about">口径与来源</button>
+  </div>
+  <div id="status">
+    <div id="view" class="segments" role="group" aria-label="时间线">
+      <button data-view="month">按月</button><button data-view="event">按事件</button>
+    </div>
+    <div id="pulse">
+      <button id="feedbackInfo" title="体感来源与覆盖">发布体感</button>
+      <div class="segments" role="group" aria-label="发布后体感窗口">
+        <button data-feedback="0">24h</button><button data-feedback="1">72h</button><button data-feedback="2">7天</button>
+      </div>
+      <label><input type="checkbox" id="rated">仅有体感</label>
+    </div>
+    <span id="count" aria-live="polite"></span><span id="definition"></span>
+    <div id="legend"><span id="length"></span>　<span>−5%</span><i></i><span>+5%</span></div>
+  </div>
+  <div id="grid"><table aria-label="各股票在模型事件窗口内的涨跌幅"><thead></thead><tbody></tbody></table>
+    <p id="noStocks" hidden>所选市场与环节没有匹配的股票。</p>
+  </div>
+</main>
+<dialog><form method="dialog"><button>关闭</button></form><article></article></dialog>
+<script id="dataset" type="application/json">@payload</script>
+<script>
+@matrix.js
+@filters.js
+@details.js
+@supply.js
+@monthly.js
+@sentiment.js
+@signals.js
+draw();
+</script>
+</body></html>
