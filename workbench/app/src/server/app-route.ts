@@ -10,6 +10,9 @@ import { scanRepository } from './repository';
 import { WorkbenchHostError } from '../../sdk/host.mjs';
 
 export function registerAppRoute(app: WorkbenchServer): void {
+  // 同一轮页面刷新并发加载三个视图，完成后即释放，下一次刷新仍读磁盘。
+  let pending: ReturnType<typeof scanRepository> | undefined;
+  const snapshot = () => pending ??= scanRepository().finally(() => { pending = undefined; });
   app.route('GET', '/api/app', async (): Promise<AppInfo> => {
     let platform: AppInfo['platform'] = 'connected';
     try { await app.host.capabilities.list(); }
@@ -18,11 +21,11 @@ export function registerAppRoute(app: WorkbenchServer): void {
     }
     return { name: app.manifest.name, version: app.manifest.version, platform };
   });
-  app.route('GET', '/api/overview', async () => buildOverview(app.database, await scanRepository()));
-  app.route('GET', '/api/daily', async () => buildDaily(await scanRepository()));
-  app.route('GET', '/api/data-health', async () => buildDataHealth(await scanRepository()));
+  app.route('GET', '/api/overview', async () => buildOverview(app.database, await snapshot()));
+  app.route('GET', '/api/daily', async () => buildDaily(await snapshot()));
+  app.route('GET', '/api/data-health', async () => buildDataHealth(await snapshot()));
   app.route('GET', '/api/backtests', async () => {
-    const scan = await scanRepository();
+    const scan = await snapshot();
     const targetDate = typeof scan.sync?.target_date === 'string' ? scan.sync.target_date : null;
     return buildBacktestLab(scan, targetDate);
   });

@@ -1,3 +1,5 @@
+import type { AutomationRun, EvidenceBatch, PaperAccount, ResearchDocument } from './evidence';
+
 export type HealthState = 'passed' | 'warning' | 'stale' | 'blocked' | 'unknown';
 
 export interface StatusMetric {
@@ -24,6 +26,10 @@ export interface OverviewData {
 
 export interface DailyData {
   targetDate: string | null;
+  run: AutomationRun;
+  accounts: PaperAccount[];
+  documents: ResearchDocument[];
+  evidence: EvidenceBatch;
   state: HealthState;
   selection: {
     state: HealthState;
@@ -122,11 +128,14 @@ export interface BacktestLabResponse {
 }
 
 export function isOverviewData(value: unknown): value is OverviewData {
-  return value !== null && typeof value === 'object' && 'targetDate' in value && 'daily' in value && 'dataGate' in value && 'timeline' in value && 'research' in value;
+  return value !== null && typeof value === 'object' && 'targetDate' in value && 'daily' in value && isDailyData(value.daily) && 'dataGate' in value && 'timeline' in value && 'research' in value;
 }
 
 export function isDailyData(value: unknown): value is DailyData {
-  return value !== null && typeof value === 'object' && 'targetDate' in value && 'selection' in value && 'research' in value && 'schedule' in value;
+  if (value === null || typeof value !== 'object') return false;
+  const data = value as Partial<DailyData>;
+  return !!data.selection && !!data.research && Array.isArray(data.run?.stages) && Array.isArray(data.accounts)
+    && Array.isArray(data.documents) && Array.isArray(data.evidence?.signals);
 }
 
 export function isDataHealthResponse(value: unknown): value is DataHealthResponse {

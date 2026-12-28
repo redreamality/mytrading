@@ -1,4 +1,24 @@
-# 工作台模板
+# mytrading 研究工作台
+
+在 mytrading 根目录使用 Node 22.16+（22.x）和 pnpm 10.22.0：
+
+```powershell
+pnpm --dir workbench install --frozen-lockfile --ignore-scripts
+pnpm --dir workbench build
+pnpm --dir workbench test
+pnpm --dir workbench dev
+```
+
+打开终端输出的预览地址。默认「每日研究」展示最新自动化状态、最近选股批次、模拟账户和文档索引。展开候选查看同日信号与研究错误；验证账本不代表默认账户。工作台只读取本地产物，缺失时显示空状态。`build` 包含清单、依赖、类型检查和前后端构建。另开终端验证浏览器交互：
+
+```powershell
+$env:MYTRADING_PREVIEW_URL = Read-Host '粘贴 pnpm dev 输出的完整地址'
+uv run --group e2e pytest -q tests/test_research_desk_e2e.py
+```
+
+测试使用本机 Chrome 或 Playwright Chromium。首次缺少浏览器时可用 `uv run --group e2e playwright install chromium`。本项目已初始化，无需再次执行下方模板初始化命令。
+
+## 原模板说明
 
 让 Codex、Claude Code 等外部 AI 工具创建工作台。无需安装 Floatboat，就能运行真实 React 页面、Node HTTP 服务和 SQLite。仓库托管在 [floatboatai/floatboat-workbench-template](https://github.com/floatboatai/floatboat-workbench-template)，目前为私有仓库，暂不开源，也未选择开源许可证；详见 [公开状态](PUBLICATION.md)。
 

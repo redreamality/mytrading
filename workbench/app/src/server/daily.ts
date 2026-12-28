@@ -1,5 +1,10 @@
 import { access, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { AutomationRun, EvidenceBatch, PaperAccount, ResearchDocument } from '../contracts/evidence';
+import { latestRun, readEvidence } from './automation.ts';
+import { isoDay } from './artifact-reader.ts';
+import { scanAccounts } from './paper-account.ts';
+import { researchIndex } from './research-documents.ts';
 
 type JsonObject = Record<string, unknown>;
 export type DailyStrategyState = 'succeeded' | 'no_signal' | 'blocked' | 'failed';
@@ -17,27 +22,36 @@ export interface DailyResearchScan {
   date: string | null; path: string | null; title: string | null;
   conclusions: DailyConclusionScan[]; uncertainties: string[];
 }
-export interface DailyScan { targetDate: string | null; selection: DailySelectionScan; research: DailyResearchScan }
+export interface DailyScan {
+  targetDate: string | null; selection: DailySelectionScan; research: DailyResearchScan;
+  run: AutomationRun; evidence: EvidenceBatch; accounts: PaperAccount[]; documents: ResearchDocument[];
+}
 
 export async function scanDaily(root: string, targetDate: string | null): Promise<DailyScan> {
-  const date = targetDate ?? normalizeDate((await datedDirectories(join(root, 'artifacts', 'selection')))[0] ?? null);
+  const date = isoDay(targetDate) ?? isoDay((await datedDirectories(join(root, 'artifacts', 'selection')))[0]);
   const compact = date?.replaceAll('-', '') ?? null;
   const selectionRoot = join(root, 'artifacts', 'selection');
   const selectionDir = await selectionDirectory(selectionRoot, date, compact);
   const summaryPath = selectionDir ? join(selectionDir, 'summary.json') : null;
   const summary = summaryPath ? await readJson(summaryPath) : null;
   const resultPath = compact ? join(selectionRoot, `selection_result_${compact}.csv`) : null;
-  const selection = await readSelection(date, selectionDir, summary, summaryPath, resultPath);
-  const research = await readResearch(root, date, compact);
-  return { targetDate: date, selection, research };
+  const dated = summary && isoDay(summary.date) === date ? summary : null;
+  const [selection, research, run, evidence, accounts, documents] = await Promise.all([
+    readSelection(date, selectionDir, dated, summaryPath, resultPath),
+    readResearch(root, date, compact), latestRun(root), readEvidence(root, date),
+    scanAccounts(root), researchIndex(root, date),
+  ]);
+  return { targetDate: run.date ?? date, selection, research, run, evidence, accounts, documents };
 }
 
 async function readSelection(date: string | null, directory: string | null, summary: JsonObject | null, summaryPath: string | null, resultPath: string | null): Promise<DailySelectionScan> {
   const strategies = object(summary?.strategies);
   const rows: DailyStrategyScan[] = [];
   for (const [id, raw] of Object.entries(strategies)) {
-    const item = object(raw); const path = directory ? join(directory, `${id}.json`) : null;
-    const result = path ? await readJson(path) : null; const metadata = object(item.metadata ?? result?.metadata);
+    const item = object(raw); const path = directory && /^[\w-]+$/.test(id) ? join(directory, `${id}.json`) : null;
+    const content = path ? await readJson(path) : null;
+    const result = content?.date && isoDay(content.date) !== date ? null : content;
+    const metadata = object(item.metadata ?? result?.metadata);
     const gate = object(metadata.red_layer_gate); const decision = object(object(gate.last_decisions)[date ?? '']);
     const candidates = number(item.picks_count, Array.isArray(result?.picks) ? result?.picks.length : 0);
     const blocked = number(gate.filtered_count); const gateReason = text(decision.reason, null);
@@ -83,8 +97,7 @@ function truncate(value: string, limit: number) { return value.length > limit ? 
 function object(value: unknown): JsonObject { return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as JsonObject : {}; }
 function text(value: unknown, fallback: string | null = '') { return typeof value === 'string' ? value : fallback; }
 function number(value: unknown, fallback = 0) { return typeof value === 'number' && Number.isFinite(value) ? value : fallback; }
-function numberOrNull(value: unknown) { const parsed = typeof value === 'number' ? value : Number(value); return Number.isFinite(parsed) ? parsed : null; }
-function normalizeDate(value: string | null) { return value?.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3') ?? null; }
+function numberOrNull(value: unknown) { const parsed = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN; return Number.isFinite(parsed) ? parsed : null; }
 async function readJson(path: string): Promise<JsonObject | null> { try { const value: unknown = JSON.parse(await readFile(path, 'utf8')); return value !== null && typeof value === 'object' && !Array.isArray(value) ? { ...(value as JsonObject), __path: path } : null; } catch { return null; } }
 async function exists(path: string) { try { await access(path); return true; } catch { return false; } }
 async function selectionDirectory(root: string, date: string | null, compact: string | null) {

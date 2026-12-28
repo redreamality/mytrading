@@ -4,7 +4,7 @@
   "registryName": "mytrading-cockpit",
   "name": "mytrading 研究工作台",
   "description": "面向 A 股日终研究与模型决策的只读控制面",
-  "changelog": "Phase 0：只读仓库扫描、运行账本、质量门、日终研究 cockpit、每日选股与研究结论、策略有效性筛选、回测实验室与交易图集索引。",
+  "changelog": "每日研究：按日期核对自动化阶段、选股信号、研究记录及独立模拟账本的已结算持仓和次日目标。",
   "version": "0.1.0",
   "sdkVersion": "1.0.0",
   "runtime": "node22-sqlite-v1",

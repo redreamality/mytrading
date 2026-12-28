@@ -12,6 +12,7 @@
     "workbench:check": "node tooling/cli.mjs check",
     "workbench:preview": "node tooling/cli.mjs preview",
     "dev": "node tooling/cli.mjs preview",
+    "build": "node tooling/cli.mjs check",
     "workbench:pack": "node tooling/cli.mjs pack",
     "package": "node tooling/cli.mjs pack",
     "workbench:guide": "node tooling/guide.mjs",

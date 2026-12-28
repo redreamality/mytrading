@@ -12,7 +12,8 @@ export function buildDaily(scan: RepositoryScan): DailyData {
   const researchState: HealthState = !research.path ? 'unknown' : research.conclusions.length ? 'passed' : 'warning';
   return {
     targetDate: daily.targetDate,
-    state: overallState(selectionState, researchState),
+    run: daily.run, accounts: daily.accounts, documents: daily.documents, evidence: daily.evidence,
+    state: daily.run.status === 'failed' || daily.run.completion?.task === false ? 'warning' : overallState(selectionState, researchState),
     selection: { state: selectionState, date: selection.date, totalStocks: selection.totalStocks, candidates: candidateCount, strategies: selection.strategies, picks: selection.picks, summaryPath: selection.summaryPath, resultPath: selection.resultPath },
     research: { state: researchState, date: research.date, path: research.path, title: research.title, conclusions: research.conclusions, uncertainties: research.uncertainties },
     schedule: {

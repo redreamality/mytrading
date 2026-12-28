@@ -52,7 +52,7 @@ export async function scanRepository(start = process.cwd()): Promise<RepositoryS
       rq2: await scanResearch(root, 'rq2', true),
       rq3: await scanResearch(root, 'rq3', true),
     },
-    daily: await scanDaily(root, dateOf(sync?.value.target_date) ?? dateOf(selection?.value.date)),
+    daily: await scanDaily(root, dateOf(selection?.value.date) ?? dateOf(sync?.value.target_date)),
     backtests: await scanBacktests(root),
     workspace: await scanWorkspace(root),
   };
