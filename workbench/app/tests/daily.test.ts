@@ -6,6 +6,70 @@ import { test } from 'node:test';
 import { buildDaily } from '../src/server/daily-cockpit.ts';
 import { scanDaily } from '../src/server/daily.ts';
 import type { RepositoryScan } from '../src/server/repository.ts';
+import { scanAccounts } from '../src/server/paper-account.ts';
+
+async function put(root: string, path: string, value: unknown) {
+  const target = join(root, path);
+  await mkdir(join(target, '..'), { recursive: true });
+  await writeFile(target, typeof value === 'string' ? value : JSON.stringify(value));
+}
+
+test('休市报告、上批候选和研究错误按各自日期显示，排除异日证据', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'desk-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const day = '2026-12-25';
+  const sync = 'artifacts/automation/sync/20261225';
+  await put(root, 'artifacts/automation/daily/20261227/state.json', {
+    target_date: '2026-12-27', status: 'complete', stages: { report: { status: 'ok', command: ['private'] } },
+  });
+  await put(root, 'artifacts/automation/sync/20261227/run_report.md', '# 2026-12-27 休市');
+  await put(root, 'artifacts/selection/selection_result_20261225.csv', '\uFEFF股票代码,计划止损价\n002010,\n');
+  await put(root, 'docs/research/selection-20261224.md', '# 上次研究\n旧结论');
+  await put(root, `${sync}/research_002010.md`, '# 公司研究\n当日摘录');
+  await put(root, `${sync}/research_verification.json`, { target_date: day, record_count: 0, errors: { '002010': '失败' } });
+  const signal = { strategy: 's1', code: '002010', date: day, single_stock_confirmed: true, rationale: ['理由'] };
+  await put(root, `${sync}/signal_evidence.json`, {
+    target_date: day, ok: true, results: [signal, { ...signal, date: '2026-12-24' }],
+  });
+  const scan = await scanDaily(root, day);
+  assert.equal(scan.targetDate, '2026-12-27');
+  assert.match(scan.run.report!, /休市/);
+  assert.deepEqual(scan.run.stages, [{ id: 'report', status: 'ok', seconds: null }]);
+  assert.equal(scan.selection.date, day);
+  assert.equal(scan.selection.picks[0].stopPrice, null);
+  assert.equal(scan.evidence.signals.length, 1);
+  assert.equal(scan.evidence.errors['002010'], '失败');
+  assert.equal(scan.evidence.researched, 0);
+  assert.deepEqual(scan.documents.map(doc => doc.date), [day, '2026-12-24']);
+  assert.equal(scan.documents[0].excerpt, '当日摘录');
+  assert.equal(scan.research.path, null);
+  await put(root, `${sync}/signal_evidence.json`, { target_date: '2026-12-24', results: [signal] });
+  assert.equal((await scanDaily(root, day)).evidence.signals.length, 0);
+});
+
+test('默认账本与验证账本隔离，不从计划或损坏记录推断成交', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'desk-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const date = '2026-12-18';
+  const session = {
+    settled: { as_of_date: date, cash: 3000, positions: [{ code: '000001', shares: 100 }] },
+    plan: { decision_date: date, plan_for: 'next', actions: [{ action: 'buy', code: '000002', shares: 200 }],
+      resulting_state: { cash: 500, positions: [{ code: '000002', shares: 200 }] } },
+  };
+  await put(root, `artifacts/paper-check-1219/account/paper/${date}.json`, session);
+  const [missing, check] = await scanAccounts(root);
+  assert.equal(missing.settled, null);
+  assert.equal(check.verification, true);
+  assert.equal(check.settled?.cash, 3000);
+  assert.equal(check.settled?.positions[0].code, '000001');
+  assert.equal(check.target?.positions[0].code, '000002');
+  assert.equal(check.actions?.[0].shares, 200);
+  await put(root, `artifacts/portfolio/paper/${date}.json`, session);
+  await put(root, 'artifacts/portfolio/paper/2026-12-21.json', session);
+  const [invalid] = await scanAccounts(root);
+  assert.equal(invalid.settled, null);
+  assert.match(invalid.issue!, /不一致/);
+});
 
 test('每日扫描按目标日读取选股、候选和研究结论', async () => {
   const root = await mkdtemp(join(tmpdir(), 'mytrading-daily-'));
