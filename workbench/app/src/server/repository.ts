@@ -1,3 +1,4 @@
+import { closedTrades, inputChecks } from './input-checks.ts';
 import { execFileSync } from 'node:child_process';
 import { access, readdir, readFile, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -8,6 +9,7 @@ import { scanDaily, type DailyScan } from './daily';
 type JsonObject = Record<string, unknown>;
 const dateOf = (value: unknown) => typeof value === 'string' && /^\d{4}-?\d{2}-?\d{2}$/.test(value) ? value.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3') : null;
 export interface RepositoryScan {
+  inputs?: Awaited<ReturnType<typeof inputChecks>>;
   root: string;
   sync: JsonObject | null;
   syncPath: string | null;
@@ -24,6 +26,7 @@ export interface RepositoryScan {
 }
 export interface ResearchScan { artifactPath: string | null; artifactDate: string | null; dataAsOf: string | null; metadata: JsonObject | null }
 export interface BacktestScan {
+  ledger?: ReturnType<typeof closedTrades>;
   id: string; kind: 'report' | 'experiment'; strategy: string | null; label: string;
   periodStart: string | null; periodEnd: string | null; generatedAt: string | null;
   metrics: JsonObject; jsonPath: string | null; htmlPath: string | null;
@@ -43,7 +46,7 @@ export async function scanRepository(start = process.cwd()): Promise<RepositoryS
   const portfolioPath = join(root, 'artifacts', 'portfolio', 'model_state_latest.json');
   const portfolio = await readJson(portfolioPath);
   return {
-    root, sync: sync?.value ?? null, syncPath: sync?.path ?? null,
+    root, inputs: await inputChecks(root, [dateOf(selection?.value.date), dateOf(sync?.value.target_date)].filter(Boolean).sort().at(-1) ?? null), sync: sync?.value ?? null, syncPath: sync?.path ?? null,
     selection: selection?.value ?? null, selectionPath: selection?.path ?? null,
     decision: decision?.value ?? null, decisionPath: decision?.path ?? null,
     portfolio: portfolio ? portfolio.value : null, portfolioPath: portfolio ? portfolioPath : null,
@@ -120,7 +123,7 @@ async function scanBacktests(root: string): Promise<RepositoryScan['backtests']>
     const parsed = await readJson(join(base, name));
     if (!parsed) continue;
     const htmlPath = join(base, name.replace(/\.json$/, '.html'));
-    reports.push({ id: `report:${name}`, kind: 'report', strategy: match.groups.strategy, label: match.groups.strategy, periodStart: match.groups.start, periodEnd: match.groups.end, generatedAt: textValue(parsed.value.generated_at), metrics: objectValue(parsed.value.metrics), jsonPath: parsed.path, htmlPath: await exists(htmlPath) ? htmlPath : null, directoryPath: null, summary: null, lastModified: await modifiedDate(parsed.path) });
+    reports.push({ ledger: closedTrades(parsed.value), id: `report:${name}`, kind: 'report', strategy: match.groups.strategy, label: match.groups.strategy, periodStart: match.groups.start, periodEnd: match.groups.end, generatedAt: textValue(parsed.value.generated_at), metrics: objectValue(parsed.value.metrics), jsonPath: parsed.path, htmlPath: await exists(htmlPath) ? htmlPath : null, directoryPath: null, summary: null, lastModified: await modifiedDate(parsed.path) });
   }
   const experiments: BacktestScan[] = [];
   try {

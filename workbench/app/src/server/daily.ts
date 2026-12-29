@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { AutomationRun, EvidenceBatch, PaperAccount, ResearchDocument } from '../contracts/evidence';
 import { latestRun, readEvidence } from './automation.ts';
 import { isoDay } from './artifact-reader.ts';
+import { scanPromotions } from './promotion-scan.ts';
 import { scanAccounts } from './paper-account.ts';
 import { researchIndex } from './research-documents.ts';
 
@@ -23,6 +24,7 @@ export interface DailyResearchScan {
   conclusions: DailyConclusionScan[]; uncertainties: string[];
 }
 export interface DailyScan {
+  promotions: import('../contracts/promotion').Promotion[];
   targetDate: string | null; selection: DailySelectionScan; research: DailyResearchScan;
   run: AutomationRun; evidence: EvidenceBatch; accounts: PaperAccount[]; documents: ResearchDocument[];
 }
@@ -41,7 +43,7 @@ export async function scanDaily(root: string, targetDate: string | null): Promis
     readResearch(root, date, compact), latestRun(root), readEvidence(root, date),
     scanAccounts(root), researchIndex(root, date),
   ]);
-  return { targetDate: run.date ?? date, selection, research, run, evidence, accounts, documents };
+  return { promotions: await scanPromotions(root, accounts), targetDate: run.date ?? date, selection, research, run, evidence, accounts, documents };
 }
 
 async function readSelection(date: string | null, directory: string | null, summary: JsonObject | null, summaryPath: string | null, resultPath: string | null): Promise<DailySelectionScan> {

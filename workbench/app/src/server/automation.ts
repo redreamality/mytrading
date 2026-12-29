@@ -1,3 +1,4 @@
+import { sha } from './ledger-trail.ts';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AutomationRun, EvidenceBatch } from '../contracts/evidence';
@@ -38,6 +39,20 @@ export async function readEvidence(root: string, date: string | null): Promise<E
   const research = await artifact(root, `${syncDir(date)}/research_verification.json`);
   if (research && isoDay(research.target_date) === date) {
     batch.researched = numberOf(research.record_count);
+    if (Array.isArray(research.reports)) {
+      const valid = new Set<string>();
+      for (const report of research.reports) {
+        const item = row(report), code = stringOf(item?.code);
+        if (!code || !/^\d{6}$/.test(code)) continue;
+        const file = join(root, syncDir(date), 'research_' + code + '.md');
+        const text = (await readFile(file, 'utf8').catch(() => '')).replaceAll('\r\n', '\n');
+        const dates = [...text.matchAll(/\[(\d{4}-\d\d-\d\d)[^\]]*\]\(https?:/g)].map(m => isoDay(m[1]));
+        if (!text || sha(text) !== item?.sha256 || !dates.length || dates.some(d => !d || d > date)) {
+          batch.errors[code] = '逐股来源摘要或披露日期待核';
+        } else valid.add(code);
+      }
+      batch.researched = valid.size;
+    }
     for (const [code, error] of Object.entries(row(research.errors) ?? {})) {
       if (/^\d{6}$/.test(code) && typeof error === 'string') batch.errors[code] = error;
     }

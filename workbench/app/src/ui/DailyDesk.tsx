@@ -51,7 +51,7 @@ function Run({ run }: { run: AutomationRun }) {
   </section>;
 }
 
-function Documents({ data }: { data: DailyData }) {
+export function Documents({ data }: { data: DailyData }) {
   const [query, setQuery] = useState('');
   const { research, documents } = data;
   const visible = documents.filter(d => `${d.date ?? ''} ${d.title} ${d.path} ${d.excerpt}`
@@ -69,18 +69,18 @@ function Documents({ data }: { data: DailyData }) {
     <div className="document-list">
       {visible.map(d => <details key={d.path}>
         <summary>{d.title}<small>{d.date ?? '日期未知'} · {d.path}</small></summary>
-        <p>{d.excerpt || '没有可读摘录'}</p>
+        <p>{data.evidence.errors[d.path.match(/research_(\d{6})\.md$/)?.[1] ?? ''] || d.excerpt || '没有可读摘录'}</p>
       </details>)}
       {!visible.length && <p>{documents.length ? '没有匹配的文档' : '暂无研究文档'}</p>}
     </div>
   </section>;
 }
 
-export function DailyPanel({ data }: { data: DailyData }) {
+export function DailyPanel({ data, query, setQuery }: { data: DailyData; query: string; setQuery: (s: string) => void }) {
   return <div className="daily-desk">
     <Run run={data.run} />
     <div className="desk-columns">
-      <CandidateEvidence data={data} />
+      <CandidateEvidence data={data} query={query} setQuery={setQuery} />
       <div>
         <PaperAccounts accounts={data.accounts} date={data.targetDate} />
         <Documents data={data} />

@@ -95,3 +95,18 @@ test('每日扫描按目标日读取选股、候选和研究结论', async () =>
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('披露日晚于选股日的研究不能计入已核验数量', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'desk-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const sync = 'artifacts/automation/sync/20261225';
+  const date = '2026-12-25';
+  const text = '[2026-12-26 公告](https://example.org/report)';
+  const { createHash } = await import('node:crypto');
+  await put(root, `${sync}/research_000001.md`, text);
+  await put(root, `${sync}/research_verification.json`, { target_date: date, record_count: 1,
+    reports: [{ code: '000001', sha256: createHash('sha256').update(text).digest('hex') }] });
+  const { evidence } = await scanDaily(root, date);
+  assert.equal(evidence.researched, 0);
+  assert.match(evidence.errors['000001'], /披露日期/);
+});
