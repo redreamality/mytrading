@@ -1,15 +1,54 @@
 from __future__ import annotations
 
+import logging
 import os
 import re
 import shutil
 import subprocess
 import tempfile
+import time
 from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from daily_records import dated, digest, require, save, write_text
+
+
+def _diagnostic(proc, prompt):
+    parts = []
+    for label, raw in (("stderr", proc.stderr), ("stdout", proc.stdout)):
+        if not raw:
+            continue
+        text = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else raw
+        text = text.replace("\r\n", "\n").replace(prompt, "")
+        text = re.sub(r"(?i)\b(?:authorization|bearer|[\w-]*(?:api[_ -]?key|token|password))"
+                      r"""["']?[ \t:=]+[^\n]+""", "[redacted]", text)
+        text = re.sub(r"(?i)\bsk-[^\s\"']+", "[redacted]", text)
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
+        if lines:
+            excerpt = " | ".join(lines)
+            if len(excerpt) > 1600:
+                important = [line for line in lines if re.search(
+                    r"401|unauthorized|network|connection|approval|denied|timeout|审批|网络", line, re.I)]
+                excerpt = " | ".join(important)[:800] + " … " + excerpt[-800:]
+            parts.append(f"{label}: {excerpt}")
+    return "; ".join(parts) or "CLI 无诊断输出"
+
+
+def _cleanup(folder):
+    # Windows 上子进程退出后，文件句柄可能仍短暂占用；清理失败不能覆盖研究结果。
+    for delay in (0.05, 0.1, 0.2, 0.4, 0.8, None):
+        try:
+            shutil.rmtree(folder)
+            return
+        except FileNotFoundError:
+            return
+        except OSError as exc:
+            locked = isinstance(exc, PermissionError) or getattr(exc, "winerror", 0) in (32, 33, 145)
+            if delay is None or not locked:
+                logging.getLogger(__name__).warning("研究临时目录清理失败 %s: %s", folder, exc)
+                return
+            time.sleep(delay)
 
 
 def research_stock(target, code, name):
@@ -26,15 +65,28 @@ def research_stock(target, code, name):
     cli = shutil.which("codex")
     require(cli, "找不到 codex CLI")
     env = {k: v for k, v in os.environ.items() if "WEBHOOK" not in k.upper()}
-    with tempfile.TemporaryDirectory() as folder:
+    folder = tempfile.mkdtemp(prefix="stock-research-")
+    try:
         result = Path(folder) / "result.md"
         cmd = [cli, "exec", "--sandbox", "read-only", "--ephemeral", "--skip-git-repo-check",
                "--ignore-user-config", "-c", 'web_search="live"', "-c", "features.shell_tool=false",
                "-o", str(result), "-"]
-        proc = subprocess.run(cmd, cwd=folder, env=env, input=prompt.encode(), timeout=900,
-                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        require(proc.returncode == 0, f"{code} 研究进程退出码 {proc.returncode}")
-        return result.read_text("utf-8").strip() + "\n"
+        try:
+            proc = subprocess.run(cmd, cwd=folder, env=env, input=prompt.encode(), timeout=900,
+                                  capture_output=True)
+        except subprocess.TimeoutExpired as exc:
+            raise ValueError(f"{code} 研究超时 {exc.timeout}s: {_diagnostic(exc, prompt)}") from exc
+        if proc.returncode:
+            raise ValueError(f"{code} 研究进程退出码 {proc.returncode}: {_diagnostic(proc, prompt)}")
+        try:
+            text = result.read_text("utf-8").strip()
+        except (OSError, UnicodeError) as exc:
+            raise ValueError(f"{code} 读取 result.md 失败 ({exc}): {_diagnostic(proc, prompt)}") from exc
+        if not text:
+            raise ValueError(f"{code} result.md 为空: {_diagnostic(proc, prompt)}")
+        return text + "\n"
+    finally:
+        _cleanup(folder)
 
 
 def parse_stock(target, code, name, text, *, legacy=False):
