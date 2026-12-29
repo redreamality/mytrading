@@ -1,4 +1,4 @@
-import { useState } from 'react';
+
 import type { DailyData } from '../contracts/cockpit';
 import type { SignalEvidence } from '../contracts/evidence';
 
@@ -13,9 +13,9 @@ function Signal({ item }: { item: SignalEvidence }) {
   </article>;
 }
 
-export function CandidateEvidence({ data }: { data: DailyData }) {
+export function CandidateEvidence({ data, query, setQuery }: { data: DailyData; query: string; setQuery: (s: string) => void }) {
   const { selection, evidence } = data;
-  const [query, setQuery] = useState('');
+
   const codes = [...new Set(selection.picks.map(p => p.code))];
   const confirmed = codes.filter(code => evidence.signals.some(s => s.code === code && s.confirmed)).length;
   const visible = codes.filter(code => selection.picks.some(p => p.code === code &&
@@ -60,7 +60,7 @@ export function CandidateEvidence({ data }: { data: DailyData }) {
         </summary>
         {picks.map((p, i) => <p key={i}>{p.selector} · 计划止损 {format(p.stopPrice)} · 盈亏比 {format(p.rewardRisk)} · 市值（亿元）{format(p.marketCap)}</p>)}
         {signals.map((s, i) => <Signal key={i} item={s} />)}
-        {document && <article><b>研究摘录 · {document.title}</b><p>{document.excerpt}</p><small>{document.path}</small></article>}
+        {document && !evidence.errors[code] && <article><b>研究摘录 · {document.title}</b><p>{document.excerpt}</p><small>{document.path}</small></article>}
         {evidence.errors[code] && <p>{evidence.errors[code]}</p>}
       </details>;
     })}

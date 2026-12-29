@@ -26,10 +26,11 @@ export interface EvidenceBatch {
 export interface PaperState {
   cash: number;
   equity: number | null;
-  positions: { code: string; shares: number; strategy: string | null }[];
+  positions: { code: string; shares: number; strategy: string | null; cost: number | null }[];
 }
 
 export interface PaperAccount {
+  trail?: import('./promotion').Trail;
   source: string;
   verification: boolean;
   date: string | null;

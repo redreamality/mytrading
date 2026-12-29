@@ -18,12 +18,12 @@ export function buildOverview(database: DatabaseSync, scan: RepositoryScan): Ove
   const noTrade = Array.isArray(kline.verified_no_trade) ? kline.verified_no_trade.length : 0;
   const universe = number(kline.universe_codes, number(mktcap.universe_codes));
   const covered = number(kline.target_date_covered);
-  const dataState: HealthState = scan.sync?.ok === true && failedCodes === 0 && number(kline.unexplained_stale_or_missing_codes && Array.isArray(kline.unexplained_stale_or_missing_codes) ? (kline.unexplained_stale_or_missing_codes as unknown[]).length : 0) === 0 ? 'passed' : scan.sync ? 'warning' : 'unknown';
+  const dataState: HealthState = scan.sync?.ok === true && universe > 0 && covered + noTrade >= universe && failedCodes === 0 && number(kline.unexplained_stale_or_missing_codes && Array.isArray(kline.unexplained_stale_or_missing_codes) ? (kline.unexplained_stale_or_missing_codes as unknown[]).length : 0) === 0 ? 'passed' : scan.sync ? 'warning' : 'unknown';
   const strategies = object(scan.selection?.strategies);
   const strategyValues = Object.values(strategies).map(object);
   const candidates = strategyValues.reduce((sum, item) => sum + number(item.picks_count), 0);
-  const market = findMarket(strategies, targetDate);
-  const blocked = market.allowed === false ? number(object(market).filtered_count, 0) : 0;
+  const market = findMarket(strategies, dateOf(scan.selection?.date));
+  const blocked = scan.daily.selection.strategies.reduce((n,s) => n + s.filteredCount, 0);
   const selectionState: HealthState = !scan.selection ? 'unknown' : candidates > 0 ? 'passed' : market.allowed === false ? 'blocked' : 'warning';
   const decisionDate = dateOf(scan.decision?.decision_date);
   const decisionState: HealthState = !scan.decision ? 'unknown' : decisionDate !== targetDate ? 'stale' : 'passed';
@@ -38,7 +38,7 @@ export function buildOverview(database: DatabaseSync, scan: RepositoryScan): Ove
     targetDate,
     daily: buildDaily(scan),
     dataGate: { state: dataState, label: stateLabel(dataState), detail: `${covered}/${universe || '?'} 只股票覆盖目标日，失败 ${failedCodes}，核验无成交 ${noTrade}`, asOf: dateOf(scan.sync?.target_date), sourcePath: scan.syncPath, universe, covered, noTrade, failed: failedCodes },
-    selection: { state: selectionState, label: stateLabel(selectionState), detail: scan.selection ? `${Object.keys(strategies).length} 个策略，${candidates} 个候选${market.allowed === false ? `，红层阻断约 ${blocked} 个过滤结果` : ''}` : '尚未找到选股运行', asOf: dateOf(scan.selection?.date), sourcePath: scan.selectionPath, strategies: Object.keys(strategies).length, candidates, blocked, noSignal: strategyValues.filter((item) => number(item.picks_count) === 0).length },
+    selection: { state: selectionState, label: stateLabel(selectionState), detail: scan.selection ? `${Object.keys(strategies).length} 个策略，${candidates} 个候选${blocked ? `，红层阻断 ${blocked} 个过滤结果` : ''}` : '尚未找到选股运行', asOf: dateOf(scan.selection?.date), sourcePath: scan.selectionPath, strategies: Object.keys(strategies).length, candidates, blocked, noSignal: strategyValues.filter((item) => number(item.picks_count) === 0).length },
     decision: { state: decisionState, label: stateLabel(decisionState), detail: scan.decision ? `${text(scan.decision.plan_for, '未声明计划日')}，${Object.entries(actions).map(([key, value]) => `${key} ${value}`).join(' · ') || '无动作统计'}` : '未找到决策包', asOf: decisionDate, sourcePath: scan.decisionPath, planFor: text(scan.decision?.plan_for, null as unknown as string), actions, stateInputDate: dateOf(scan.decision?.state_input_date) },
     portfolio: { state: portfolioState, label: stateLabel(portfolioState), detail: scan.portfolio ? `${number((positionState.positions as unknown[] | undefined)?.length)} 个模型仓位，${text(positionState.pricing_basis, '未声明定价口径')}` : '未找到模型组合快照', asOf: portfolioDate, sourcePath: scan.portfolioPath, asOfDate: portfolioDate, positions: Array.isArray(positionState.positions) ? positionState.positions.length : 0, equity: typeof positionState.total_equity === 'number' ? positionState.total_equity : null, pricingBasis: text(positionState.pricing_basis, null as unknown as string) },
     market: { regime: market.regime, allowed: market.allowed, source: market.source, reason: market.reason },
@@ -65,11 +65,14 @@ export function buildDataHealth(scan: RepositoryScan): DataHealthResponse {
     checkedAt: new Date().toISOString(), evidencePath: scan.syncPath,
     datasets: [
       { id: 'mktcap', label: '市值快照 / 股票池', source: text(mktcap.source, '未知'), firstDate: target, lastDate: dateOf(mktcap.date), coverage: `${number(mktcap.universe_codes)} 只股票`, state: scan.sync ? 'passed' : 'unknown', detail: scan.sync ? '快照作为当日可复现股票池' : '没有同步验收证据' },
-      { id: 'kline', label: '个股日线', source: '本地缓存 + provenance', firstDate: null, lastDate: target, coverage: universe ? `${covered}/${universe} (${(covered / universe * 100).toFixed(1)}%)` : coverage, state: covered === universe && failed === 0 ? 'passed' : 'warning', detail: `无成交核验 ${Array.isArray(kline.verified_no_trade) ? kline.verified_no_trade.length : 0} 只；无法解释缺口 ${Array.isArray(kline.unexplained_stale_or_missing_codes) ? kline.unexplained_stale_or_missing_codes.length : 0} 只` },
+      { id: 'kline', label: '个股日线', source: '本地缓存 + provenance', firstDate: dateOf(kline.first_date), lastDate: dateOf(kline.last_date) ?? (covered > 0 ? target : null), coverage: universe ? `${covered}/${universe} (${(covered / universe * 100).toFixed(1)}%)` : coverage, state: !scan.sync ? 'unknown' : universe > 0 && covered === universe && failed === 0 ? 'passed' : 'warning', detail: `无成交核验 ${Array.isArray(kline.verified_no_trade) ? kline.verified_no_trade.length : 0} 只；无法解释缺口 ${Array.isArray(kline.unexplained_stale_or_missing_codes) ? kline.unexplained_stale_or_missing_codes.length : 0} 只` },
       { id: 'indices', label: '常用指数', source: '本地缓存', firstDate: null, lastDate: indexDates.sort().at(-1) ?? null, coverage: `${Object.keys(indices).length} 个指数`, state: indexDates.length === 7 && indexDates.every((value) => value === target) ? 'passed' : 'warning', detail: indexDates.length === 7 ? '7 个指数均有目标日' : '指数覆盖不完整' },
       { id: 'active-market-value', label: '0AMV / 红层输入', source: '本地缓存', firstDate: null, lastDate: dateOf(active.latest_available_date), coverage: `${number(active.rows)} 行`, state: dateOf(active.latest_available_date) === target ? 'passed' : 'warning', detail: active.latest_available_date ? `收盘 ${number(active.close).toFixed(2)}，变动 ${(number(active.change_pct) * 100).toFixed(2)}%` : '没有目标日 0AMV' },
     ],
     qualityChecks: [
+      ...(scan.inputs ?? []),
+      { label: '输入缺口', state: !scan.sync ? 'unknown' : sync.ok === true && universe > 0 && covered + (Array.isArray(kline.verified_no_trade) ? kline.verified_no_trade.length : 0) >= universe && !failed ? 'passed' : 'blocked',
+        detail: [sync.failed_codes_in_universe, kline.unexplained_stale_or_missing_codes].flat().filter(Boolean).join('、') || (scan.sync ? coverage : '缺少同日验收') },
       { label: '目标日交易状态', state: sync.trading_day === true ? 'passed' : 'warning', detail: sync.trading_day === true ? `${target ?? '未知'} 是交易日` : '未确认交易日' },
       { label: '股票池失败代码', state: failed === 0 ? 'passed' : 'blocked', detail: `未处理失败 ${failed} 只` },
       { label: '选股可运行门', state: sync.selection && object(sync.selection).skipped === false ? 'passed' : sync ? 'warning' : 'unknown', detail: sync.selection ? text(object(sync.selection).reason, '验收证据允许进入选股') : '未找到选股门状态' },
@@ -118,7 +121,7 @@ function normalizeBacktest(item: BacktestScan, targetDate: string | null) {
     periodStart: item.periodStart, periodEnd: item.periodEnd, generatedAt: item.generatedAt,
     artifactDate, state: artifactDate && targetDate && artifactDate < targetDate ? 'stale' as const : 'passed' as const,
     totalReturn: numeric(metrics.total_return), annualizedReturn: numeric(metrics.annualized_return), maxDrawdown: numeric(metrics.max_drawdown), sharpe: numeric(metrics.sharpe_ratio), trades: integer(metrics.total_trades), winRate: numeric(metrics.win_rate), profitFactor: numeric(metrics.profit_factor),
-    jsonPath: item.jsonPath, htmlUrl: htmlName ? `/api/backtests/report/${encodeURIComponent(htmlName)}` : null, directoryPath: item.directoryPath, summary: item.summary,
+    ledger: item.ledger, jsonPath: item.jsonPath, htmlUrl: htmlName ? `/api/backtests/report/${encodeURIComponent(htmlName)}` : null, directoryPath: item.directoryPath, summary: item.summary,
   };
 }
 function normalizeDashboard(item: RepositoryScan['backtests']['dashboards'][number]) {

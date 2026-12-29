@@ -25,6 +25,7 @@ export interface OverviewData {
 }
 
 export interface DailyData {
+  promotions: import('./promotion').Promotion[];
   targetDate: string | null;
   run: AutomationRun;
   accounts: PaperAccount[];
@@ -89,6 +90,9 @@ export interface DataHealthResponse {
 }
 
 export interface BacktestReport {
+  ledger?: { date: string | null; equity: number | null; total: number; trades: Array<{
+    code: string | null; shares: number | null; entry: number | null; exit: number | null;
+    buy: string | null; sell: string | null; fee: number | null }> };
   id: string; kind: 'report' | 'experiment'; strategy: string | null; label: string;
   periodStart: string | null; periodEnd: string | null; generatedAt: string | null;
   artifactDate: string | null; state: HealthState; totalReturn: number | null;
@@ -135,7 +139,7 @@ export function isDailyData(value: unknown): value is DailyData {
   if (value === null || typeof value !== 'object') return false;
   const data = value as Partial<DailyData>;
   return !!data.selection && !!data.research && Array.isArray(data.run?.stages) && Array.isArray(data.accounts)
-    && Array.isArray(data.documents) && Array.isArray(data.evidence?.signals);
+    && Array.isArray(data.promotions) && Array.isArray(data.documents) && Array.isArray(data.evidence?.signals);
 }
 
 export function isDataHealthResponse(value: unknown): value is DataHealthResponse {
