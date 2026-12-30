@@ -6,6 +6,7 @@ import type { WorkbenchServer } from '../../sdk/runtime.mjs';
 import type { AppInfo } from '../contracts/app';
 import { buildBacktestLab, buildDataHealth, buildOverview } from './cockpit';
 import { buildDaily } from './daily-cockpit';
+import { buildHome } from './home';
 import { scanRepository } from './repository';
 import { WorkbenchHostError } from '../../sdk/host.mjs';
 
@@ -23,6 +24,7 @@ export function registerAppRoute(app: WorkbenchServer): void {
   });
   app.route('GET', '/api/overview', async () => buildOverview(app.database, await snapshot()));
   app.route('GET', '/api/daily', async () => buildDaily(await snapshot()));
+  app.route('GET', '/api/home', async () => buildHome(await snapshot()));
   app.route('GET', '/api/data-health', async () => buildDataHealth(await snapshot()));
   app.route('GET', '/api/backtests', async () => {
     const scan = await snapshot();
