@@ -1,5 +1,7 @@
 # Engineering
 
+默认首页由 `home.ts` 组装三块只读投影。0AMV 从 `data/active_market_value/0amv_daily.csv` 取最后一条日期可解析且 close 有限的记录，支持只读外部根 `MYTRADING_DATA_ROOT`；持仓只使用 `scanAccounts` 返回的非验证默认账户 `settled`，没有授权实时行情时不复用计划动作。日终状态按 Asia/Shanghai 的时间边界计算，并只在完成状态切换展示日期。
+
 每日研究将 `artifacts/automation/daily/YYYYMMDD/state.json` 的实际阶段与 `automation/sync` 下同日的验收和报告分开读取。`automation.ts` 按选股批次校验 `signal_evidence.json` 文件和逐条日期，`research-documents.ts` 只读取已知目录下 Markdown 的前 2 KiB，文件名或日期目录提供事实日期。`paper-account.ts` 只读 `artifacts/portfolio/paper` 和独立的 `artifacts/paper-check-*/account/paper`；按日期核对账本 SHA-256、前序计划、账户参数、交易日历与实际成交；不执行结算。`settled` 为实际，`plan.resulting_state` 为目标。并发视图共享正在进行的扫描，刷新后重读。
 
 工作台根目录是本目录；业务事实仍在上一级仓库。`src/server/repository.ts` 只读扫描文件和 Git 状态，`src/server/daily.ts` 按 `daily-run.yml` 的目标日读取选股与研究产物，包含策略 JSON/HTML 配对报告、实验矩阵 `summary.json`、统一窗口 CSV 和嵌套交易图集 HTML 元数据；`src/server/cockpit.ts` 与 `src/server/daily-cockpit.ts` 计算质量门、每日状态、回测指标、策略继续研究建议和过期状态并写入 SQLite 索引，`src/server/app-route.ts` 暴露稳定的 JSON 契约以及通过相对路径校验的 HTML 报告读取路由。React 通过 `page.fetch` 读取这些契约，绝不导入 Node、SQLite 或 Python 模块。

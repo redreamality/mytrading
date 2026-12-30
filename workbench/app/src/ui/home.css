@@ -1,0 +1,30 @@
+.home-grid { display: grid; gap: 16px; max-width: 860px; }
+.home-card { min-width: 0; padding: 19px 20px; border: 1px solid var(--app-border); border-radius: 9px; background: color-mix(in srgb, var(--workbench-background, #fff) 97%, var(--app-primary)); }
+.home-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; color: var(--app-muted); }
+.home-card-heading h2 { color: var(--workbench-text, #202124); font-size: 20px; }
+.home-card-heading > svg { flex: 0 0 auto; margin-top: 5px; }
+.home-value { display: block; margin: 20px 0 7px; font-size: clamp(32px, 6vw, 48px); line-height: 1; font-variant-numeric: tabular-nums; }
+.home-card small { display: block; margin-top: 10px; color: var(--app-muted); overflow-wrap: anywhere; }
+.home-status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin: 16px 0 11px; }
+.home-card p { margin: 9px 0; line-height: 1.55; overflow-wrap: anywhere; }
+.home-empty, .home-notice { display: flex; align-items: flex-start; gap: 8px; color: var(--app-warning); }
+.home-notice { color: var(--app-danger); }
+.home-empty svg, .home-notice svg { flex: 0 0 auto; margin-top: 3px; }
+.holding-list { border-top: 1px solid var(--app-border); }
+.holding-row { border-bottom: 1px solid var(--app-border); }
+.holding-row summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; cursor: pointer; list-style: none; }
+.holding-row summary::-webkit-details-marker { display: none; }
+.holding-row summary::before { content: '›'; margin-right: 7px; color: var(--app-muted); }
+.holding-row[open] summary::before { content: '⌄'; }
+.holding-row summary > span:first-of-type { min-width: 0; overflow-wrap: anywhere; }
+.holding-row p { margin: 0 0 8px 18px; }
+.holding-row small { margin: 0 0 12px 18px; }
+.home-card details { margin-top: 12px; border-top: 1px solid var(--app-border); }
+.home-card details summary { padding-top: 11px; color: var(--app-primary); cursor: pointer; font-weight: 600; }
+.home-card details p { color: var(--app-muted); }
+@media (max-width: 600px) {
+  .home-card { padding: 16px; }
+  .home-card-heading h2 { font-size: 18px; }
+  .home-value { margin-top: 17px; font-size: 36px; }
+  .holding-row summary { align-items: flex-start; }
+}
