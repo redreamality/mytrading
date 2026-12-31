@@ -3,9 +3,9 @@
   "appId": "workbench.0a0303f3-b034-4833-b774-2636e51c6ddf",
   "registryName": "mytrading-cockpit",
   "name": "mytrading 研究工作台",
-  "description": "只读核对数据、交易、研究与共享持仓，跟踪策略版本及晋级证据",
-  "changelog": "新增四模块入口、独立回测与模拟结算核对、策略晋级及审批追溯。",
-  "version": "0.2.0",
+  "description": "从首页检查市场风险、持仓动作和日终进度，在数据、交易与研究中核对依据。",
+  "changelog": "收拢主导航；首页显示 0AMV 变化和策略晋级摘要，交易与研究共用持仓核对，旧视图保留兼容入口。",
+  "version": "0.2.1",
   "sdkVersion": "1.0.0",
   "runtime": "node22-sqlite-v1",
   "build": {

@@ -7,8 +7,8 @@
   --app-border: var(--workbench-border, #dfe3e8);
   --app-muted: var(--workbench-muted, #626973);
   --app-primary: var(--workbench-primary, #237a63);
-  --app-warning: #b76b13;
-  --app-danger: #b53b45;
+  --app-warning: color-mix(in srgb, #c67308 60%, var(--workbench-text, #202124));
+  --app-danger: color-mix(in srgb, #d13441 72%, var(--workbench-text, #202124));
   --app-surface: color-mix(in srgb, var(--workbench-background, #fff) 92%, var(--app-primary));
 }
 * { box-sizing: border-box; letter-spacing: 0; }
@@ -16,18 +16,18 @@ body { margin: 0; min-width: 0; background: var(--workbench-background, #fff); }
 button { font: inherit; cursor: pointer; }
 button:focus-visible { outline: 2px solid var(--app-primary); outline-offset: 3px; }
 .app-shell { width: 100%; min-width: 0; }
-.app-header { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 72px; padding: 16px max(20px, calc((100vw - 1200px) / 2)); border-bottom: 1px solid var(--app-border); }
+.app-header, .tab-nav { width: min(1200px, 100%); margin: 0 auto; padding-inline: max(20px, 4vw); }
+.app-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 60px; padding-block: 14px; }
 .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .brand > svg { flex: 0 0 auto; color: var(--app-primary); }
 .brand h1 { margin: 0; font-size: 19px; line-height: 1.35; font-weight: 650; overflow-wrap: anywhere; }
-.brand p { margin: 3px 0 0; color: var(--app-muted); font-size: 12px; }
 .header-meta { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
 .date-chip { padding: 6px 9px; border: 1px solid var(--app-border); border-radius: 999px; color: var(--app-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .icon-button, .secondary-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; border: 1px solid var(--app-border); border-radius: 6px; background: transparent; color: var(--workbench-text, #202124); }
 .icon-button { width: 34px; padding: 0; }
 .icon-button:hover, .secondary-button:hover { background: color-mix(in srgb, var(--app-primary) 10%, transparent); }
 .secondary-button { padding: 7px 12px; }
-.tab-nav { display: flex; gap: 2px; padding: 12px max(20px, calc((100vw - 1200px) / 2)) 0; border-bottom: 1px solid var(--app-border); overflow-x: auto; }
+.tab-nav { display: flex; gap: 6px; border-bottom: 1px solid var(--app-border); }
 .tab { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 8px 13px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--app-muted); white-space: nowrap; }
 .tab:hover, .tab.active { color: var(--app-primary); }
 .tab.active { border-bottom-color: var(--app-primary); font-weight: 600; }
@@ -78,5 +78,5 @@ h3 { margin: 0; font-size: 16px; line-height: 1.4; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (max-width: 900px) { .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }.timeline { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 15px; }.schedule-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 12px; }.research-grid, .experiment-grid, .usefulness-grid { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 600px) { .app-header { align-items: flex-start; padding: 14px 16px; }.header-meta { gap: 6px; }.date-chip { max-width: 130px; overflow-wrap: anywhere; }.content-wrap { padding: 22px 16px 36px; }.page-heading { display: block; }.market-pill { margin-top: 15px; width: 100%; }.metric-grid, .metric-grid.compact, .two-column, .research-grid, .experiment-grid, .usefulness-grid { grid-template-columns: 1fr; }.schedule-steps { grid-template-columns: 1fr 1fr; }.usefulness-intro { grid-template-columns: 1fr; gap: 5px; }.usefulness-card dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }.timeline { grid-template-columns: 1fr 1fr; }.section-block { padding: 14px; }.check-row { grid-template-columns: auto 1fr; }.check-row span:last-child { grid-column: 2; }.brand h1 { font-size: 17px; } }
-@media (max-width: 380px) { .brand p { display: none; }.tab-nav { padding-left: 10px; padding-right: 10px; }.tab { padding-left: 10px; padding-right: 10px; }.content-wrap { padding-left: 12px; padding-right: 12px; } }
+@media (max-width: 380px) { .app-header { align-items: center; padding-inline: 12px; }.brand { gap: 6px; }.date-chip { padding-inline: 6px; }.tab-nav { padding-inline: 10px; }.content-wrap { padding-inline: 12px; } }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }

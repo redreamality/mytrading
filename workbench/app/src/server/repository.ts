@@ -5,6 +5,8 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { scanBacktestDashboards, type BacktestDashboardScan } from './backtest-dashboard';
 import { scanDaily, type DailyScan } from './daily';
+import { scanActiveMarketValue } from './market-snapshot.ts';
+import type { ActiveMarketValue } from '../contracts/home';
 
 type JsonObject = Record<string, unknown>;
 const dateOf = (value: unknown) => typeof value === 'string' && /^\d{4}-?\d{2}-?\d{2}$/.test(value) ? value.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3') : null;
@@ -19,7 +21,7 @@ export interface RepositoryScan {
   decisionPath: string | null;
   portfolio: JsonObject | null;
   portfolioPath: string | null;
-  activeMarketValue: { value: number | null; dataAsOf: string | null; source: string | null; state: 'valid' | 'missing' };
+  activeMarketValue: ActiveMarketValue;
   research: { rq1: ResearchScan; rq2: ResearchScan; rq3: ResearchScan };
   daily: DailyScan;
   backtests: { reports: BacktestScan[]; experiments: BacktestScan[]; windows: BacktestWindow[]; dashboards: BacktestDashboardScan[] };
@@ -62,24 +64,6 @@ export async function scanRepository(start = process.cwd()): Promise<RepositoryS
     backtests: await scanBacktests(root),
     workspace: await scanWorkspace(root),
   };
-}
-
-async function scanActiveMarketValue(root: string): Promise<RepositoryScan['activeMarketValue']> {
-  const dataRoot = process.env.MYTRADING_DATA_ROOT || root;
-  const path = join(dataRoot, 'data', 'active_market_value', '0amv_daily.csv');
-  try {
-    const lines = (await readFile(path, 'utf8')).replace(/^\uFEFF/, '').split(/\r?\n/).filter(line => line.trim());
-    const header = splitCsv(lines.shift() ?? '').map(value => value.toLowerCase());
-    const dateIndex = header.indexOf('date');
-    const closeIndex = header.indexOf('close');
-    for (const line of [...lines].reverse()) {
-      const values = splitCsv(line);
-      const date = dateOf(values[dateIndex]);
-      const close = Number(values[closeIndex]);
-      if (date && Number.isFinite(close)) return { value: close, dataAsOf: date, source: path, state: 'valid' };
-    }
-  } catch { /* external data root is optional in packaged previews */ }
-  return { value: null, dataAsOf: null, source: path, state: 'missing' };
 }
 
 async function findRoot(start: string): Promise<string> {
@@ -177,7 +161,6 @@ async function exists(path: string) { try { await access(path); return true; } c
 async function modifiedDate(path: string) { try { return (await stat(path)).mtime.toISOString(); } catch { return null; } }
 function plainNumber(value: string | undefined) { const parsed = Number(value); return Number.isFinite(parsed) ? parsed : null; }
 function percentNumber(value: string | undefined) { if (!value) return null; const normalized = value.endsWith('%') ? value.slice(0, -1) : value; const parsed = Number(normalized); return Number.isFinite(parsed) ? (value.endsWith('%') ? parsed / 100 : parsed) : null; }
-function splitCsv(line: string) { const values: string[] = []; let value = ''; let quoted = false; for (let index = 0; index < line.length; index += 1) { const char = line[index]; if (char === '"' && line[index + 1] === '"') { value += '"'; index += 1; } else if (char === '"') quoted = !quoted; else if (char === ',' && !quoted) { values.push(value.trim()); value = ''; } else value += char; } values.push(value.trim()); return values; }
 
 async function scanWorkspace(root: string) {
   let changedFiles = 0;

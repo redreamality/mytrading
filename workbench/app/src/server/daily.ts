@@ -2,7 +2,7 @@ import { access, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AutomationRun, EvidenceBatch, PaperAccount, ResearchDocument } from '../contracts/evidence';
 import { latestRun, readEvidence } from './automation.ts';
-import { isoDay } from './artifact-reader.ts';
+import { isoDay, splitCsv } from './artifact-reader.ts';
 import { scanPromotions } from './promotion-scan.ts';
 import { scanAccounts } from './paper-account.ts';
 import { researchIndex } from './research-documents.ts';
@@ -107,4 +107,3 @@ async function selectionDirectory(root: string, date: string | null, compact: st
   return null;
 }
 async function datedDirectories(parent: string) { try { return (await readdir(parent, { withFileTypes: true })).filter((entry) => entry.isDirectory() && /^\d{4}-?\d{2}-?\d{2}$/.test(entry.name)).map((entry) => entry.name).sort().reverse(); } catch { return []; } }
-function splitCsv(line: string) { const values: string[] = []; let value = ''; let quoted = false; for (let index = 0; index < line.length; index += 1) { const char = line[index]; if (char === '"' && line[index + 1] === '"') { value += '"'; index += 1; } else if (char === '"') quoted = !quoted; else if (char === ',' && !quoted) { values.push(value.trim()); value = ''; } else value += char; } values.push(value.trim()); return values; }

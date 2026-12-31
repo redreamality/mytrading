@@ -41,11 +41,11 @@ export function buildOverview(database: DatabaseSync, scan: RepositoryScan): Ove
     selection: { state: selectionState, label: stateLabel(selectionState), detail: scan.selection ? `${Object.keys(strategies).length} 个策略，${candidates} 个候选${blocked ? `，红层阻断 ${blocked} 个过滤结果` : ''}` : '尚未找到选股运行', asOf: dateOf(scan.selection?.date), sourcePath: scan.selectionPath, strategies: Object.keys(strategies).length, candidates, blocked, noSignal: strategyValues.filter((item) => number(item.picks_count) === 0).length },
     decision: { state: decisionState, label: stateLabel(decisionState), detail: scan.decision ? `${text(scan.decision.plan_for, '未声明计划日')}，${Object.entries(actions).map(([key, value]) => `${key} ${value}`).join(' · ') || '无动作统计'}` : '未找到决策包', asOf: decisionDate, sourcePath: scan.decisionPath, planFor: text(scan.decision?.plan_for, null as unknown as string), actions, stateInputDate: dateOf(scan.decision?.state_input_date) },
     portfolio: { state: portfolioState, label: stateLabel(portfolioState), detail: scan.portfolio ? `${number((positionState.positions as unknown[] | undefined)?.length)} 个模型仓位，${text(positionState.pricing_basis, '未声明定价口径')}` : '未找到模型组合快照', asOf: portfolioDate, sourcePath: scan.portfolioPath, asOfDate: portfolioDate, positions: Array.isArray(positionState.positions) ? positionState.positions.length : 0, equity: typeof positionState.total_equity === 'number' ? positionState.total_equity : null, pricingBasis: text(positionState.pricing_basis, null as unknown as string) },
-    market: { regime: market.regime, allowed: market.allowed, source: market.source, reason: market.reason },
+    market,
     timeline: [
       { id: 'data', label: '数据验收', state: dataState, detail: `${covered}/${universe || '?'} 覆盖` },
       { id: 'selection', label: '选股运行', state: selectionState, detail: `${candidates} 个候选` },
-      { id: 'market', label: '红层状态', state: market.allowed === false ? 'blocked' : market.regime ? 'passed' : 'unknown', detail: market.regime ? `${market.regime} · ${market.allowed === false ? '阻断新开仓' : '允许'}` : '未读取' },
+      { id: 'market', label: '红层状态', state: market.allowed === false ? 'blocked' : market.allowed ? 'passed' : 'unknown', detail: market.allowed === false ? '阻断新开仓' : market.allowed ? '允许新开仓' : '待核' },
       { id: 'decision', label: '收盘决策', state: decisionState, detail: decisionDate ? `决策日 ${decisionDate}` : '未运行' },
       { id: 'portfolio', label: '模型组合', state: portfolioState, detail: portfolioDate ? `状态日 ${portfolioDate}` : '未读取' },
     ],
@@ -138,10 +138,19 @@ function numeric(value: unknown) { return typeof value === 'number' && Number.is
 function integer(value: unknown) { return typeof value === 'number' && Number.isFinite(value) ? Math.trunc(value) : null; }
 
 function stateLabel(state: HealthState) { return ({ passed: '通过', warning: '注意', stale: '过期', blocked: '阻断', unknown: '未知' } as const)[state]; }
-function findMarket(strategies: JsonObject, targetDate: string | null) {
+function findMarket(strategies: JsonObject, targetDate: string | null): OverviewData['market'] {
   for (const item of Object.values(strategies).map(object)) {
-    const gate = object(item.metadata && object(item.metadata).red_layer_gate);
-    if (Object.keys(gate).length) { const last = object(object(gate.last_decisions)[targetDate ?? '']); const allowed = typeof last.allowed === 'boolean' ? last.allowed : null; return { regime: text(gate.latest_regime, null as unknown as string), allowed, source: text(gate.source, null as unknown as string), reason: text(last.reason, null as unknown as string), ...gate }; }
+    const gate = object(object(item.metadata).red_layer_gate);
+    if (!Object.keys(gate).length) continue;
+    const last = object(object(gate.last_decisions)[targetDate ?? '']);
+    const current = targetDate && dateOf(gate.latest_date) === targetDate;
+    return {
+      regime: text(last.regime) || (current ? text(gate.latest_regime) : '') || null,
+      allowed: typeof last.allowed === 'boolean' ? last.allowed : null,
+      source: text(last.source) || text(gate.source) || null,
+      sourceDate: dateOf(last.source_date) ?? (current ? targetDate : null),
+      reason: text(last.reason) || null,
+    };
   }
   return { regime: null, allowed: null, source: null, reason: null };
 }

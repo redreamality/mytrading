@@ -8,6 +8,8 @@ export interface ActiveMarketValue {
   value: number | null;
   dataAsOf: string | null;
   source: string | null;
+  previous?: { date: string; close: number } | null;
+  regime?: 'bull' | 'bear' | null;
 }
 
 export interface HomeHolding {
