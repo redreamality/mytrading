@@ -68,8 +68,9 @@ def research_stock(target, code, name):
     folder = tempfile.mkdtemp(prefix="stock-research-")
     try:
         result = Path(folder) / "result.md"
+        # 提供方与凭据必须配套；忽略用户配置会把自定义提供方切回默认端点。
         cmd = [cli, "exec", "--sandbox", "read-only", "--ephemeral", "--skip-git-repo-check",
-               "--ignore-user-config", "-c", 'web_search="live"', "-c", "features.shell_tool=false",
+               "-c", 'web_search="live"', "-c", "features.shell_tool=false",
                "-o", str(result), "-"]
         try:
             proc = subprocess.run(cmd, cwd=folder, env=env, input=prompt.encode(), timeout=900,
