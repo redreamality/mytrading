@@ -17,7 +17,7 @@ export interface OverviewData {
   selection: StatusMetric & { strategies: number; candidates: number; blocked: number; noSignal: number };
   decision: StatusMetric & { planFor: string | null; actions: Record<string, number>; stateInputDate: string | null };
   portfolio: StatusMetric & { asOfDate: string | null; positions: number; equity: number | null; pricingBasis: string | null };
-  market: { regime: string | null; allowed: boolean | null; source: string | null; reason: string | null };
+  market: { regime: string | null; allowed: boolean | null; source: string | null; sourceDate?: string | null; reason: string | null };
   timeline: Array<{ id: string; label: string; state: HealthState; detail: string }>;
   research: ResearchCard[];
   workspace: WorkspaceHealth;

@@ -1,6 +1,16 @@
 # Engineering
 
-默认首页由 `home.ts` 组装三块只读投影。0AMV 从 `data/active_market_value/0amv_daily.csv` 取最后一条日期可解析且 close 有限的记录，支持只读外部根 `MYTRADING_DATA_ROOT`；持仓只使用 `scanAccounts` 返回的非验证默认账户 `settled`，没有授权实时行情时不复用计划动作。日终状态按 Asia/Shanghai 的时间边界计算，并只在完成状态切换展示日期。
+默认首页由 `home.ts` 和已有 `/api/overview` 组装三块只读视图。`market-snapshot.ts` 从 `data/active_market_value/0amv_daily.csv` 取最近两个不同有效日期的收盘值，同日采用最后一条有效记录。行情根 `MYTRADING_DATA_ROOT` 可直接指向 `data/`，也兼容旧的仓库根。仅当日期和收盘值匹配时引用 `0amv_regime_state.json`，开仓结论仍来自选股记录，错日单独标注。持仓只使用 `scanAccounts` 返回的非验证默认账户 `settled`，没有授权实时行情时不复用计划动作。日终状态按 Asia/Shanghai 的时间边界计算。
+
+`src/ui/Navigation.tsx` 在应用页内通过 URL 片段切换视图，保留浏览器历史。原标签 ID 支持 `#daily`、`#/daily`、`?tab=daily` 或 `?view=daily`，用 `replaceState` 规范化。以下片段针对应用地址；`pnpm dev` 的预览外壳另有独立地址。`App.tsx` 在同一会话中保留候选筛选、策略版本和账户来源。
+
+| 原标签 | 应用页片段 | 位置 |
+| --- | --- | --- |
+| `overview` | `#home` | 首页展开收盘明细 |
+| `workspace` | `#data/workspace` | 数据 → 工作区卫生 |
+| `daily` | `#research/daily` | 研究 → 每日研究 |
+| `backtests` | `#research/backtests` | 研究 → 回测实验室 |
+| `holdings` | `#trading/holdings` | 交易 → 共享持仓；研究也可从 `#research/holdings` 进入同一组件 |
 
 每日研究将 `artifacts/automation/daily/YYYYMMDD/state.json` 的实际阶段与 `automation/sync` 下同日的验收和报告分开读取。`automation.ts` 按选股批次校验 `signal_evidence.json` 文件和逐条日期，`research-documents.ts` 只读取已知目录下 Markdown 的前 2 KiB，文件名或日期目录提供事实日期。`paper-account.ts` 只读 `artifacts/portfolio/paper` 和独立的 `artifacts/paper-check-*/account/paper`；按日期核对账本 SHA-256、前序计划、账户参数、交易日历与实际成交；不执行结算。`settled` 为实际，`plan.resulting_state` 为目标。并发视图共享正在进行的扫描，刷新后重读。
 
@@ -24,4 +34,4 @@ Phase 0 只读仓库，不启动 `uv` 命令，不写 `data/`、`artifacts/` 或
 4. `account` 指向观察截止日的 `artifacts/portfolio/paper/YYYY-MM-DD.json` 或 `artifacts/portfolio/accounts/<id>/paper/YYYY-MM-DD.json`。只接受单策略独立账户；首尾 `plan_id` 分别对应 `first_plan`、`last_plan`。按 `data/index/sh000001.csv` 检查交易日连续性，校验 Python 序列化摘要和前序计划。后续结算继续检查回撤。验证账户和历史无签名快照不授予晋级资格。
 5. `artifacts/strategy-promotion/<id>.reviews.json` 的 `history` 按时间升序，每项含 `digest`（清单原文 SHA-256）、`owner`、`at`（ISO 时间）、`decision`（批准、驳回、暂停或回退）、`reason` 和 `previous`（回退必填）。文件由独立评审流程维护，身份信任来自该流程，不由本地页面认证。审批不改配置，回退需要独立评审变更。配置、清单或报告缺失、版本冲突时不能推断已通过。
 
-回退工作台时恢复前一版本的应用代码即可；本次无 SQLite 迁移，不需要修改市场数据、研究产物或历史结算。预览在 `workbench/` 使用 Node 22 执行 `pnpm dev`，将打印地址放入 `MYTRADING_PREVIEW_URL` 后在仓库根运行 `uv run --group e2e pytest -q tests/test_research_desk_e2e.py tests/test_workbench_modules_e2e.py`。
+回退工作台时恢复前一版本的应用代码即可；本次无 SQLite 迁移，不需要修改市场数据、研究产物或历史结算。在 `workbench/` 使用 Node 22 执行 `pnpm workbench:check`、`pnpm test` 和 `pnpm dev`，将打印地址放入 `MYTRADING_PREVIEW_URL` 后在仓库根运行 `uv run --group e2e pytest -q tests/test_workbench_default_home_e2e.py tests/test_research_desk_e2e.py tests/test_workbench_modules_e2e.py`。

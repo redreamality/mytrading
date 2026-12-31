@@ -1,30 +1,37 @@
-.home-grid { display: grid; gap: 16px; max-width: 860px; }
-.home-card { min-width: 0; padding: 19px 20px; border: 1px solid var(--app-border); border-radius: 9px; background: color-mix(in srgb, var(--workbench-background, #fff) 97%, var(--app-primary)); }
+.home-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.home-card { min-width: 0; padding: 20px; border: 1px solid var(--app-border); border-radius: 8px; }
+.home-market { display: grid; grid-template-columns: inherit; gap: 24px; grid-column: 1 / -1; background: var(--app-surface); }
+.home-market h2, .home-market h3 { font-size: 14px; color: var(--app-primary); }
+.market-risk { border-left: 1px solid var(--app-border); padding-left: 24px; }
+.home-card .market-risk p { margin-bottom: 0; font-size: 17px; font-weight: 550; }
 .home-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; color: var(--app-muted); }
-.home-card-heading h2 { color: var(--workbench-text, #202124); font-size: 20px; }
-.home-card-heading > svg { flex: 0 0 auto; margin-top: 5px; }
-.home-value { display: block; margin: 20px 0 7px; font-size: clamp(32px, 6vw, 48px); line-height: 1; font-variant-numeric: tabular-nums; }
-.home-card small { display: block; margin-top: 10px; color: var(--app-muted); overflow-wrap: anywhere; }
+.home-card-heading h2 { color: var(--workbench-text, #202124); font-size: 18px; }
+.home-card svg { flex: 0 0 auto; }
+.home-value { display: block; margin-top: 8px; font-size: clamp(18px, 2vw, 23px); font-variant-numeric: tabular-nums; }
+.home-card small { display: block; margin-top: 10px; color: var(--app-muted); overflow-wrap: anywhere; line-height: 1.6; font-size: 12px; }
+.home-card .market-values { display: flex; flex-wrap: wrap; gap: 2px 14px; }
 .home-status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin: 16px 0 11px; }
 .home-card p { margin: 9px 0; line-height: 1.55; overflow-wrap: anywhere; }
 .home-empty, .home-notice { display: flex; align-items: flex-start; gap: 8px; color: var(--app-warning); }
-.home-notice { color: var(--app-danger); }
+.selection-switch, .promotion-summary { display: flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; color: var(--app-primary); font-size: 13px; }
+.selection-switch[aria-expanded=true] svg { transform: rotate(90deg); }
+.promotion-summary { justify-content: space-between; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--app-border); text-decoration: none; line-height: 1.65; }
+.promotion-summary b { margin-right: 12px; }
+.promotion-summary:hover, .selection-switch:hover { text-decoration: underline; }
 .home-empty svg, .home-notice svg { flex: 0 0 auto; margin-top: 3px; }
-.holding-list { border-top: 1px solid var(--app-border); }
 .holding-row { border-bottom: 1px solid var(--app-border); }
 .holding-row summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; cursor: pointer; list-style: none; }
 .holding-row summary::-webkit-details-marker { display: none; }
 .holding-row summary::before { content: '›'; margin-right: 7px; color: var(--app-muted); }
 .holding-row[open] summary::before { content: '⌄'; }
-.holding-row summary > span:first-of-type { min-width: 0; overflow-wrap: anywhere; }
+.holding-row summary > span:first-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .holding-row p { margin: 0 0 8px 18px; }
 .holding-row small { margin: 0 0 12px 18px; }
-.home-card details { margin-top: 12px; border-top: 1px solid var(--app-border); }
-.home-card details summary { padding-top: 11px; color: var(--app-primary); cursor: pointer; font-weight: 600; }
 .home-card details p { color: var(--app-muted); }
-@media (max-width: 600px) {
+@media (max-width: 768px) {
+  .home-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .home-market { gap: 14px; }
+  .market-risk { border: 0; border-top: 1px solid var(--app-border); padding: 12px 0 0; }
   .home-card { padding: 16px; }
-  .home-card-heading h2 { font-size: 18px; }
-  .home-value { margin-top: 17px; font-size: 36px; }
   .holding-row summary { align-items: flex-start; }
 }

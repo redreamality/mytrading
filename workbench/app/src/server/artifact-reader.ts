@@ -9,6 +9,24 @@ export const numberOf = (value: unknown) => typeof value === 'number' && Number.
 export const stringOf = (value: unknown) => typeof value === 'string' && value.trim() ? value : null;
 export const stringsOf = (value: unknown) => Array.isArray(value) ? value.filter((s): s is string => typeof s === 'string') : [];
 
+export function splitCsv(line: string) {
+  const values: string[] = [];
+  let value = '', quoted = false;
+  for (let index = 0; index < line.length; index += 1) {
+    const char = line[index];
+    if (char === '"' && quoted && line[index + 1] === '"') {
+      value += '"';
+      index += 1;
+    } else if (char === '"') quoted = !quoted;
+    else if (char === ',' && !quoted) {
+      values.push(value.trim());
+      value = '';
+    } else value += char;
+  }
+  values.push(value.trim());
+  return values;
+}
+
 export function isoDay(value: unknown) {
   const date = stringOf(value)?.replace(/^(\d{4})(\d\d)(\d\d)$/, '$1-$2-$3');
   if (!date || !/^\d{4}-\d\d-\d\d$/.test(date) || !Number.isFinite(Date.parse(date))) return null;

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildHome } from '../src/server/home.ts';
+import { holdingAction } from '../src/ui/home-insights.ts';
 import type { RepositoryScan } from '../src/server/repository.ts';
 
 function scan(run: Partial<RepositoryScan['daily']['run']>, selectionDate = '2026-12-29', candidates = 0): RepositoryScan {
@@ -57,4 +58,17 @@ test('settled 持仓缺少授权报价时不冒充保留或计划动作', () => 
   assert.equal(home.holdings.state, 'pending-quote');
   assert.equal(home.holdings.items[0].action, null);
   assert.equal(home.holdings.items[0].quoteState, 'missing');
+  assert.equal(holdingAction(home.holdings.items[0]), '待核');
+});
+
+test('报价过期、时间或规则依据缺失，均不展示行动结论', () => {
+  const item = {
+    code: '000001', shares: 200, cost: 12, action: '卖一半', quote: 13,
+    quoteAt: '2026-12-30T10:00:00+08:00', quoteState: 'live', reason: '触发减仓规则',
+  } as const;
+  assert.equal(holdingAction(item), '卖半');
+  assert.equal(holdingAction({ ...item, quoteState: 'stale' }), '报价过期');
+  assert.equal(holdingAction({ ...item, quoteAt: null }), '待核');
+  assert.equal(holdingAction({ ...item, reason: '' }), '待核');
+  assert.equal(holdingAction({ ...item, quote: null, action: '保留' }), '待核');
 });
