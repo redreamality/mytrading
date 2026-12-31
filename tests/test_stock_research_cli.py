@@ -23,6 +23,27 @@ def cli(monkeypatch, script, after=None):
     monkeypatch.setattr(stock.subprocess, "run", launch)
 
 
+def test_research_uses_configured_provider_and_keeps_isolation(monkeypatch, tmp_path):
+    monkeypatch.setenv("CODEX_HOME", str(tmp_path))
+    monkeypatch.setenv("FEISHU_WEBHOOK", "private-value")
+    monkeypatch.setattr(stock.shutil, "which", lambda _: "codex")
+
+    def launch(cmd, *, cwd, env, input, timeout, capture_output):
+        assert "--ignore-user-config" not in cmd
+        assert not any("model_provider" in arg for arg in cmd)
+        assert env["CODEX_HOME"] == str(tmp_path) and "FEISHU_WEBHOOK" not in env
+        assert cmd[cmd.index("--sandbox") + 1] == "read-only"
+        assert {"--ephemeral", 'web_search="live"', "features.shell_tool=false"} <= set(cmd)
+        assert capture_output and b"002833" in input
+        result = Path(cmd[cmd.index("-o") + 1])
+        assert result.parent == Path(cwd) != tmp_path
+        result.write_text("ok", encoding="utf-8")
+        return subprocess.CompletedProcess(cmd, 0, b"", b"")
+
+    monkeypatch.setattr(stock.subprocess, "run", launch)
+    assert stock.research_stock("2026-12-30", "002833", "弘亚数控") == "ok\n"
+
+
 @pytest.mark.parametrize("reason", ["401 Unauthorized", "network unreachable", "approval required"])
 def test_cli_failure_saved_per_stock(tmp_path, monkeypatch, reason):
     cli(monkeypatch, f'''
@@ -38,6 +59,7 @@ sys.exit(7)
     assert not rows and not saved["ok"] and saved["errors"] == errors
     message = errors["000001"]
     assert reason in message and "request id: 123" in message and "退出码 7" in message
+    assert "stderr:" in message and "stdout:" in message
     assert "private-value" not in message and "sk-hiddenkey" not in message
     assert len(message) < 2000
     assert not (tmp_path / "research_000001.md").exists()
